@@ -214,4 +214,156 @@ final class SocialAnalysisModelsTests: XCTestCase {
         XCTAssertEqual(signal.startTime, 15.0)
         XCTAssertEqual(signal.endTime, 25.0)
     }
+
+    // MARK: - SignalProbability Comparable
+
+    func testSignalProbabilityComparableSorting() {
+        let probabilities: [SignalProbability] = [.low, .high, .medium, .low, .high]
+        let sorted = probabilities.sorted()
+        XCTAssertEqual(sorted, [.high, .high, .medium, .low, .low])
+    }
+
+    func testSignalProbabilityComparisonOperators() {
+        XCTAssertTrue(SignalProbability.high < SignalProbability.medium)
+        XCTAssertTrue(SignalProbability.high < SignalProbability.low)
+        XCTAssertTrue(SignalProbability.medium < SignalProbability.low)
+        XCTAssertFalse(SignalProbability.low < SignalProbability.high)
+        XCTAssertFalse(SignalProbability.medium < SignalProbability.high)
+        XCTAssertFalse(SignalProbability.low < SignalProbability.medium)
+    }
+
+    func testSignalProbabilitySortOrderConsistency() {
+        // Verify transitivity: if a < b and b < c, then a < c
+        XCTAssertTrue(SignalProbability.high < SignalProbability.medium)
+        XCTAssertTrue(SignalProbability.medium < SignalProbability.low)
+        XCTAssertTrue(SignalProbability.high < SignalProbability.low)
+    }
+
+    // MARK: - QualityTimelineEntry
+
+    func testQualityTimelineEntryCodable() throws {
+        let entry = QualityTimelineEntry(
+            start: 10.0,
+            end: 20.0,
+            values: QualityScores(qualityIndex: 80, clarity: 75, authority: 70, energy: 85, rapport: 80, learning: 72)
+        )
+        let data = try JSONEncoder().encode(entry)
+        let decoded = try JSONDecoder().decode(QualityTimelineEntry.self, from: data)
+        XCTAssertEqual(decoded.start, 10.0, accuracy: 0.001)
+        XCTAssertEqual(decoded.end, 20.0, accuracy: 0.001)
+        XCTAssertEqual(decoded.values.qualityIndex, 80)
+    }
+
+    // MARK: - DiarizationExport Additional Tests
+
+    func testDiarizationExportSpeakerDurations() {
+        let export = DiarizationExport(
+            sessionID: "test", exportedAt: Date(),
+            segments: [
+                ExportedSpeakerSegment(speakerIndex: 0, speakerKey: "remote_1", startTime: 0, endTime: 10, confidence: 0.9),
+                ExportedSpeakerSegment(speakerIndex: 0, speakerKey: "remote_1", startTime: 20, endTime: 35, confidence: 0.9),
+                ExportedSpeakerSegment(speakerIndex: 1, speakerKey: "remote_2", startTime: 10, endTime: 20, confidence: 0.85),
+            ],
+            variant: "DIHARD III"
+        )
+        let durations = export.speakerDurations
+        XCTAssertEqual(durations["remote_1"] ?? 0, 25.0, accuracy: 0.001) // 10 + 15
+        XCTAssertEqual(durations["remote_2"] ?? 0, 10.0, accuracy: 0.001)
+    }
+
+    func testDiarizationExportTotalDuration() {
+        let export = DiarizationExport(
+            sessionID: "test", exportedAt: Date(),
+            segments: [
+                ExportedSpeakerSegment(speakerIndex: 0, speakerKey: "remote_1", startTime: 5, endTime: 15, confidence: 0.9),
+                ExportedSpeakerSegment(speakerIndex: 1, speakerKey: "remote_2", startTime: 15, endTime: 30, confidence: 0.85),
+            ],
+            variant: "DIHARD III"
+        )
+        XCTAssertEqual(export.totalDuration, 25.0, accuracy: 0.001) // 30 - 5
+    }
+
+    func testDiarizationExportSpeakerKeysSorted() {
+        let export = DiarizationExport(
+            sessionID: "test", exportedAt: Date(),
+            segments: [
+                ExportedSpeakerSegment(speakerIndex: 1, speakerKey: "remote_2", startTime: 0, endTime: 5, confidence: 0.85),
+                ExportedSpeakerSegment(speakerIndex: 0, speakerKey: "remote_1", startTime: 0, endTime: 5, confidence: 0.9),
+            ],
+            variant: "DIHARD III"
+        )
+        XCTAssertEqual(export.speakerKeys, ["remote_1", "remote_2"])
+    }
+
+    func testDiarizationExportSegmentsForSpeaker() {
+        let export = DiarizationExport(
+            sessionID: "test", exportedAt: Date(),
+            segments: [
+                ExportedSpeakerSegment(speakerIndex: 0, speakerKey: "remote_1", startTime: 20, endTime: 30, confidence: 0.9),
+                ExportedSpeakerSegment(speakerIndex: 1, speakerKey: "remote_2", startTime: 10, endTime: 20, confidence: 0.85),
+                ExportedSpeakerSegment(speakerIndex: 0, speakerKey: "remote_1", startTime: 0, endTime: 10, confidence: 0.9),
+            ],
+            variant: "DIHARD III"
+        )
+        let remote1Segments = export.segments(forSpeakerKey: "remote_1")
+        XCTAssertEqual(remote1Segments.count, 2)
+        // Should be sorted by startTime
+        XCTAssertEqual(remote1Segments[0].startTime, 0, accuracy: 0.001)
+        XCTAssertEqual(remote1Segments[1].startTime, 20, accuracy: 0.001)
+    }
+
+    func testDiarizationExportEmptyHasNoDuration() {
+        let export = DiarizationExport(
+            sessionID: "empty", exportedAt: Date(), segments: [], variant: "DIHARD III"
+        )
+        XCTAssertEqual(export.totalDuration, 0)
+        XCTAssertTrue(export.speakerKeys.isEmpty)
+        XCTAssertTrue(export.speakerDurations.isEmpty)
+    }
+
+    // MARK: - SocialAnalysisSession Sorting
+
+    func testAllSignalsSortedByStartTime() {
+        let session = SocialAnalysisSession(
+            sessionID: "sort-test",
+            analyzedAt: Date(),
+            videoSource: VideoSourceDescriptor(type: .display, displayName: "Test", resolution: nil, durationSeconds: 120, fileSizeBytes: 0),
+            speakerAnalyses: [
+                SpeakerSocialAnalysis(
+                    id: UUID(), speakerKey: "remote_2", clipStartTime: 60, clipEndTime: 120,
+                    signals: [InterhumanSignal(type: "confusion", start: 0, end: 5, probability: .low, rationale: "r")],
+                    engagementStates: [], uploadedAt: Date(), interhumanCorrelationId: nil
+                ),
+                SpeakerSocialAnalysis(
+                    id: UUID(), speakerKey: "remote_1", clipStartTime: 0, clipEndTime: 60,
+                    signals: [InterhumanSignal(type: "agreement", start: 10, end: 20, probability: .high, rationale: "r")],
+                    engagementStates: [], uploadedAt: Date(), interhumanCorrelationId: nil
+                ),
+            ],
+            conversationQuality: nil,
+            totalClipsUploaded: 2,
+            failedClips: 0,
+            status: .completed
+        )
+
+        let signals = session.allSignals
+        XCTAssertEqual(signals.count, 2)
+        // remote_1 signal: absoluteTime = 0 + 10 = 10
+        // remote_2 signal: absoluteTime = 60 + 0 = 60
+        // Sorted: remote_1 first, remote_2 second
+        XCTAssertEqual(signals[0].speakerKey, "remote_1")
+        XCTAssertEqual(signals[0].startTime, 10, accuracy: 0.001)
+        XCTAssertEqual(signals[1].speakerKey, "remote_2")
+        XCTAssertEqual(signals[1].startTime, 60, accuracy: 0.001)
+    }
+
+    // MARK: - InterhumanSignal with Missing ID in JSON
+
+    func testInterhumanSignalDecodesWithMissingID() throws {
+        // API responses don't include id — it should be auto-generated
+        let json = "{\"type\":\"agreement\",\"start\":0,\"end\":5,\"probability\":\"high\",\"rationale\":\"test\"}"
+        let signal = try JSONDecoder().decode(InterhumanSignal.self, from: json.data(using: .utf8)!)
+        XCTAssertNotNil(signal.id) // Should have auto-generated UUID
+        XCTAssertEqual(signal.type, "agreement")
+    }
 }

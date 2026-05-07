@@ -233,7 +233,7 @@ final class VideoCaptureService: VideoCaptureServiceProtocol {
 
     // MARK: - Asset Writer
 
-    private func setupAssetWriter(outputURL: URL, width: Int, height: Int) throws {
+    func setupAssetWriter(outputURL: URL, width: Int, height: Int) throws {
         let writer = try AVAssetWriter(outputURL: outputURL, fileType: .mp4)
 
         let settings: [String: Any] = [
