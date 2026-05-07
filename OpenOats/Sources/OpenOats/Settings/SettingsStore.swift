@@ -618,6 +618,92 @@ final class SettingsStore {
         }
     }
 
+    // MARK: - Granary Social Analysis Settings
+
+    @ObservationIgnored nonisolated(unsafe) private var _videoCaptureEnabled: Bool
+    var videoCaptureEnabled: Bool {
+        get { access(keyPath: \.videoCaptureEnabled); return _videoCaptureEnabled }
+        set {
+            withMutation(keyPath: \.videoCaptureEnabled) {
+                _videoCaptureEnabled = newValue
+                defaults.set(newValue, forKey: "videoCaptureEnabled")
+            }
+        }
+    }
+
+    @ObservationIgnored nonisolated(unsafe) private var _videoCaptureSource: String
+    var videoCaptureSource: VideoCaptureSource {
+        get { access(keyPath: \.videoCaptureSource); return VideoCaptureSource(rawValue: _videoCaptureSource) ?? .disabled }
+        set {
+            withMutation(keyPath: \.videoCaptureSource) {
+                _videoCaptureSource = newValue.rawValue
+                defaults.set(newValue.rawValue, forKey: "videoCaptureSource")
+            }
+        }
+    }
+
+    @ObservationIgnored nonisolated(unsafe) private var _socialAnalysisEnabled: Bool
+    var socialAnalysisEnabled: Bool {
+        get { access(keyPath: \.socialAnalysisEnabled); return _socialAnalysisEnabled }
+        set {
+            withMutation(keyPath: \.socialAnalysisEnabled) {
+                _socialAnalysisEnabled = newValue
+                defaults.set(newValue, forKey: "socialAnalysisEnabled")
+            }
+        }
+    }
+
+    @ObservationIgnored nonisolated(unsafe) private var _interhumanApiKey: String
+    var interhumanApiKey: String {
+        get {
+            access(keyPath: \.interhumanApiKey)
+            return loadSecretIfNeeded(key: "interhumanApiKey", currentValue: _interhumanApiKey) {
+                _interhumanApiKey = $0
+            }
+        }
+        set {
+            withMutation(keyPath: \.interhumanApiKey) {
+                let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+                _interhumanApiKey = trimmed
+                markSecretLoaded("interhumanApiKey")
+                secretStore.save(key: "interhumanApiKey", value: trimmed)
+            }
+        }
+    }
+
+    @ObservationIgnored nonisolated(unsafe) private var _persistVideoRecordings: Bool
+    var persistVideoRecordings: Bool {
+        get { access(keyPath: \.persistVideoRecordings); return _persistVideoRecordings }
+        set {
+            withMutation(keyPath: \.persistVideoRecordings) {
+                _persistVideoRecordings = newValue
+                defaults.set(newValue, forKey: "persistVideoRecordings")
+            }
+        }
+    }
+
+    @ObservationIgnored nonisolated(unsafe) private var _autoAnalyzeOnMeetingEnd: Bool
+    var autoAnalyzeOnMeetingEnd: Bool {
+        get { access(keyPath: \.autoAnalyzeOnMeetingEnd); return _autoAnalyzeOnMeetingEnd }
+        set {
+            withMutation(keyPath: \.autoAnalyzeOnMeetingEnd) {
+                _autoAnalyzeOnMeetingEnd = newValue
+                defaults.set(newValue, forKey: "autoAnalyzeOnMeetingEnd")
+            }
+        }
+    }
+
+    @ObservationIgnored nonisolated(unsafe) private var _includeConversationQualityTimeline: Bool
+    var includeConversationQualityTimeline: Bool {
+        get { access(keyPath: \.includeConversationQualityTimeline); return _includeConversationQualityTimeline }
+        set {
+            withMutation(keyPath: \.includeConversationQualityTimeline) {
+                _includeConversationQualityTimeline = newValue
+                defaults.set(newValue, forKey: "includeConversationQualityTimeline")
+            }
+        }
+    }
+
     // MARK: - Detection Settings
 
     @ObservationIgnored nonisolated(unsafe) private var _meetingAutoDetectEnabled: Bool
@@ -1273,6 +1359,21 @@ final class SettingsStore {
         ) ?? .whisperLargeV3Turbo
         self._enableDiarization = defaults.bool(forKey: "enableDiarization")
         self._diarizationVariant = defaults.string(forKey: "diarizationVariant") ?? DiarizationVariant.dihard3.rawValue
+
+        // Granary Social Analysis Settings
+        self._videoCaptureEnabled = defaults.bool(forKey: "videoCaptureEnabled")
+        self._videoCaptureSource = defaults.string(forKey: "videoCaptureSource") ?? VideoCaptureSource.disabled.rawValue
+        self._socialAnalysisEnabled = defaults.bool(forKey: "socialAnalysisEnabled")
+        self._interhumanApiKey = ""
+        self._persistVideoRecordings = defaults.bool(forKey: "persistVideoRecordings")
+        self._autoAnalyzeOnMeetingEnd = {
+            if defaults.object(forKey: "autoAnalyzeOnMeetingEnd") == nil { return true }
+            return defaults.bool(forKey: "autoAnalyzeOnMeetingEnd")
+        }()
+        self._includeConversationQualityTimeline = {
+            if defaults.object(forKey: "includeConversationQualityTimeline") == nil { return true }
+            return defaults.bool(forKey: "includeConversationQualityTimeline")
+        }()
 
         // Detection Settings
         if defaults.object(forKey: "meetingAutoDetectEnabled") == nil {

@@ -2,8 +2,8 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-APP_PATH="dist/OpenOats.app"
-DMG_PATH="dist/OpenOats.dmg"
+APP_PATH="dist/Granary.app"
+DMG_PATH="dist/Granary.dmg"
 
 if [[ ! -d "$APP_PATH" ]]; then
   echo "App not found at $APP_PATH"
@@ -32,7 +32,7 @@ elif [[ ! -e "$STAGING_DIR/Applications" ]]; then
 fi
 
 # Create a temporary read-write DMG
-hdiutil create -volname "OpenOats" -srcfolder "$STAGING_DIR" -ov -format UDRW "$TEMP_DMG"
+hdiutil create -volname "Granary" -srcfolder "$STAGING_DIR" -ov -format UDRW "$TEMP_DMG"
 
 # Mount it and configure the Finder window via AppleScript
 MOUNT_OUTPUT=$(hdiutil attach "$TEMP_DMG" -readwrite -noverify)
@@ -49,7 +49,7 @@ tell application "Finder"
     set viewOptions to the icon view options of container window
     set arrangement of viewOptions to not arranged
     set icon size of viewOptions to 80
-    set position of item "OpenOats.app" of container window to {120, 150}
+    set position of item "Granary.app" of container window to {120, 150}
     set position of item "Applications" of container window to {420, 150}
     close
     open

@@ -3,27 +3,27 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>OpenOats</string>
+    <string>Granary</string>
     <key>CFBundleDisplayName</key>
-    <string>OpenOats</string>
+    <string>Granary</string>
     <key>CFBundleIdentifier</key>
-    <string>com.openoats.app</string>
+    <string>com.mallochio.granary</string>
     <key>CFBundleVersion</key>
     <string>1.22.0</string>
     <key>CFBundleShortVersionString</key>
     <string>1.22.0</string>
     <key>CFBundleExecutable</key>
-    <string>OpenOats</string>
+    <string>Granary</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleURLTypes</key>
     <array>
         <dict>
             <key>CFBundleURLName</key>
-            <string>com.openoats.app</string>
+            <string>com.mallochio.granary</string>
             <key>CFBundleURLSchemes</key>
             <array>
-                <string>openoats</string>
+                <string>granary</string>
             </array>
         </dict>
     </array>
@@ -42,7 +42,7 @@
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.productivity</string>
     <key>SUFeedURL</key>
-    <string>https://raw.githubusercontent.com/yazinsai/OpenOats/gh-pages/appcast.xml</string>
+    <string>https://raw.githubusercontent.com/mallochio/granary/gh-pages/appcast.xml</string>
     <key>SUEnableAutomaticChecks</key>
     <true/>
     <key>SUPublicEDKey</key>
