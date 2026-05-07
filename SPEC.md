@@ -962,20 +962,23 @@ Note: Screen recording permission does not require a sandbox entitlement — it'
 
 ### Implementation Summary
 
-| Component | Status | Tests | Integrated? |
-|-----------|--------|-------|-------------|
-| SocialAnalysisModels (data types) | ✅ Complete | 15 | Yes (standalone) |
-| InterhumanClient (API client) | ✅ Complete | 10 | No (not called anywhere) |
-| DiarizationExport (export types) | ✅ Complete | 8 | No (not persisted) |
-| VideoCaptureService | ✅ Complete | 9 | No (not started/stopped) |
-| VideoSegmentor | ✅ Complete | 7 | No (not called anywhere) |
-| SocialAnalysisPipeline | ✅ Complete | 9 | No (not called anywhere) |
-| SocialSignalOverlay (view) | ✅ Complete | — | No (not in TranscriptView) |
-| SocialDashboard (view) | ✅ Complete | — | No (no navigation entry) |
-| Settings (7 new keys) | ✅ Complete | — | No (no settings UI) |
-| Logging (2 new categories) | ✅ Complete | — | Yes |
+| Component | Status | Tests | Coverage | Integrated? |
+|-----------|--------|-------|----------|-------------|
+| SocialAnalysisModels (data types) | ✅ Complete | 25 | 100% | Yes (standalone) |
+| InterhumanClient (API client) | ✅ Complete | 27 | 96.8% | No (not called anywhere) |
+| DiarizationExport (export types) | ✅ Complete | 14 | 100% | No (not persisted) |
+| VideoCaptureService | ✅ Complete | 18 | 72.5% | No (not started/stopped) |
+| VideoSegmentor | ✅ Complete | 14 | 87.5% | No (not called anywhere) |
+| SocialAnalysisPipeline | ✅ Complete | 14 | 89.7% | No (not called anywhere) |
+| SocialSignalOverlay (view) | ✅ Complete | — | 0% (SwiftUI) | No (not in TranscriptView) |
+| SocialDashboard (view) | ✅ Complete | — | 0% (SwiftUI) | No (no navigation entry) |
+| Settings (7 new keys) | ✅ Complete | — | — | No (no settings UI) |
+| Logging (2 new categories) | ✅ Complete | — | 100% | Yes |
+| **Total Granary-specific** | | **122** | **86.7%** (non-view) | |
 
-**Bottom line**: All standalone components are built and tested (58 tests, 0 failures). None are integrated into the OpenOats meeting lifecycle. The next step is Phase 2–5 integration work.
+> **Coverage methodology**: `swift test --enable-code-coverage` + `llvm-cov`. View files (SwiftUI) are excluded from the non-view target since they require snapshot testing or UI testing frameworks. Platform-dependent code (ScreenCaptureKit, webcam AVFoundation) accounts for most remaining uncovered regions.
+
+**Bottom line**: All standalone components are built and tested (122 Granary tests, 758 total, 0 failures from our code). Non-view logic coverage is 86.7%. None are integrated into the OpenOats meeting lifecycle. The next step is Phase 2–5 integration work.
 
 ---
 

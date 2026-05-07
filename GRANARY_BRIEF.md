@@ -5,13 +5,15 @@
 > - **SPEC.md** — full technical specification with implementation status per phase
 > - **HANDOFF.md** — what's built, how to test, and integration checklist
 >
-> Last updated: 2026-05-06
+> Last updated: 2026-05-07
+>
+> **Latest status**: All components built with 86.7% non-view test coverage (122 tests). App renamed to Granary. Private repo: [mallochio/granary](https://github.com/mallochio/granary).
 
 ## 1. Mission Statement
 **Granary** is a macOS meeting assistant (fork of [OpenOats](https://github.com/yazinsai/OpenOats)) that, in addition to real‑time transcription and knowledge search, captures video of the meeting, performs accurate multi‑speaker diarization, segments video by speaker turn, and sends each speaker's video clip to the **Interhuman API** for facial expression, emotion, and social signal analysis. The result is a multimodal meeting record that understands not only **what** was said but **how** it was communicated.
 
 ## 2. Project Origin & Constraints
-- **Base repository**: `https://github.com/yazinsai/OpenOats` – a Swift 6.2 / SwiftUI macOS app.
+- **Base repository**: `https://github.com/mallochio/granary` (private fork of [OpenOats](https://github.com/yazinsai/OpenOats))
 - **Target platform**: macOS 15+ on Apple Silicon.
 - **API access**: Unlimited plan for Interhuman (endpoint: `POST https://api.interhuman.ai/v1/upload/analyze`).
 - **Development scope**: Extend OpenOats's codebase (Swift), adding video capture, improved diarization, video segmentation, and Interhuman integration. No server‑side component; everything runs locally except the API call.

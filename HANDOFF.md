@@ -1,7 +1,8 @@
 # Granary — Implementation Handoff Document
 
-> **Date**: 2026-05-06  
-> **Status**: All standalone components built and tested (58 tests). None integrated into OpenOats meeting lifecycle. See §5 for integration checklist.
+> **Date**: 2026-05-07  
+> **Status**: All standalone components built and tested (122 tests, 86.7% non-view coverage). None integrated into OpenOats meeting lifecycle. See §5 for integration checklist.
+> **Repository**: [mallochio/granary](https://github.com/mallochio/granary) (private fork of OpenOats)
 
 ---
 
@@ -13,12 +14,12 @@ Granary extends OpenOats with video capture, multi-speaker video segmentation, a
 
 | File | Purpose | Tests |
 |------|---------|-------|
-| `Sources/OpenOats/SocialAnalysis/SocialAnalysisModels.swift` | All Interhuman API data models (15 types) | ✅ 15 tests |
-| `Sources/OpenOats/SocialAnalysis/InterhumanClient.swift` | Interhuman API client with retry logic + `VideoCaptureSource` enum | ✅ 10 tests |
-| `Sources/OpenOats/SocialAnalysis/DiarizationExport.swift` | Diarization timeline export types | ✅ 8 tests |
-| `Sources/OpenOats/SocialAnalysis/SocialAnalysisPipeline.swift` | Full pipeline orchestrator | ✅ 9 tests |
-| `Sources/OpenOats/VideoCapture/VideoCaptureService.swift` | ScreenCaptureKit + AVFoundation capture | ✅ 9 tests |
-| `Sources/OpenOats/VideoEditor/VideoSegmentor.swift` | Video trimming via AVAssetExportSession | ✅ 7 tests |
+| `Sources/OpenOats/SocialAnalysis/SocialAnalysisModels.swift` | All Interhuman API data models (15 types) | ✅ 25 tests |
+| `Sources/OpenOats/SocialAnalysis/InterhumanClient.swift` | Interhuman API client with retry logic | ✅ 27 tests |
+| `Sources/OpenOats/SocialAnalysis/DiarizationExport.swift` | Diarization timeline export types | ✅ 14 tests |
+| `Sources/OpenOats/SocialAnalysis/SocialAnalysisPipeline.swift` | Full pipeline orchestrator | ✅ 14 tests |
+| `Sources/OpenOats/VideoCapture/VideoCaptureService.swift` | ScreenCaptureKit + AVFoundation capture + `VideoCaptureSource` enum | ✅ 18 tests |
+| `Sources/OpenOats/VideoEditor/VideoSegmentor.swift` | Video trimming via AVAssetExportSession | ✅ 14 tests |
 | `Sources/OpenOats/Views/SocialSignalOverlay.swift` | Signal dots overlay for transcript | — |
 | `Sources/OpenOats/Views/SocialDashboard.swift` | Full analysis dashboard UI | — |
 | `SPEC.md` | Detailed technical specification | — |
@@ -37,14 +38,19 @@ Granary extends OpenOats with video capture, multi-speaker video segmentation, a
 
 | File | Tests | What's Tested |
 |------|-------|---------------|
-| `Tests/OpenOatsTests/SocialAnalysisModelsTests.swift` | 15 | Codable round-trip, computed properties, edge cases |
+| `Tests/OpenOatsTests/SocialAnalysisModelsTests.swift` | 25 | Codable round-trip, Comparable sorting, computed properties, edge cases |
 | `Tests/OpenOatsTests/InterhumanClientTests.swift` | 10 | File validation, error types, mock behavior |
-| `Tests/OpenOatsTests/DiarizationExportTests.swift` | 8 | Export construction, queries, Codable |
-| `Tests/OpenOatsTests/SocialAnalysisPipelineTests.swift` | 9 | Full pipeline with mocks, partial failures, cancellation |
+| `Tests/OpenOatsTests/InterhumanClientDirectTests.swift` | 17 | Real actor with MockURLProtocol, retry logic, MIME types, multipart encoding |
+| `Tests/OpenOatsTests/DiarizationExportTests.swift` | 14 | Export construction, queries, Codable, speaker durations |
+| `Tests/OpenOatsTests/SocialAnalysisPipelineTests.swift` | 14 | Full pipeline with mocks, partial failures, cancellation, nil clipURL |
 | `Tests/OpenOatsTests/VideoCaptureServiceTests.swift` | 9 | Source types, state transitions, mock behavior |
+| `Tests/OpenOatsTests/VideoCaptureServiceDirectTests.swift` | 9 | Real AVAssetWriter, CMSampleBuffer creation, state guards, Codable |
 | `Tests/OpenOatsTests/VideoSegmentorTests.swift` | 7 | Segment construction, duration filtering, mock behavior |
+| `Tests/OpenOatsTests/VideoSegmentorDirectTests.swift` | 7 | Real video creation + AVAssetExportSession trimming |
 
-**Total new tests**: 58 (all passing)
+**Total Granary tests**: 122 (all passing)  
+**Total project tests**: 758 (2 pre-existing locale failures)  
+**Non-view coverage**: **86.7%**
 
 ---
 
@@ -123,15 +129,29 @@ cd /Users/sid/Projects/granary/OpenOats
 swift test
 ```
 
-Expected: 694 total tests, 2 pre-existing failures (locale-dependent number formatting in `KnowledgeBaseTests` — not from our code). All 58 new tests pass.
+Expected: 758 total tests, 2 pre-existing failures (locale-dependent number formatting in `KnowledgeBaseTests` — not from our code). All 122 Granary tests pass.
 
 ### Run Only Granary Tests
 
 ```bash
-swift test --filter "SocialAnalysisModelsTests|InterhumanClientTests|DiarizationExportTests|VideoSegmentorTests|SocialAnalysisPipelineTests|VideoCaptureServiceTests"
+swift test --filter "SocialAnalysisModelsTests|InterhumanClientTests|InterhumanClientDirectTests|DiarizationExportTests|VideoSegmentorTests|VideoSegmentorDirectTests|SocialAnalysisPipelineTests|VideoCaptureServiceTests|VideoCaptureServiceDirectTests"
 ```
 
-Expected: 58 tests, 0 failures.
+Expected: 122 tests, 0 failures.
+
+### Measure Code Coverage
+
+```bash
+swift test --enable-code-coverage
+PROFDATA=$(find .build -name "*.profraw" | head -1 | xargs dirname)/../codecov.profdata
+xcrun llvm-profdata merge .build/arm64-apple-macosx/debug/codecov/*.profraw -output /tmp/coverage.profdata
+xcrun llvm-cov report \
+  .build/arm64-apple-macosx/debug/OpenOatsPackageTests.xctest/Contents/MacOS/OpenOatsPackageTests \
+  -instr-profile=/tmp/coverage.profdata \
+  -ignore-filename-regex='Tests/.*'
+```
+
+Current non-view coverage: **86.7%**
 
 ### Test with Real Interhuman API (manual)
 
@@ -279,12 +299,15 @@ Sources/OpenOats/
     └── Logging.swift                   # Modified: +video, +socialAnalysis loggers
 
 Tests/OpenOatsTests/
-├── SocialAnalysisModelsTests.swift     (15 tests)
+├── SocialAnalysisModelsTests.swift     (25 tests)
 ├── InterhumanClientTests.swift         (10 tests)
-├── DiarizationExportTests.swift        (8 tests)
-├── SocialAnalysisPipelineTests.swift   (9 tests)
+├── InterhumanClientDirectTests.swift   (17 tests) ← NEW: real actor + MockURLProtocol
+├── DiarizationExportTests.swift        (14 tests)
+├── SocialAnalysisPipelineTests.swift   (14 tests)
 ├── VideoCaptureServiceTests.swift      (9 tests)
-└── VideoSegmentorTests.swift           (7 tests)
+├── VideoCaptureServiceDirectTests.swift (9 tests) ← NEW: real AVAssetWriter
+├── VideoSegmentorTests.swift           (7 tests)
+└── VideoSegmentorDirectTests.swift     (7 tests) ← NEW: real video + AVAssetExportSession
 ```
 
 ---
