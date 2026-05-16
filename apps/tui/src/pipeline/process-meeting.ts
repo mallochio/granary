@@ -8,6 +8,7 @@ import { synthesizeTimeline } from "./synthesize-timeline"
 import { extractMemoryDocuments } from "../memory/index-meeting-memory"
 import type { MeetingMemoryStore } from "../memory/memory-store"
 import { buildProductionNotesPrompt } from "./generate-notes"
+import { parseStructuredNotes } from "./structured-notes"
 import type { SpeakerTranscript } from "../domain/transcript"
 import type { NormalizedSocialSignal, RawSocialSignal } from "../domain/social-signal"
 import type { LlmCompletionInput, LlmCompletionResult } from "../extension-api/extension-registry"
@@ -113,7 +114,9 @@ export async function processMeeting(input: {
     })
     
     const notes = await input.llmProvider.complete({ prompt })
+    const structuredNotes = parseStructuredNotes(notes.text)
     await Bun.write(join(analysisPath, "notes.md"), notes.text)
+    await Bun.write(join(analysisPath, "notes.structured.json"), JSON.stringify(structuredNotes, null, 2))
     await logStage("generating_notes", "completed")
 
     if (input.memoryStore) {

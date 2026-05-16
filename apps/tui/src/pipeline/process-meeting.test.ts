@@ -32,6 +32,8 @@ describe("processMeeting", () => {
 
     expect(await Bun.file(join(meetingPath, "analysis", "timeline.json")).exists()).toBe(true)
     expect(await Bun.file(join(meetingPath, "analysis", "notes.md")).text()).toBe("Summary")
+    const structuredNotes = await Bun.file(join(meetingPath, "analysis", "notes.structured.json")).json()
+    expect(structuredNotes.markdown).toBe("Summary")
     expect(storedDocs.length).toBeGreaterThan(0)
     expect(storedDocs[0].kind).toBe("transcript_segment")
   })
