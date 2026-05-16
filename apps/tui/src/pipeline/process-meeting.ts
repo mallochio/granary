@@ -6,7 +6,7 @@ import { remapClipSignalsToMeeting } from "./remap-social-signals"
 import { planSpeakerVideoClips } from "./segment-speaker-video"
 import { synthesizeTimeline } from "./synthesize-timeline"
 import { extractMemoryDocuments } from "../memory/index-meeting-memory"
-import type { MeetingMemoryStore } from "../memory/memory-store"
+import type { MeetingMemoryStore, MemorySearchResult } from "../memory/memory-store"
 import { buildProductionNotesPrompt } from "./generate-notes"
 import { parseStructuredNotes } from "./structured-notes"
 import type { SpeakerTranscript } from "../domain/transcript"
@@ -100,7 +100,7 @@ export async function processMeeting(input: {
     currentStage = "generating_notes"
     await logStage("generating_notes", "started")
     
-    let memoryContext: any[] = []
+    let memoryContext: MemorySearchResult[] = []
     if (input.memoryStore) {
       // Find similar recent context across all meetings using title/date keywords
       memoryContext = await input.memoryStore.search({ query: meetingData.title, limit: 5 })
@@ -140,7 +140,7 @@ export async function processMeeting(input: {
 
       const docs = extractMemoryDocuments({
         meetingId: meetingData.id,
-        transcript: transcript as any,
+        transcript,
         notes: notes.text
       })
       await input.memoryStore.upsertDocuments(docs)
