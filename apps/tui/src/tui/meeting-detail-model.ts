@@ -10,6 +10,7 @@ export type MeetingDetailModel = {
     badges: string[]
   }>
   notes?: string
+  error?: { message: string; stage: string }
 }
 
 export function createMeetingDetailModel(input: {
@@ -19,16 +20,17 @@ export function createMeetingDetailModel(input: {
     status: string
     durationMs?: number
     speakers: Array<{ id: string; label: string; source: string }>
+    lastError?: { message: string; stage: string }
   }
   transcript: {
     segments: Array<{ id: string; speakerId: string; startMs: number; endMs: number; text: string }>
-  }
-  socialSignals?: Array<{ id: string; signal: string; startMs: number; endMs: number }>
-  notes?: string
+  } | null
+  socialSignals?: Array<{ id: string; signal: string; startMs: number; endMs: number }> | null
+  notes?: string | null
 }): MeetingDetailModel {
   const speakerById = new Map(input.meeting.speakers.map(s => [s.id, s.label]))
 
-  const transcriptRows = input.transcript.segments.map(segment => {
+  const transcriptRows = input.transcript?.segments.map(segment => {
     const badges = (input.socialSignals ?? [])
       .filter(signal => signal.startMs <= segment.endMs && signal.endMs >= segment.startMs)
       .map(signal => signal.signal)
@@ -38,7 +40,7 @@ export function createMeetingDetailModel(input: {
       text: segment.text,
       badges,
     }
-  })
+  }) ?? []
 
   return {
     title: input.meeting.title,
@@ -46,7 +48,8 @@ export function createMeetingDetailModel(input: {
     duration: formatDuration(input.meeting.durationMs ?? 0),
     speakers: input.meeting.speakers.map(s => s.label),
     transcriptRows,
-    notes: input.notes,
+    notes: input.notes ?? undefined,
+    error: input.meeting.lastError,
   }
 }
 
