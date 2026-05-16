@@ -18,12 +18,22 @@ export function createProcessedMeetingTuiModel(input: {
 
   const panes = []
 
-  if (transcriptLines.length > 0) {
-    panes.push({ title: "Transcript", lines: transcriptLines })
-  }
+  panes.push({
+    title: "Overview",
+    lines: [
+      `ID: ${input.meeting.id}`,
+      `Status: ${input.meeting.status}`,
+      `Created: ${new Date(input.meeting.createdAt).toLocaleString()}`,
+      `Source: ${input.meeting.sourceMediaPath}`
+    ]
+  })
 
   if (input.artifacts.notes) {
     panes.push({ title: "Notes", lines: input.artifacts.notes.split("\n") })
+  }
+
+  if (transcriptLines.length > 0) {
+    panes.push({ title: "Transcript", lines: transcriptLines })
   }
 
   return {

@@ -31,13 +31,19 @@ describe("createProcessedMeetingTuiModel", () => {
     const model = createProcessedMeetingTuiModel({ meeting, artifacts })
 
     expect(model.title).toBe("Planning")
-    expect(model.panes[0]).toEqual({
-      title: "Transcript",
-      lines: ["00:01 Speaker A Hello [engaged]"]
-    })
+    expect(model.panes[0].title).toBe("Overview")
+    expect(model.panes[0].lines[0]).toBe("ID: m1")
+    expect(model.panes[0].lines[1]).toBe("Status: processed")
+    expect(model.panes[0].lines[2]).toContain("2026")
+    expect(model.panes[0].lines[3]).toBe("Source: /tmp/planning.mp4")
+    
     expect(model.panes[1]).toEqual({
       title: "Notes",
       lines: ["# Notes", "Some notes here."]
+    })
+    expect(model.panes[2]).toEqual({
+      title: "Transcript",
+      lines: ["00:01 Speaker A Hello [engaged]"]
     })
   })
 })

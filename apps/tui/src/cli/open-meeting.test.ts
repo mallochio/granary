@@ -67,7 +67,7 @@ describe("open command", () => {
 
     expect(result.exitCode).toBe(0)
     expect(capturedModel?.title).toBe("Planning")
-    expect(capturedModel?.panes[0].lines.join("")).toContain("Hello [engaged]")
+    expect(capturedModel?.panes[2].lines.join("")).toContain("Hello [engaged]")
     expect(output).toBe("") // should route through renderTui
   })
 })
