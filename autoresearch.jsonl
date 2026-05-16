@@ -18,3 +18,4 @@
 {"run":14,"commit":"ad91601","metric":0,"metrics":{"tests_passed":92},"status":"keep","description":"Step 1: Implement extractMemoryDocuments to parse basic MemoryDocument records","timestamp":1778947776820,"segment":3,"confidence":null}
 {"run":15,"commit":"6bfcdb3","metric":0,"metrics":{"tests_passed":92},"status":"keep","description":"Step 2: Add memoryStore injection to processMeeting and extract/upsert documents after processing","timestamp":1778947822073,"segment":3,"confidence":null}
 {"run":16,"commit":"083ecb7","metric":0,"metrics":{"tests_passed":92},"status":"keep","description":"Step 3: Wire SqliteMemoryStore into build-runtime.ts and runCli for meeting indexing.","timestamp":1778947860892,"segment":3,"confidence":null}
+{"type":"config","name":"Memory Chat Implementation","metricName":"failing_tests","metricUnit":"","bestDirection":"lower"}
