@@ -1,65 +1,70 @@
 # Granary
 
-Granary is a TypeScript/OpenTUI meeting analysis app: a terminal-native Granola-style assistant that imports meeting recordings, diarizes speakers, prepares single-speaker video clips for Interhuman social-signal analysis, synthesizes a meeting timeline, generates notes, and supports chat over the meeting.
+Granary is a terminal-first meeting intelligence app. It records, imports, and processes meetings using AI to generate high-quality notes, track social and emotional signals, and let you chat with the semantic memory of past conversations. 
 
-The previous Swift/OpenOats implementation lives in `legacy/`.
+It is built locally-first using TypeScript, Bun, SQLite, and OpenTUI.
 
-## Quick start
+## Getting Started
 
+### 1. Installation
+
+Download the latest standalone executable from [GitHub Releases](https://github.com/davebcn87/granary/releases). Extract the tarball and add the binary to your PATH.
+
+Alternatively, to run from source:
 ```bash
 bun install
-bun test
-bun apps/tui/src/cli/index.ts doctor
-bun apps/tui/src/cli/index.ts import ./meeting.mp4 "Planning"
-bun apps/tui/src/cli/index.ts open
+bun link
 ```
 
-## Commands
+### 2. Provider Setup
 
-- `granary import <media-path> [title]` — Import a meeting recording
-- `granary process <meeting-id> [--demo]` — Process a meeting (use `--demo` for local/no-API mode)
-- `granary open [meeting-id]` — Open the TUI or a specific meeting
-- `granary doctor` — Check system dependencies and configuration
-
-## Environment Variables
-
-- `INTERHUMAN_API_KEY` — API key for Interhuman social signal analysis
-- `ASSEMBLYAI_API_KEY` — API key for transcription/diarization
-- `OPENROUTER_API_KEY` — API key for LLM (notes/chat)
-- `GRANARY_HOME` — Custom storage directory (default: `~/.granary`)
-
-## Demo Mode
-
-Use `--demo` flag to process meetings locally without external APIs:
-
+Granary relies on external API providers to transcribe audio, analyze social signals, and generate notes. Run the following to check your current setup:
 ```bash
-granary process <meeting-id> --demo
+granary doctor
 ```
 
-Demo mode uses built-in providers that return sample data without making network requests.
+Copy the `.env.example` file to your `GRANARY_HOME` (default: `~/.granary/`) as `.env` and fill in your keys. See [Provider Setup](docs/provider-setup.md) for more details.
 
-## Status
+### 3. Record or Import
 
-The TypeScript rewrite is under active TDD development. Key implemented features:
+Start recording your microphone locally using FFMPEG:
+```bash
+granary record "Product Sync"
+```
 
-- Media import with ffprobe metadata extraction
-- Processing pipeline with stage tracking and failure metadata
-- Speaker clip planning with merge gaps and padding
-- Social signal analysis with timestamp remapping
-- Timeline synthesis with social signal badges
-- Notes generation with cautious social signal language
-- Chat persistence with timestamp-cited answers
-- Meeting detail model supporting all processing states
+Or import an existing meeting video/audio file:
+```bash
+granary import /path/to/meeting.mp4 "Product Sync"
+```
 
-Interhuman live integration is intentionally not verified until an API key is provided.
+### 4. Process Meeting
 
-## Architecture
+Kick off the AI processing pipeline (extracts audio, transcribes via AssemblyAI, segments video, analyzes social signals via Interhuman, generates notes via OpenRouter, and indexes to SQLite memory):
+```bash
+granary process <meeting-id>
+```
+*(Append `--demo` to run a mocked pipeline without hitting real APIs)*
 
-- `apps/tui/src/` — Main TypeScript application
-  - `cli/` — Command-line interface
-  - `pipeline/` — Processing pipeline stages
-  - `tui/` — Terminal UI rendering models
-  - `providers/` — Provider interfaces and implementations
-  - `extensions/` — Extension registry and built-in extensions
-  - `storage/` — File-based meeting storage
-- `legacy/` — Previous Swift/OpenOats implementation (preserved, do not delete)
+### 5. Explore in Terminal
+
+Open the interactive OpenTUI dashboard:
+```bash
+granary open
+```
+
+Query across all your past meetings using semantic SQLite memory:
+```bash
+granary memory search "Q3 roadmap"
+```
+
+Chat with the LLM using retrieved context from all your meetings:
+```bash
+granary chat --all "What decisions did we make about the dashboard?"
+```
+
+## Documentation
+
+- [Provider Configuration](docs/provider-setup.md)
+- [Recording Guide](docs/recording.md)
+- [Memory & Privacy](docs/memory-and-privacy.md)
+- [Architecture Plan](docs/typescript-opentui-rewrite-plan.md)
