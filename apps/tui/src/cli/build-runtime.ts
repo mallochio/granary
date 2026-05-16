@@ -131,8 +131,8 @@ export function buildDefaultRuntime(input: {
       })
 
       const meetingId = crypto.randomUUID()
-      // Create empty meeting.json first
-      const dummyPath = join(input.granaryHome, "tmp", "dummy.mp4")
+      // Create an audio meeting shell. The recorder writes the real file to media/original.wav.
+      const dummyPath = join(input.granaryHome, "tmp", "dummy.wav")
       await Bun.write(dummyPath, "")
       const meeting = await store.importMedia(dummyPath, { id: meetingId, title })
 

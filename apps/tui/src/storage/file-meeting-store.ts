@@ -1,6 +1,10 @@
 import { copyFile, mkdir, readdir } from "node:fs/promises"
 import { basename, extname, join } from "node:path"
 
+import type { MeetingTimeline } from "../domain/timeline"
+import type { NormalizedSocialSignal } from "../domain/social-signal"
+import { inferMeetingMedia, type MeetingMedia } from "./meeting-media"
+
 export type MeetingIndex = {
   id: string
   title: string
@@ -10,10 +14,8 @@ export type MeetingIndex = {
   createdAt: string
   updatedAt: string
   speakers: unknown[]
+  media: MeetingMedia
 }
-
-import type { MeetingTimeline } from "../domain/timeline"
-import type { NormalizedSocialSignal } from "../domain/social-signal"
 
 export type MeetingArtifacts = {
   timeline: MeetingTimeline
@@ -29,7 +31,8 @@ export class FileMeetingStore {
     const mediaPath = join(meetingPath, "media")
     await mkdir(mediaPath, { recursive: true })
 
-    const originalPath = join(mediaPath, `original${extname(sourceMediaPath)}`)
+    const media = inferMeetingMedia(sourceMediaPath)
+    const originalPath = join(meetingPath, media.originalPath)
     await copyFile(sourceMediaPath, originalPath)
 
     const now = new Date().toISOString()
@@ -42,6 +45,7 @@ export class FileMeetingStore {
       createdAt: now,
       updatedAt: now,
       speakers: [],
+      media,
     }
 
     await Bun.write(join(meetingPath, "meeting.json"), JSON.stringify(meeting, null, 2))

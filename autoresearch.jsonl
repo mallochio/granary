@@ -1,8 +1,1 @@
-{"type":"config","name":"Blueprint Hardening","metricName":"failing_tests","metricUnit":"","bestDirection":"lower"}
-{"run":1,"commit":"fbd0015","metric":0,"metrics":{"tests_passed":94},"status":"keep","description":"Baseline before blueprint hardening","timestamp":1778950010946,"segment":0,"confidence":null}
-{"run":2,"commit":"cc89d84","metric":0,"metrics":{"tests_passed":94},"status":"keep","description":"Phase 1 & 2: Standardize domain types and make MeetingTimeline canonical for processing and UI rendering","timestamp":1778950329583,"segment":0,"confidence":null}
-{"run":3,"commit":"c974049","metric":0,"metrics":{"tests_passed":95},"status":"keep","description":"Phase 3 & 4: Meeting-specific chat implementation and decoupled prompt builders","timestamp":1778950418068,"segment":0,"confidence":null}
-{"run":4,"commit":"b1d23b1","metric":0,"metrics":{"tests_passed":96},"status":"keep","description":"Phase 5: Harden memory search by extracting connection management and robustly sanitizing query string","timestamp":1778950481018,"segment":0,"confidence":null}
-{"run":5,"commit":"6ab4ef1","metric":0,"metrics":{"tests_passed":96},"status":"keep","description":"Phase 6: Provide real OS spawn fallback for recording and mark recording flow as experimental in docs","timestamp":1778950550880,"segment":0,"confidence":null}
-{"run":6,"commit":"406de03","metric":0,"metrics":{"tests_passed":96},"status":"keep","description":"Phase 7: Improve TUI depth with Overview pane and robust component layouts","timestamp":1778950637810,"segment":0,"confidence":null}
-{"run":7,"commit":"63dc53d","metric":0,"metrics":{"tests_passed":96},"status":"keep","description":"Phase 8: Improve CI trustworthiness by enforcing dry-run build checks pointing to correct runtimes and target types","timestamp":1778950693414,"segment":0,"confidence":null}
+{"type":"config","name":"Remaining Blueprint Implementation","metricName":"failing_tests","metricUnit":"","bestDirection":"lower"}

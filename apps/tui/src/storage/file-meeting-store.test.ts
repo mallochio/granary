@@ -21,7 +21,20 @@ describe("FileMeetingStore", () => {
     const meeting = await store.importMedia(mediaPath, { id: "m1", title: "Planning" })
 
     expect(meeting.title).toBe("Planning")
+    expect(meeting.media).toEqual({ kind: "video", originalPath: "media/original.mp4" })
     expect(await Bun.file(join(tempDir, "meetings", "m1", "meeting.json")).exists()).toBe(true)
     expect(await Bun.file(join(tempDir, "meetings", "m1", "media", "original.mp4")).exists()).toBe(true)
+  })
+
+  test("marks imported audio files as audio meetings", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "granary-store-"))
+    const mediaPath = join(tempDir, "meeting.wav")
+    await Bun.write(mediaPath, "fake audio")
+    const store = new FileMeetingStore(join(tempDir, "meetings"))
+
+    const meeting = await store.importMedia(mediaPath, { id: "m1", title: "Planning" })
+
+    expect(meeting.media).toEqual({ kind: "audio", originalPath: "media/original.wav" })
+    expect(await Bun.file(join(tempDir, "meetings", "m1", "media", "original.wav")).exists()).toBe(true)
   })
 })

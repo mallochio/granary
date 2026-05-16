@@ -9,8 +9,9 @@ import { extractMemoryDocuments } from "../memory/index-meeting-memory"
 import type { MeetingMemoryStore } from "../memory/memory-store"
 import { buildProductionNotesPrompt } from "./generate-notes"
 import type { SpeakerTranscript } from "../domain/transcript"
-import type { RawSocialSignal } from "../domain/social-signal"
+import type { NormalizedSocialSignal, RawSocialSignal } from "../domain/social-signal"
 import type { LlmCompletionInput, LlmCompletionResult } from "../extension-api/extension-registry"
+import type { MeetingMedia } from "../storage/meeting-media"
 
 export async function processMeeting(input: {
   meetingPath: string
@@ -36,12 +37,19 @@ export async function processMeeting(input: {
     await updateMeetingStatus(input.meetingPath, "processing")
     await logStage("processing", "started")
 
-    currentStage = "extracting_audio"
-    await logStage("extracting_audio", "started")
-    const originalVideoPath = join(input.meetingPath, "media", "original.mp4")
-    const audioPath = join(input.meetingPath, "media", "audio.wav")
-    await input.runCommand(buildExtractAudioCommand(originalVideoPath, audioPath))
-    await logStage("extracting_audio", "completed")
+    const meetingData = await Bun.file(join(input.meetingPath, "meeting.json")).json()
+    const media = resolveMeetingMedia(meetingData)
+    const originalMediaPath = join(input.meetingPath, media.originalPath)
+    const audioPath = media.kind === "audio" ? originalMediaPath : join(input.meetingPath, "media", "audio.wav")
+
+    if (media.kind === "video") {
+      currentStage = "extracting_audio"
+      await logStage("extracting_audio", "started")
+      await input.runCommand(buildExtractAudioCommand(originalMediaPath, audioPath))
+      await logStage("extracting_audio", "completed")
+    } else {
+      await logStage("extracting_audio", "completed", { skipped: true, reason: "audio_source" })
+    }
 
     currentStage = "transcribing"
     await logStage("transcribing", "started")
@@ -55,31 +63,35 @@ export async function processMeeting(input: {
     const rawSocialPath = join(analysisPath, "interhuman.raw.jsonl")
     await mkdir(clipsPath, { recursive: true })
     await rm(rawSocialPath, { force: true })
-    const clips = planSpeakerVideoClips(transcript.segments, { mergeGapMs: 1_000, paddingMs: 2_000, minDurationMs: 1_000 })
-    await logStage("segmenting_video", "completed", { clipCount: clips.length })
-    const signals: SocialSignal[] = []
-    for (const clip of clips) {
-      const outputPath = join(clipsPath, `${clip.id}.mp4`)
-      await input.runCommand(buildSpeakerClipCommand({ inputPath: originalVideoPath, outputPath, startMs: clip.sourceStartMs, endMs: clip.sourceEndMs }))
+    const signals: NormalizedSocialSignal[] = []
+    if (media.kind === "video") {
+      const clips = planSpeakerVideoClips(transcript.segments, { mergeGapMs: 1_000, paddingMs: 2_000, minDurationMs: 1_000 })
+      await logStage("segmenting_video", "completed", { clipCount: clips.length })
+      for (const clip of clips) {
+        const outputPath = join(clipsPath, `${clip.id}.mp4`)
+        await input.runCommand(buildSpeakerClipCommand({ inputPath: originalMediaPath, outputPath, startMs: clip.sourceStartMs, endMs: clip.sourceEndMs }))
 
-      currentStage = "analyzing_social"
-      await logStage("analyzing_social", "started", { clipId: clip.id })
-      const social = await input.socialAnalysisProvider.analyzeClip(outputPath)
-      await appendFile(rawSocialPath, `${JSON.stringify({ clipId: clip.id, clipPath: outputPath, response: social })}\n`)
-      signals.push(...remapClipSignalsToMeeting({
-        clipId: clip.id,
-        speakerId: clip.speakerId,
-        sourceStartMs: clip.sourceStartMs,
-        signals: social.signals,
-      }))
-      await logStage("analyzing_social", "completed", { clipId: clip.id, signalCount: social.signals.length })
+        currentStage = "analyzing_social"
+        await logStage("analyzing_social", "started", { clipId: clip.id })
+        const social = await input.socialAnalysisProvider.analyzeClip(outputPath)
+        await appendFile(rawSocialPath, `${JSON.stringify({ clipId: clip.id, clipPath: outputPath, response: social })}\n`)
+        signals.push(...remapClipSignalsToMeeting({
+          clipId: clip.id,
+          speakerId: clip.speakerId,
+          sourceStartMs: clip.sourceStartMs,
+          signals: social.signals,
+        }))
+        await logStage("analyzing_social", "completed", { clipId: clip.id, signalCount: social.signals.length })
+      }
+    } else {
+      await logStage("segmenting_video", "completed", { clipCount: 0, skipped: true, reason: "audio_source" })
+      await logStage("analyzing_social", "completed", { skipped: true, reason: "audio_source" })
     }
     const social = { signals }
     await Bun.write(join(analysisPath, "social.normalized.json"), JSON.stringify(social, null, 2))
 
     currentStage = "synthesizing_timeline"
     await logStage("synthesizing_timeline", "started")
-    const meetingData = await Bun.file(join(input.meetingPath, "meeting.json")).json()
     const timeline = synthesizeTimeline({ meetingId: meetingData.id, transcript, socialSignals: signals })
     await Bun.write(join(analysisPath, "timeline.json"), JSON.stringify(timeline, null, 2))
     await logStage("synthesizing_timeline", "completed", { eventCount: timeline.events.length })
@@ -131,6 +143,10 @@ export async function processMeeting(input: {
     await updateMeetingStatus(input.meetingPath, "failed", { message: errorMessage, stage: currentStage })
     throw error
   }
+}
+
+function resolveMeetingMedia(meeting: { media?: MeetingMedia }): MeetingMedia {
+  return meeting.media ?? { kind: "video", originalPath: "media/original.mp4" }
 }
 
 async function updateMeetingStatus(meetingRootPath: string, status: "processing" | "processed" | "failed", lastError?: { message: string; stage: string }): Promise<void> {

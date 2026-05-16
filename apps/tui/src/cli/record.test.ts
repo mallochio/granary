@@ -43,6 +43,7 @@ describe("record command", () => {
     
     expect(meeting.title).toBe("Product Sync")
     expect(meeting.status).toBe("imported")
+    expect(meeting.media).toEqual({ kind: "audio", originalPath: "media/original.wav" })
     expect(output).toContain("Recording Product Sync")
   })
 })
