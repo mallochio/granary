@@ -16,16 +16,22 @@ export async function processMeeting(input: {
   const analysisPath = join(input.meetingPath, "analysis")
   await mkdir(analysisPath, { recursive: true })
 
+  let currentStage = "importing"
+
   try {
+    currentStage = "processing"
     await updateMeetingStatus(input.meetingPath, "processing")
 
+    currentStage = "extracting_audio"
     const originalVideoPath = join(input.meetingPath, "media", "original.mp4")
     const audioPath = join(input.meetingPath, "media", "audio.wav")
     await input.runCommand(buildExtractAudioCommand(originalVideoPath, audioPath))
 
+    currentStage = "transcribing"
     const transcript = await input.transcriptionProvider.transcribe(audioPath)
     await Bun.write(join(analysisPath, "transcript.normalized.json"), JSON.stringify(transcript, null, 2))
 
+    currentStage = "segmenting_video"
     const clipsPath = join(analysisPath, "clips")
     const rawSocialPath = join(analysisPath, "interhuman.raw.jsonl")
     await mkdir(clipsPath, { recursive: true })
@@ -35,6 +41,8 @@ export async function processMeeting(input: {
     for (const clip of clips) {
       const outputPath = join(clipsPath, `${clip.id}.mp4`)
       await input.runCommand(buildSpeakerClipCommand({ inputPath: originalVideoPath, outputPath, startMs: clip.sourceStartMs, endMs: clip.sourceEndMs }))
+
+      currentStage = "analyzing_social"
       const social = await input.socialAnalysisProvider.analyzeClip(outputPath)
       await appendFile(rawSocialPath, `${JSON.stringify({ clipId: clip.id, clipPath: outputPath, response: social })}\n`)
       signals.push(...remapClipSignalsToMeeting({
@@ -47,21 +55,28 @@ export async function processMeeting(input: {
     const social = { signals }
     await Bun.write(join(analysisPath, "social.normalized.json"), JSON.stringify(social, null, 2))
 
+    currentStage = "synthesizing_timeline"
     const timeline = synthesizeTimeline({ transcript: transcript.segments, socialSignals: social.signals })
     await Bun.write(join(analysisPath, "timeline.json"), JSON.stringify(timeline, null, 2))
 
+    currentStage = "generating_notes"
     const notes = await input.llmProvider.complete(JSON.stringify(timeline))
     await Bun.write(join(analysisPath, "notes.md"), notes.text)
 
     await updateMeetingStatus(input.meetingPath, "processed")
   } catch (error) {
-    await updateMeetingStatus(input.meetingPath, "failed")
+    const errorMessage = error instanceof Error ? error.message : String(error)
+    await updateMeetingStatus(input.meetingPath, "failed", { message: errorMessage, stage: currentStage })
     throw error
   }
 }
 
-async function updateMeetingStatus(meetingRootPath: string, status: "processing" | "processed" | "failed"): Promise<void> {
+async function updateMeetingStatus(meetingRootPath: string, status: "processing" | "processed" | "failed", lastError?: { message: string; stage: string }): Promise<void> {
   const meetingPath = join(meetingRootPath, "meeting.json")
   const meeting = await Bun.file(meetingPath).json()
-  await Bun.write(meetingPath, JSON.stringify({ ...meeting, status, updatedAt: new Date().toISOString() }, null, 2))
+  const update: Record<string, unknown> = { ...meeting, status, updatedAt: new Date().toISOString() }
+  if (lastError) {
+    update.lastError = lastError
+  }
+  await Bun.write(meetingPath, JSON.stringify(update, null, 2))
 }
