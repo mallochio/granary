@@ -34,6 +34,7 @@ export async function processMeeting(input: {
       const outputPath = join(clipsPath, `${clip.id}.mp4`)
       await input.runCommand(buildSpeakerClipCommand({ inputPath: originalVideoPath, outputPath, startMs: clip.sourceStartMs, endMs: clip.sourceEndMs }))
       const social = await input.socialAnalysisProvider.analyzeClip(outputPath)
+      await Bun.write(join(analysisPath, "interhuman.raw.jsonl"), `${JSON.stringify({ clipId: clip.id, clipPath: outputPath, response: social })}\n`)
       signals.push(...remapClipSignalsToMeeting({
         clipId: clip.id,
         speakerId: clip.speakerId,
