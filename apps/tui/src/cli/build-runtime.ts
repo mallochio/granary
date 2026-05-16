@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process"
 
 import { buildCliRuntime } from "./index-runtime"
 import { runCli } from "./run-cli"
+import { createShellCommandRunner } from "./shell-command-runner"
 import { doctor } from "./doctor"
 import { FileMeetingStore } from "../storage/file-meeting-store"
 import { createTuiModel } from "../tui/open-tui-app"
@@ -17,7 +18,7 @@ export function buildDefaultRuntime(input: {
 }) {
   return buildCliRuntime({
     granaryHome: input.granaryHome,
-    runCli: (args, options) => (input.runCli ?? runCli)(args, { ...options, runCommand: input.runShellCommand }),
+    runCli: (args, options) => (input.runCli ?? runCli)(args, { ...options, runCommand: input.runShellCommand ?? (args[2] === "--demo" ? undefined : createShellCommandRunner()) }),
     async doctor() {
       const result = await doctor({
         env: input.env,
