@@ -14,3 +14,4 @@
 {"run":11,"commit":"bfb7835","metric":0,"metrics":{"tests_passed":90},"status":"keep","description":"Step 1: Implement FFMPEG RecordingProvider leveraging native avfoundation for macOS","timestamp":1778947609804,"segment":2,"confidence":null}
 {"run":12,"commit":"9e30a5e","metric":0,"metrics":{"tests_passed":91},"status":"keep","description":"Step 2: Wire 'granary record' CLI command and provider hooks","timestamp":1778947658339,"segment":2,"confidence":null}
 {"type":"config","name":"Memory Indexing Implementation","metricName":"failing_tests","metricUnit":"","bestDirection":"lower"}
+{"run":13,"commit":"060f02f","metric":0,"metrics":{"tests_passed":91},"status":"keep","description":"Baseline for Memory Indexing phase","timestamp":1778947741082,"segment":3,"confidence":null}
