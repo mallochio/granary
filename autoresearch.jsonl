@@ -4,3 +4,4 @@
 {"run":3,"commit":"ae2a64a","metric":0,"metrics":{"tests_passed":81},"status":"keep","description":"Step 2: Expand 'doctor' to check for OPENROUTER_API_KEY and ASSEMBLYAI_API_KEY","timestamp":1778947145718,"segment":0,"confidence":null}
 {"run":4,"commit":"15966df","metric":0,"metrics":{"tests_passed":83},"status":"keep","description":"Step 3: Implement OpenRouter LLM Provider with mocked HTTP tests","timestamp":1778947200512,"segment":0,"confidence":null}
 {"run":5,"commit":"8754d96","metric":0,"metrics":{"tests_passed":84},"status":"keep","description":"Step 4: Implement AssemblyAI transcription provider with mocked HTTP tests","timestamp":1778947250689,"segment":0,"confidence":null}
+{"run":6,"commit":"a561669","metric":0,"metrics":{"tests_passed":85},"status":"keep","description":"Step 5: Write docs/provider-setup.md and enforce its existence with a test","timestamp":1778947311210,"segment":0,"confidence":null}

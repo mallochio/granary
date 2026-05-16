@@ -22,6 +22,6 @@ describe("buildDefaultRuntime provider wiring", () => {
     const result = await runtime.run(["process", "m1"])
 
     expect(result.exitCode).toBe(0)
-    expect(seen).toEqual([{ hasRegistry: true, providerConfig: { transcriptionProviderId: "demo", socialProviderId: "demo", llmProviderId: "demo", interhumanApiKey: undefined } }])
+    expect(seen).toEqual([{ hasRegistry: true, providerConfig: { transcriptionProviderId: "demo", socialProviderId: "demo", llmProviderId: "demo", interhumanApiKey: undefined, openRouterApiKey: undefined, openRouterModel: undefined, assemblyAiApiKey: undefined } }])
   })
 })
