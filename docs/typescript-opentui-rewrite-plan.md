@@ -1056,6 +1056,8 @@ Implemented and verified behavior:
 - `granary process <meeting-id>` has provider-selection seams for non-demo processing.
 - File meeting store supports import, list, load-by-id, and processed artifact loading.
 - Processing pipeline updates meeting status to `processing`, `processed`, or `failed`.
+- Processing pipeline stores failure metadata (error message and failed stage) in `meeting.json` when processing throws.
+- Processing pipeline writes detailed stage transitions to `analysis/processing-log.jsonl`.
 - Processing pipeline builds and runs injected `ffmpeg` commands for audio extraction and speaker clip generation.
 - Speaker clip planning supports merge gaps, padding, minimum duration, and zero-clamped starts.
 - Social analysis now runs against generated speaker clips.
@@ -1063,6 +1065,10 @@ Implemented and verified behavior:
 - Raw per-clip social responses are persisted to `analysis/interhuman.raw.jsonl` as JSONL.
 - Transcript, social, timeline, and notes artifacts are written under `analysis/`.
 - Prompt builders exist for cautious notes and timestamp-cited meeting chat.
+- Chat messages are persisted to `chat.jsonl` with timestamps.
+- File-backed transcription provider available for non-demo testing with pre-generated transcripts.
+- Fetch-based LLM provider available with injected fetch and no committed keys.
+- Meeting detail model supports all processing states (processed, failed, processing, imported) with error metadata display.
 - Extension registry supports transcription, social analysis, LLM, and command providers with duplicate-id checks.
 - Built-in demo extension registers demo transcription/social/LLM providers.
 - Built-in Interhuman extension has a safe no-key stub and a factory for an injectable real Interhuman client.
@@ -1083,14 +1089,11 @@ Important constraints for future agents:
 
 Recommended remaining larger TDD chunks:
 
-1. Finish configured built-ins wiring: make `createBuiltInExtensions` and default runtime use real Interhuman only when key/dependencies are present, otherwise safe stub.
-2. Add failure metadata persistence: store error messages/stages in `meeting.json` or `analysis/processing-log.jsonl` when processing fails.
-3. Add finer processing stages: `extracting_audio`, `transcribing`, `segmenting_video`, `analyzing_social`, `generating_notes` or equivalent progress log.
-4. Add real transcription provider adapter seam/client for one managed provider or a file/mock provider suitable for non-demo testing.
-5. Add real LLM provider adapter seam/client for notes generation and chat, with injected fetch and no committed keys.
-6. Add basic chat persistence: `chat.jsonl`, CLI/TUI command path, and timestamp-cited answers using existing chat prompt builder.
-7. Build concrete OpenTUI rendering around the existing dashboard/detail models while keeping terminal-dependent code behind injected seams.
-8. Improve meeting detail display for failed/processing/imported states and missing partial artifacts.
+1. Build concrete OpenTUI rendering around the existing dashboard/detail models while keeping terminal-dependent code behind injected seams.
+2. Add real transcription provider adapter/client for one managed provider (e.g., AssemblyAI, Deepgram).
+3. Add real LLM provider adapter/client for notes generation and chat (e.g., OpenRouter, Anthropic).
+4. Add real Interhuman client integration when API key and dependencies are provided.
+5. Update CLI to support all new features (chat persistence, processing log viewing, etc.).
 9. Update README with actual commands, demo workflow, provider env vars, and current limitations.
 10. Final cleanup pass: align storage layout/docs with implementation, remove stale plan claims, and ensure all tests/checks pass.
 
