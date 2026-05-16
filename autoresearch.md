@@ -42,4 +42,12 @@ Complete the remaining steps from the implementation plan after media mode suppo
 
 ## What's Been Tried
 - Current working baseline includes explicit media mode support: video imports still run social analysis; audio imports/recordings skip video social analysis and transcribe original audio.
-- Current test count before this cycle is expected around 98 passing.
+- Step 1 added `notes.structured.json` via a conservative markdown-heading parser.
+- Step 2 appended parsed note sections to canonical `timeline.json` as `note` events. Citation IDs are still empty and startMs defaults to 0.
+- Step 3 persisted meeting-specific CLI chat to `analysis/chat.jsonl`; cross-meeting chat remains read-only.
+- Step 4 added `rename-speaker` command that mutates `meeting.json` speaker labels.
+- Step 5 added `deleteMeeting` storage helper and `granary delete <meeting-id>` to remove files plus SQLite memory rows.
+- Step 6 hardened Interhuman signal normalization by dropping malformed signals without timestamp boundaries, preventing NaN timeline values.
+- Steps 7-9 removed several any-casts from prompt builders, TUI renderers, and processMeeting.
+- Step 10 made TUI processed meeting model render note-derived Action Items and Decisions panes.
+- Current test count is 103 passing.
