@@ -6,13 +6,13 @@ import { loadExtensions } from "../extension-api/load-extensions"
 
 describe("createBuiltInExtensions", () => {
   test("uses real Interhuman provider when API key and dependencies are supplied", async () => {
-    const requests: Request[] = []
+    const requests: any[] = []
     const registry = createExtensionRegistry()
 
     await loadExtensions(registry, createBuiltInExtensions({
       interhumanApiKey: "key",
-      fetch: async (request) => {
-        requests.push(request as Request)
+      fetch: async (url, init) => {
+        requests.push({ url, init })
         return new Response(JSON.stringify({ signals: [] }), { status: 200 })
       },
       readFile: async () => new Blob(["video"], { type: "video/mp4" }),
@@ -20,7 +20,7 @@ describe("createBuiltInExtensions", () => {
 
     await registry.socialAnalysisProviders.get("interhuman")?.analyzeClip("clip.mp4")
 
-    expect(requests[0].headers.get("authorization")).toBe("Bearer key")
+    expect(requests[0].init.headers["Authorization"]).toBe("Bearer key")
   })
 
   test("uses real OpenRouter provider when API key is supplied", async () => {
