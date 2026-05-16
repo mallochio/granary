@@ -1,4 +1,4 @@
-import { copyFile, mkdir } from "node:fs/promises"
+import { copyFile, mkdir, readdir } from "node:fs/promises"
 import { basename, extname, join } from "node:path"
 
 export type MeetingIndex = {
@@ -37,5 +37,15 @@ export class FileMeetingStore {
 
     await Bun.write(join(meetingPath, "meeting.json"), JSON.stringify(meeting, null, 2))
     return meeting
+  }
+
+  async listMeetings(): Promise<MeetingIndex[]> {
+    const entries = await readdir(this.rootPath, { withFileTypes: true }).catch(() => [])
+    const meetings = await Promise.all(
+      entries
+        .filter((entry) => entry.isDirectory())
+        .map(async (entry) => Bun.file(join(this.rootPath, entry.name, "meeting.json")).json() as Promise<MeetingIndex>),
+    )
+    return meetings.sort((a, b) => a.title.localeCompare(b.title))
   }
 }
