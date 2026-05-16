@@ -189,6 +189,36 @@ export function buildDefaultRuntime(input: {
       }
       return { exitCode: 1 }
     },
+    async renameSpeaker(args) {
+      const [, meetingId, speakerId, ...labelParts] = args
+      const label = labelParts.join(" ").trim()
+      if (!meetingId || !speakerId || !label) {
+        input.stdout.write("Usage: granary rename-speaker <meeting-id> <speaker-id> <label>\n")
+        return { exitCode: 1 }
+      }
+
+      const meetingPath = join(input.granaryHome, "meetings", meetingId, "meeting.json")
+      let meeting: any
+      try {
+        meeting = await Bun.file(meetingPath).json()
+      } catch {
+        input.stdout.write(`Meeting ${meetingId} not found.\n`)
+        return { exitCode: 1 }
+      }
+
+      const speakers = Array.isArray(meeting.speakers) ? meeting.speakers : []
+      const existing = speakers.find((speaker: any) => speaker.id === speakerId)
+      if (existing) {
+        existing.label = label
+      } else {
+        speakers.push({ id: speakerId, label })
+      }
+      meeting.speakers = speakers
+      meeting.updatedAt = new Date().toISOString()
+      await Bun.write(meetingPath, JSON.stringify(meeting, null, 2))
+      input.stdout.write(`${speakerId} -> ${label}\n`)
+      return { exitCode: 0 }
+    },
     async chat(args) {
       const query = args.slice(2).join(" ")
       if (!query) {

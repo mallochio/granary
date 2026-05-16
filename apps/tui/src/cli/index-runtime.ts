@@ -7,6 +7,7 @@ export function buildCliRuntime(input: {
   record?: (args: string[]) => Promise<{ exitCode: number }>
   memory?: (args: string[]) => Promise<{ exitCode: number }>
   chat?: (args: string[]) => Promise<{ exitCode: number }>
+  renameSpeaker?: (args: string[]) => Promise<{ exitCode: number }>
 }) {
   return {
     async run(args: string[]): Promise<{ exitCode: number }> {
@@ -17,6 +18,7 @@ export function buildCliRuntime(input: {
       if (args[0] === "record" && input.record) return input.record(args)
       if (args[0] === "memory" && input.memory) return input.memory(args)
       if (args[0] === "chat" && input.chat) return input.chat(args)
+      if (args[0] === "rename-speaker" && input.renameSpeaker) return input.renameSpeaker(args)
       return { exitCode: 1 }
     },
   }
