@@ -1,4 +1,4 @@
-import type { MeetingTimelineEvent } from "../domain/timeline"
+import type { MeetingTimelineEvent, SocialSignalTimelineEvent, TranscriptTimelineEvent } from "../domain/timeline"
 
 export type RenderMeetingInput = {
   title: string
@@ -7,13 +7,13 @@ export type RenderMeetingInput = {
 }
 
 export function renderMeetingText(input: RenderMeetingInput): string {
-  const transcriptEvents = input.events.filter(e => e.type === "transcript")
-  const socialEvents = input.events.filter(e => e.type === "social_signal")
+  const transcriptEvents = input.events.filter((event): event is TranscriptTimelineEvent => event.type === "transcript")
+  const socialEvents = input.events.filter((event): event is SocialSignalTimelineEvent => event.type === "social_signal")
   
-  const rows = transcriptEvents.map((row: any) => {
+  const rows = transcriptEvents.map((row) => {
     const relevantSignals = socialEvents
       .filter(s => s.startMs <= (row.endMs ?? 0) && (s.endMs ?? 0) >= row.startMs)
-      .map((s: any) => `[${s.signal}]`)
+      .map((s) => `[${s.signal}]`)
       .join(" ")
     return `${formatTime(row.startMs)} ${row.speakerId} ${row.text}${relevantSignals ? ` ${relevantSignals}` : ""}`
   })

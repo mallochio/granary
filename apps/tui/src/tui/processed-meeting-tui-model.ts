@@ -1,17 +1,18 @@
 import type { TuiModel } from "./open-tui-app"
 import type { MeetingIndex, MeetingArtifacts } from "../storage/file-meeting-store"
+import type { SocialSignalTimelineEvent, TranscriptTimelineEvent } from "../domain/timeline"
 
 export function createProcessedMeetingTuiModel(input: {
   meeting: MeetingIndex
   artifacts: MeetingArtifacts
 }): TuiModel {
-  const transcriptEvents = input.artifacts.timeline.events.filter(e => e.type === "transcript")
-  const socialEvents = input.artifacts.timeline.events.filter(e => e.type === "social_signal")
+  const transcriptEvents = input.artifacts.timeline.events.filter((event): event is TranscriptTimelineEvent => event.type === "transcript")
+  const socialEvents = input.artifacts.timeline.events.filter((event): event is SocialSignalTimelineEvent => event.type === "social_signal")
 
-  const transcriptLines = transcriptEvents.map((row: any) => {
+  const transcriptLines = transcriptEvents.map((row) => {
     const relevantSignals = socialEvents
       .filter(s => s.startMs <= (row.endMs ?? 0) && (s.endMs ?? 0) >= row.startMs)
-      .map((s: any) => `[${s.signal}]`)
+      .map((s) => `[${s.signal}]`)
       .join(" ")
     return `${formatTime(row.startMs)} ${row.speakerId} ${row.text}${relevantSignals ? ` ${relevantSignals}` : ""}`
   })
