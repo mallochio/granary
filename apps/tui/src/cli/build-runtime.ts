@@ -1,7 +1,11 @@
 import { join } from "node:path"
 import { spawnSync } from "node:child_process"
 
+import { createExtensionRegistry } from "../extension-api/extension-registry"
+import { loadExtensions } from "../extension-api/load-extensions"
+import { builtInExtensions } from "../extensions/built-ins"
 import { buildCliRuntime } from "./index-runtime"
+import { resolveProviderConfig } from "./provider-config"
 import { runCli } from "./run-cli"
 import { createShellCommandRunner } from "./shell-command-runner"
 import { doctor } from "./doctor"
@@ -18,7 +22,16 @@ export function buildDefaultRuntime(input: {
 }) {
   return buildCliRuntime({
     granaryHome: input.granaryHome,
-    runCli: (args, options) => (input.runCli ?? runCli)(args, { ...options, runCommand: input.runShellCommand ?? (args[2] === "--demo" ? undefined : createShellCommandRunner()) }),
+    async runCli(args, options) {
+      const registry = createExtensionRegistry()
+      await loadExtensions(registry, builtInExtensions)
+      return (input.runCli ?? runCli)(args, {
+        ...options,
+        registry,
+        providerConfig: resolveProviderConfig(input.env),
+        runCommand: input.runShellCommand ?? (args[2] === "--demo" ? undefined : createShellCommandRunner()),
+      })
+    },
     async doctor() {
       const result = await doctor({
         env: input.env,
