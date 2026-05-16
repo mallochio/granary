@@ -4,12 +4,14 @@ import type { ExtensionRegistry } from "../extension-api/extension-registry"
 import { processMeeting } from "../pipeline/process-meeting"
 import { resolveProcessProviders } from "./process-providers"
 import type { ProviderConfig } from "./provider-config"
+import type { MeetingMemoryStore } from "../memory/memory-store"
 
 type RunCliOptions = {
   granaryHome: string
   runCommand?: (command: string[]) => Promise<void>
   registry?: ExtensionRegistry
   providerConfig?: ProviderConfig
+  memoryStore?: MeetingMemoryStore
 }
 
 export async function runCli(args: string[], options: RunCliOptions): Promise<{ exitCode: number }> {
@@ -23,6 +25,7 @@ export async function runCli(args: string[], options: RunCliOptions): Promise<{ 
   await processMeeting({
     meetingPath,
     runCommand: options.runCommand ?? (async () => {}),
+    memoryStore: options.memoryStore,
     ...providers,
   })
   return { exitCode: 0 }

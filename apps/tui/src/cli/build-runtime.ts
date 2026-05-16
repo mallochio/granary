@@ -20,6 +20,8 @@ import { renderTuiModelText } from "../tui/open-tui-renderer"
 import { createProcessedMeetingTuiModel } from "../tui/processed-meeting-tui-model"
 import { createMeetingStatusTuiModel } from "../tui/meeting-status-tui-model"
 import { basename } from "node:path"
+import { Database } from "bun:sqlite"
+import { SqliteMemoryStore } from "../memory/sqlite-memory-store"
 export function buildDefaultRuntime(input: {
   granaryHome: string
   env: Record<string, string | undefined>
@@ -34,11 +36,16 @@ export function buildDefaultRuntime(input: {
     async runCli(args, options) {
       const registry = createExtensionRegistry()
       await loadExtensions(registry, builtInExtensions)
+      
+      const dbPath = join(input.granaryHome, "memory.db")
+      const memoryStore = new SqliteMemoryStore(new Database(dbPath))
+
       return (input.runCli ?? runCli)(args, {
         ...options,
         registry,
         providerConfig: resolveProviderConfig(input.env),
         runCommand: input.runShellCommand ?? (args[2] === "--demo" ? undefined : createShellCommandRunner()),
+        memoryStore
       })
     },
     async doctor() {

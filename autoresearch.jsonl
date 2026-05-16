@@ -16,3 +16,4 @@
 {"type":"config","name":"Memory Indexing Implementation","metricName":"failing_tests","metricUnit":"","bestDirection":"lower"}
 {"run":13,"commit":"060f02f","metric":0,"metrics":{"tests_passed":91},"status":"keep","description":"Baseline for Memory Indexing phase","timestamp":1778947741082,"segment":3,"confidence":null}
 {"run":14,"commit":"ad91601","metric":0,"metrics":{"tests_passed":92},"status":"keep","description":"Step 1: Implement extractMemoryDocuments to parse basic MemoryDocument records","timestamp":1778947776820,"segment":3,"confidence":null}
+{"run":15,"commit":"6bfcdb3","metric":0,"metrics":{"tests_passed":92},"status":"keep","description":"Step 2: Add memoryStore injection to processMeeting and extract/upsert documents after processing","timestamp":1778947822073,"segment":3,"confidence":null}
