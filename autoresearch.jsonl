@@ -1,1 +1,2 @@
 {"type":"config","name":"Production Provider Readiness","metricName":"failing_tests","metricUnit":"","bestDirection":"lower"}
+{"run":1,"commit":"b0277f5","metric":0,"metrics":{"tests_passed":80},"status":"keep","description":"Baseline: 80 tests passing, 0 failing.","timestamp":1778947018789,"segment":0,"confidence":null}
