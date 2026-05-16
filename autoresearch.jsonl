@@ -20,3 +20,4 @@
 {"run":16,"commit":"083ecb7","metric":0,"metrics":{"tests_passed":92},"status":"keep","description":"Step 3: Wire SqliteMemoryStore into build-runtime.ts and runCli for meeting indexing.","timestamp":1778947860892,"segment":3,"confidence":null}
 {"type":"config","name":"Memory Chat Implementation","metricName":"failing_tests","metricUnit":"","bestDirection":"lower"}
 {"run":17,"commit":"e4ba2ee","metric":0,"metrics":{"tests_passed":92},"status":"keep","description":"Baseline for Chat/Memory Search phase","timestamp":1778947927250,"segment":4,"confidence":null}
+{"run":18,"commit":"59c6dbb","metric":0,"metrics":{"tests_passed":93},"status":"keep","description":"Step 1: Wire 'granary memory search' CLI command directly into SqliteMemoryStore","timestamp":1778947998234,"segment":4,"confidence":null}

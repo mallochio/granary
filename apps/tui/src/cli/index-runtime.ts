@@ -6,6 +6,7 @@ export function buildCliRuntime(input: {
   importMedia?: (args: string[]) => Promise<{ exitCode: number }>
   record?: (args: string[]) => Promise<{ exitCode: number }>
   memory?: (args: string[]) => Promise<{ exitCode: number }>
+  chat?: (args: string[]) => Promise<{ exitCode: number }>
 }) {
   return {
     async run(args: string[]): Promise<{ exitCode: number }> {
@@ -15,6 +16,7 @@ export function buildCliRuntime(input: {
       if (args[0] === "import" && input.importMedia) return input.importMedia(args)
       if (args[0] === "record" && input.record) return input.record(args)
       if (args[0] === "memory" && input.memory) return input.memory(args)
+      if (args[0] === "chat" && input.chat) return input.chat(args)
       return { exitCode: 1 }
     },
   }
