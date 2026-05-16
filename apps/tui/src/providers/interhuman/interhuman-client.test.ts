@@ -37,4 +37,16 @@ describe("InterhumanClient", () => {
     }])
     expect(result.quality?.score).toBe(85)
   })
+
+  test("skips malformed signals without timestamp boundaries", async () => {
+    const client = new InterhumanClient({
+      apiKey: "test-key",
+      fetch: async () => new Response(JSON.stringify({ signals: [{ signal: "confusion" }, { signal: "engagement", start: 1, end: 2 }] }), { status: 200 }),
+      readFile: async () => new Blob(["video"], { type: "video/mp4" }),
+    })
+
+    const result = await client.analyzeClip("clip.mp4")
+
+    expect(result.signals).toEqual([{ signal: "engagement", startMs: 1000, endMs: 2000, probability: undefined, rationale: undefined, modality: undefined }])
+  })
 })

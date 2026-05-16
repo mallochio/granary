@@ -43,16 +43,21 @@ export class InterhumanClient {
 
     const raw = await response.json()
     
-    // Map from the anticipated Inter-1 structure to our normalized timeline format
+    // Map upload-analysis social signals to our normalized timeline format.
     return {
-      signals: (raw.signals ?? []).map((signal: any) => ({
-        signal: signal.signal,
-        startMs: signal.timestamp_start_ms ?? (signal.start * 1000), // Handle either ms or s
-        endMs: signal.timestamp_end_ms ?? (signal.end * 1000),
-        probability: signal.probability,
-        rationale: signal.rationale,
-        modality: signal.modality,
-      })),
+      signals: (raw.signals ?? []).flatMap((signal: any) => {
+        const startMs = signal.timestamp_start_ms ?? (typeof signal.start === "number" ? signal.start * 1000 : undefined)
+        const endMs = signal.timestamp_end_ms ?? (typeof signal.end === "number" ? signal.end * 1000 : undefined)
+        if (typeof startMs !== "number" || typeof endMs !== "number" || !signal.signal) return []
+        return [{
+          signal: signal.signal,
+          startMs,
+          endMs,
+          probability: signal.probability,
+          rationale: signal.rationale,
+          modality: signal.modality,
+        }]
+      }),
       quality: raw.quality,
       raw
     }
