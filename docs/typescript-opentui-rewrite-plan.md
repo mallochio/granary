@@ -219,23 +219,20 @@ Default local storage:
   media/
     original.mp4
     audio.wav
-    interhuman-source.mp4
-  clips/
-    speaker-turns/
-      speaker_a_000012_000021.mp4
-      speaker_b_000022_000041.mp4
   analysis/
-    transcript.raw.json
     transcript.normalized.json
-    diarization.json
-    interhuman.raw.jsonl
     social.normalized.json
     timeline.json
-    notes.json
     notes.md
     processing-log.jsonl
+    interhuman.raw.jsonl
+    clips/
+      speaker_a_000012_000021.mp4
+      speaker_b_000022_000041.mp4
   chat.jsonl
 ```
+
+See `docs/granary-storage-format.md` for detailed schema documentation.
 
 `meeting.json` should be the index file:
 
