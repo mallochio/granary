@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 
 import { buildExtractAudioCommand, buildSpeakerClipCommand } from "../utils/ffmpeg"
+import { remapClipSignalsToMeeting } from "./remap-social-signals"
 import { planSpeakerVideoClips } from "./segment-speaker-video"
 import { synthesizeTimeline, type SocialSignal, type TranscriptSegment } from "./synthesize-timeline"
 
@@ -32,7 +33,13 @@ export async function processMeeting(input: {
     for (const clip of clips) {
       const outputPath = join(clipsPath, `${clip.id}.mp4`)
       await input.runCommand(buildSpeakerClipCommand({ inputPath: originalVideoPath, outputPath, startMs: clip.sourceStartMs, endMs: clip.sourceEndMs }))
-      signals.push(...(await input.socialAnalysisProvider.analyzeClip(outputPath)).signals)
+      const social = await input.socialAnalysisProvider.analyzeClip(outputPath)
+      signals.push(...remapClipSignalsToMeeting({
+        clipId: clip.id,
+        speakerId: clip.speakerId,
+        sourceStartMs: clip.sourceStartMs,
+        signals: social.signals,
+      }))
     }
     const social = { signals }
     await Bun.write(join(analysisPath, "social.normalized.json"), JSON.stringify(social, null, 2))
