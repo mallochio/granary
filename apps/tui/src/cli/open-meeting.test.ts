@@ -5,6 +5,7 @@ import { tmpdir } from "node:os"
 
 import { buildDefaultRuntime } from "./build-runtime"
 import { FileMeetingStore } from "../storage/file-meeting-store"
+import type { TuiModel } from "../tui/open-tui-app"
 
 describe("open command", () => {
   let tempDir = ""
@@ -29,5 +30,34 @@ describe("open command", () => {
     expect(result.exitCode).toBe(0)
     expect(output).toContain("Planning")
     expect(output).toContain("Hello [engaged]")
+  })
+
+  test("renders processed meeting through injected TUI renderer when provided", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "granary-open-"))
+    const mediaPath = join(tempDir, "meeting.mp4")
+    await Bun.write(mediaPath, "video")
+    const store = new FileMeetingStore(join(tempDir, "meetings"))
+    const meeting = await store.importMedia(mediaPath, { id: "m1", title: "Planning" })
+    const analysisPath = join(meeting.localPath, "analysis")
+    await mkdir(analysisPath)
+    await Bun.write(join(analysisPath, "timeline.json"), JSON.stringify({ transcriptRows: [{ id: "t1", speakerId: "s1", startMs: 0, endMs: 1000, text: "Hello", signalIds: ["sig1"] }] }))
+    await Bun.write(join(analysisPath, "social.normalized.json"), JSON.stringify({ signals: [{ id: "sig1", signal: "engaged" }] }))
+    await Bun.write(join(analysisPath, "notes.md"), "# Notes")
+    let output = ""
+    let capturedModel: TuiModel | undefined
+
+    const runtime = buildDefaultRuntime({ 
+      granaryHome: tempDir, 
+      env: {}, 
+      stdout: { write(text) { output += text } },
+      renderTui(model) { capturedModel = model }
+    })
+    
+    const result = await runtime.run(["open", "m1"])
+
+    expect(result.exitCode).toBe(0)
+    expect(capturedModel?.title).toBe("Planning")
+    expect(capturedModel?.panes[0].lines.join("")).toContain("Hello [engaged]")
+    expect(output).toBe("") // should route through renderTui
   })
 })

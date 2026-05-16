@@ -10,8 +10,12 @@ import { runCli } from "./run-cli"
 import { createShellCommandRunner } from "./shell-command-runner"
 import { doctor } from "./doctor"
 import { FileMeetingStore } from "../storage/file-meeting-store"
+import type { TuiModel } from "../tui/open-tui-app"
 import { createTuiModel } from "../tui/open-tui-app"
 import { renderMeetingText } from "../tui/render-meeting"
+import { renderTuiModelText } from "../tui/open-tui-renderer"
+import { createProcessedMeetingTuiModel } from "../tui/processed-meeting-tui-model"
+import { createMeetingStatusTuiModel } from "../tui/meeting-status-tui-model"
 
 export function buildDefaultRuntime(input: {
   granaryHome: string
@@ -19,6 +23,7 @@ export function buildDefaultRuntime(input: {
   stdout: { write(text: string): void }
   runShellCommand?: (command: string[]) => Promise<void>
   runCli?: typeof runCli
+  renderTui?: (model: TuiModel) => Promise<void> | void
 }) {
   return buildCliRuntime({
     granaryHome: input.granaryHome,
@@ -47,20 +52,33 @@ export function buildDefaultRuntime(input: {
       const store = new FileMeetingStore(join(input.granaryHome, "meetings"))
       if (!meetingId) {
         const model = createTuiModel({ meetings: await store.listMeetings() })
-        input.stdout.write([model.title, ...model.panes.flatMap((pane) => [pane.title, ...pane.lines])].join("\n") + "\n")
+        if (input.renderTui) {
+          await input.renderTui(model)
+        } else {
+          input.stdout.write(renderTuiModelText(model) + "\n")
+        }
         return { exitCode: 0 }
       }
       const meeting = await store.loadMeeting(meetingId)
       try {
         const artifacts = await store.loadMeetingArtifacts(meetingId)
-        input.stdout.write(renderMeetingText({
-          title: meeting.title,
-          transcriptRows: artifacts.timeline.transcriptRows,
-          socialSignals: artifacts.social.signals,
-          notes: artifacts.notes,
-        }) + "\n")
+        if (input.renderTui) {
+          const model = createProcessedMeetingTuiModel({ meeting, artifacts })
+          await input.renderTui(model)
+        } else {
+          input.stdout.write(renderMeetingText({
+            title: meeting.title,
+            transcriptRows: artifacts.timeline.transcriptRows,
+            socialSignals: artifacts.social.signals,
+            notes: artifacts.notes,
+          }) + "\n")
+        }
       } catch {
-        input.stdout.write(`${meeting.title}\nstatus: ${meeting.status}\nRun: granary process ${meeting.id} --demo\n`)
+        if (input.renderTui) {
+          await input.renderTui(createMeetingStatusTuiModel({ meeting }))
+        } else {
+          input.stdout.write(`${meeting.title}\nstatus: ${meeting.status}\nRun: granary process ${meeting.id} --demo\n`)
+        }
       }
       return { exitCode: 0 }
     },
