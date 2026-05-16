@@ -1,0 +1,76 @@
+import { join } from "node:path"
+import { spawnSync } from "node:child_process"
+
+import { createExtensionRegistry } from "../extension-api/extension-registry"
+import { loadExtensions } from "../extension-api/load-extensions"
+import { builtInExtensions } from "../extensions/built-ins"
+import { buildCliRuntime } from "./index-runtime"
+import { resolveProviderConfig } from "./provider-config"
+import { runCli } from "./run-cli"
+import { createShellCommandRunner } from "./shell-command-runner"
+import { doctor } from "./doctor"
+import { FileMeetingStore } from "../storage/file-meeting-store"
+import { createTuiModel } from "../tui/open-tui-app"
+import { renderMeetingText } from "../tui/render-meeting"
+
+export function buildDefaultRuntime(input: {
+  granaryHome: string
+  env: Record<string, string | undefined>
+  stdout: { write(text: string): void }
+  runShellCommand?: (command: string[]) => Promise<void>
+  runCli?: typeof runCli
+}) {
+  return buildCliRuntime({
+    granaryHome: input.granaryHome,
+    async runCli(args, options) {
+      const registry = createExtensionRegistry()
+      await loadExtensions(registry, builtInExtensions)
+      return (input.runCli ?? runCli)(args, {
+        ...options,
+        registry,
+        providerConfig: resolveProviderConfig(input.env),
+        runCommand: input.runShellCommand ?? (args[2] === "--demo" ? undefined : createShellCommandRunner()),
+      })
+    },
+    async doctor() {
+      const result = await doctor({
+        env: input.env,
+        async hasCommand(command) {
+          return spawnSync("which", [command]).status === 0
+        },
+      })
+      for (const check of result.checks) input.stdout.write(`${check.ok ? "ok" : "missing"} ${check.name}\n`)
+      return { exitCode: result.ok ? 0 : 1 }
+    },
+    async open(args) {
+      const meetingId = args[1]
+      const store = new FileMeetingStore(join(input.granaryHome, "meetings"))
+      if (!meetingId) {
+        const model = createTuiModel({ meetings: await store.listMeetings() })
+        input.stdout.write([model.title, ...model.panes.flatMap((pane) => [pane.title, ...pane.lines])].join("\n") + "\n")
+        return { exitCode: 0 }
+      }
+      const meeting = await store.loadMeeting(meetingId)
+      try {
+        const artifacts = await store.loadMeetingArtifacts(meetingId)
+        input.stdout.write(renderMeetingText({
+          title: meeting.title,
+          transcriptRows: artifacts.timeline.transcriptRows,
+          socialSignals: artifacts.social.signals,
+          notes: artifacts.notes,
+        }) + "\n")
+      } catch {
+        input.stdout.write(`${meeting.title}\nstatus: ${meeting.status}\nRun: granary process ${meeting.id} --demo\n`)
+      }
+      return { exitCode: 0 }
+    },
+    async importMedia(args) {
+      const mediaPath = args[1]
+      if (!mediaPath) return { exitCode: 1 }
+      const store = new FileMeetingStore(join(input.granaryHome, "meetings"))
+      const meeting = await store.importMedia(mediaPath, { id: crypto.randomUUID(), title: args[2] ?? "Meeting" })
+      input.stdout.write(`${meeting.id}\n`)
+      return { exitCode: 0 }
+    },
+  })
+}

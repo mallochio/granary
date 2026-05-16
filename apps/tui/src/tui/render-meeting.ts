@@ -2,6 +2,7 @@ export type RenderMeetingInput = {
   title: string
   transcriptRows: Array<{ speakerId: string; startMs: number; text: string; signalIds: string[] }>
   socialSignals: Array<{ id: string; signal: string }>
+  notes?: string
 }
 
 export function renderMeetingText(input: RenderMeetingInput): string {
@@ -15,7 +16,7 @@ export function renderMeetingText(input: RenderMeetingInput): string {
     return `${formatTime(row.startMs)} ${row.speakerId} ${row.text}${badges ? ` ${badges}` : ""}`
   })
 
-  return [input.title, ...rows].join("\n")
+  return [input.title, ...rows, input.notes].filter(Boolean).join("\n")
 }
 
 function formatTime(ms: number): string {

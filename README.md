@@ -1,98 +1,65 @@
 # Granary
 
-A macOS meeting assistant with video capture & social signal analysis — forked from [OpenOats](https://github.com/yazinsai/OpenOats).
+Granary is a TypeScript/OpenTUI meeting analysis app: a terminal-native Granola-style assistant that imports meeting recordings, diarizes speakers, prepares single-speaker video clips for Interhuman social-signal analysis, synthesizes a meeting timeline, generates notes, and supports chat over the meeting.
 
-<p align="center">
-  <a href="https://github.com/mallochio/granary/releases/latest">
-    <img src="https://img.shields.io/badge/Download_for_Mac-DMG-black?style=for-the-badge&logo=apple&logoColor=white" alt="Download for Mac" />
-  </a>
-</p>
-
-Granary extends OpenOats with:
-- **Video capture** — record screen or webcam alongside audio during meetings
-- **Multi-speaker diarization** — powered by FluidAudio's LS-EEND
-- **Video segmentation** — automatic per-speaker clip extraction
-- **Social signal analysis** — Interhuman API integration for emotion, engagement, and conversation quality insights
-- **Social Dashboard** — visual overview of signals, engagement timeline, and quality scores per speaker
-
-## Features (inherited from OpenOats)
-
-- **Invisible to the other side** — the app window is hidden from screen sharing by default
-- **Fully offline transcription** — speech recognition runs entirely on your Mac
-- **Runs 100% locally** — pair with Ollama for LLM suggestions and local embeddings
-- **Live transcript** — see both sides of the conversation as it happens
-- **Knowledge base search** — surface relevant talking points from your notes
-
-## Download
-
-Install via Homebrew:
-
-```bash
-brew tap mallochio/granary https://github.com/mallochio/granary
-brew install --cask mallochio/granary/granary
-```
-
-Or grab the latest DMG from the [Releases page](https://github.com/mallochio/granary/releases/latest).
-
-Or build from source:
-
-```bash
-./scripts/build_swift_app.sh
-```
+The previous Swift/OpenOats implementation lives in `legacy/`.
 
 ## Quick start
 
-1. Open the DMG and drag Granary to Applications
-2. Launch the app and grant microphone + system audio recording permissions
-3. Open Settings (`Cmd+,`) and pick your providers:
-   - **Cloud**: add your OpenRouter and Voyage AI API keys
-   - **Local**: select Ollama as your LLM and embedding provider
-4. Point it at a folder of `.md` or `.txt` files — that's your knowledge base
-5. Click **Idle** to go live
+```bash
+bun install
+bun test
+bun apps/tui/src/cli/index.ts doctor
+bun apps/tui/src/cli/index.ts import ./meeting.mp4 "Planning"
+bun apps/tui/src/cli/index.ts open
+```
 
-The first run downloads the local speech model (~600 MB).
+## Commands
 
-### Enabling Social Analysis
+- `granary import <media-path> [title]` — Import a meeting recording
+- `granary process <meeting-id> [--demo]` — Process a meeting (use `--demo` for local/no-API mode)
+- `granary open [meeting-id]` — Open the TUI or a specific meeting
+- `granary doctor` — Check system dependencies and configuration
 
-1. Get an API key from [interhuman.ai](https://interhuman.ai)
-2. In Settings, enable Video Capture and Social Analysis
-3. Set your Interhuman API key
-4. After a meeting ends, Granary automatically segments video by speaker and uploads clips
-5. View results in the Social Dashboard
+## Environment Variables
 
-## What you need
+- `INTERHUMAN_API_KEY` — API key for Interhuman social signal analysis
+- `ASSEMBLYAI_API_KEY` — API key for transcription/diarization
+- `OPENROUTER_API_KEY` — API key for LLM (notes/chat)
+- `GRANARY_HOME` — Custom storage directory (default: `~/.granary`)
 
-- Apple Silicon Mac, macOS 15+
-- Xcode 26 / Swift 6.2
-- **For cloud mode**: [OpenRouter](https://openrouter.ai/) API key + [Voyage AI](https://www.voyageai.com/) API key
-- **For local mode**: [Ollama](https://ollama.com/) running locally
-- **For social analysis**: [Interhuman](https://interhuman.ai) API key (unlimited plan)
+## Demo Mode
 
-## Build
+Use `--demo` flag to process meetings locally without external APIs:
 
 ```bash
-# Full build → sign → install to /Applications
-./scripts/build_swift_app.sh
-
-# Dev build only
-cd OpenOats && swift build -c debug
-
-# Run tests
-cd OpenOats && swift test
-
-# Package DMG
-./scripts/make_dmg.sh
+granary process <meeting-id> --demo
 ```
 
-## Repo layout
+Demo mode uses built-in providers that return sample data without making network requests.
 
-```
-OpenOats/             SwiftUI app (Swift Package)
-scripts/              Build, sign, and package scripts
-SPEC.md               Technical specification
-HANDOFF.md            Implementation status & integration guide
-```
+## Status
 
-## License
+The TypeScript rewrite is under active TDD development. Key implemented features:
 
-MIT
+- Media import with ffprobe metadata extraction
+- Processing pipeline with stage tracking and failure metadata
+- Speaker clip planning with merge gaps and padding
+- Social signal analysis with timestamp remapping
+- Timeline synthesis with social signal badges
+- Notes generation with cautious social signal language
+- Chat persistence with timestamp-cited answers
+- Meeting detail model supporting all processing states
+
+Interhuman live integration is intentionally not verified until an API key is provided.
+
+## Architecture
+
+- `apps/tui/src/` — Main TypeScript application
+  - `cli/` — Command-line interface
+  - `pipeline/` — Processing pipeline stages
+  - `tui/` — Terminal UI rendering models
+  - `providers/` — Provider interfaces and implementations
+  - `extensions/` — Extension registry and built-in extensions
+  - `storage/` — File-based meeting storage
+- `legacy/` — Previous Swift/OpenOats implementation (preserved, do not delete)

@@ -1,4 +1,4 @@
-import { copyFile, mkdir } from "node:fs/promises"
+import { copyFile, mkdir, readdir } from "node:fs/promises"
 import { basename, extname, join } from "node:path"
 
 export type MeetingIndex = {
@@ -10,6 +10,12 @@ export type MeetingIndex = {
   createdAt: string
   updatedAt: string
   speakers: unknown[]
+}
+
+export type MeetingArtifacts = {
+  timeline: { transcriptRows: Array<{ id: string; speakerId: string; startMs: number; endMs: number; text: string; signalIds: string[] }> }
+  social: { signals: Array<{ id: string; signal: string }> }
+  notes: string
 }
 
 export class FileMeetingStore {
@@ -37,5 +43,28 @@ export class FileMeetingStore {
 
     await Bun.write(join(meetingPath, "meeting.json"), JSON.stringify(meeting, null, 2))
     return meeting
+  }
+
+  async loadMeeting(id: string): Promise<MeetingIndex> {
+    return Bun.file(join(this.rootPath, id, "meeting.json")).json() as Promise<MeetingIndex>
+  }
+
+  async loadMeetingArtifacts(id: string): Promise<MeetingArtifacts> {
+    const analysisPath = join(this.rootPath, id, "analysis")
+    return {
+      timeline: (await Bun.file(join(analysisPath, "timeline.json")).json()) as MeetingArtifacts["timeline"],
+      social: (await Bun.file(join(analysisPath, "social.normalized.json")).json()) as MeetingArtifacts["social"],
+      notes: await Bun.file(join(analysisPath, "notes.md")).text(),
+    }
+  }
+
+  async listMeetings(): Promise<MeetingIndex[]> {
+    const entries = await readdir(this.rootPath, { withFileTypes: true }).catch(() => [])
+    const meetings = await Promise.all(
+      entries
+        .filter((entry) => entry.isDirectory())
+        .map(async (entry) => this.loadMeeting(entry.name)),
+    )
+    return meetings.sort((a, b) => a.title.localeCompare(b.title))
   }
 }

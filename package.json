@@ -1,4 +1,16 @@
 {
+  "name": "granary",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "granary": "./apps/tui/src/cli/index.ts"
+  },
+  "scripts": {
+    "test": "bun test apps/tui/src",
+    "doctor": "bun apps/tui/src/cli/index.ts doctor",
+    "open": "bun apps/tui/src/cli/index.ts open"
+  },
   "dependencies": {
     "@opentui/core": "^0.2.12"
   }

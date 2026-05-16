@@ -40,8 +40,8 @@ export function planSpeakerVideoClips(
   return groups.flatMap((group) => {
     const first = group[0]
     const last = group[group.length - 1]
-    const startMs = first.startMs
-    const endMs = last.endMs
+    const startMs = Math.max(0, first.startMs - options.paddingMs)
+    const endMs = last.endMs + options.paddingMs
     const durationMs = endMs - startMs
 
     if (durationMs < options.minDurationMs) return []

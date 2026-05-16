@@ -219,23 +219,20 @@ Default local storage:
   media/
     original.mp4
     audio.wav
-    interhuman-source.mp4
-  clips/
-    speaker-turns/
-      speaker_a_000012_000021.mp4
-      speaker_b_000022_000041.mp4
   analysis/
-    transcript.raw.json
     transcript.normalized.json
-    diarization.json
-    interhuman.raw.jsonl
     social.normalized.json
     timeline.json
-    notes.json
     notes.md
     processing-log.jsonl
+    interhuman.raw.jsonl
+    clips/
+      speaker_a_000012_000021.mp4
+      speaker_b_000022_000041.mp4
   chat.jsonl
 ```
+
+See `docs/granary-storage-format.md` for detailed schema documentation.
 
 `meeting.json` should be the index file:
 
@@ -1039,3 +1036,65 @@ The rewrite MVP is done when:
 - The app generates meeting notes.
 - The user can browse transcript, social signals, notes, and chat in OpenTUI.
 - Chat answers cite timestamps and distinguish facts from social interpretations.
+
+## Current Implementation State for Fresh Autoresearch Agents
+
+This repository is no longer just a plan. The TypeScript/Bun rewrite has a working, tested scaffold under `apps/tui/src` and the legacy Swift/OpenOats app is preserved under `legacy/`.
+
+Implemented and verified behavior:
+
+- TypeScript/Bun CLI entrypoint is a thin tested wrapper.
+- `GRANARY_HOME` controls local storage root.
+- `granary import <media-path> [title]` imports media into `meetings/<id>` and writes `meeting.json`.
+- `granary open` renders the stored meeting dashboard from the file store.
+- `granary open <meeting-id>` renders processed artifacts when available.
+- `granary open <meeting-id>` falls back to a helpful status/process hint for imported or missing-artifact meetings.
+- `granary process <meeting-id> --demo` works locally with no external APIs or live shell commands by default.
+- `granary process <meeting-id>` has provider-selection seams for non-demo processing.
+- File meeting store supports import, list, load-by-id, and processed artifact loading.
+- Processing pipeline updates meeting status to `processing`, `processed`, or `failed`.
+- Processing pipeline stores failure metadata (error message and failed stage) in `meeting.json` when processing throws.
+- Processing pipeline writes detailed stage transitions to `analysis/processing-log.jsonl`.
+- Processing pipeline builds and runs injected `ffmpeg` commands for audio extraction and speaker clip generation.
+- Speaker clip planning supports merge gaps, padding, minimum duration, and zero-clamped starts.
+- Social analysis now runs against generated speaker clips.
+- Clip-relative social provider responses are remapped to meeting-relative timestamps and speaker attribution.
+- Raw per-clip social responses are persisted to `analysis/interhuman.raw.jsonl` as JSONL.
+- Transcript, social, timeline, and notes artifacts are written under `analysis/`.
+- Prompt builders exist for cautious notes and timestamp-cited meeting chat.
+- Chat messages are persisted to `chat.jsonl` with timestamps.
+- File-backed transcription provider available for non-demo testing with pre-generated transcripts.
+- Fetch-based LLM provider available with injected fetch and no committed keys.
+- Meeting detail model supports all processing states (processed, failed, processing, imported) with error metadata display.
+- Extension registry supports transcription, social analysis, LLM, and command providers with duplicate-id checks.
+- Built-in demo extension registers demo transcription/social/LLM providers.
+- Built-in Interhuman extension has a safe no-key stub and a factory for an injectable real Interhuman client.
+- Built-in extension collection can include real Interhuman when API key/dependencies are supplied.
+- Environment provider config seam resolves provider IDs and optional Interhuman API key.
+- Default runtime loads built-in extensions and passes env-derived provider config into process commands.
+- Shell command runner seam exists for non-demo process execution.
+- OpenTUI-facing dashboard model and injected renderer adapter exist, but the app still renders plain text in CLI tests.
+
+Important constraints for future agents:
+
+- Do not delete `legacy/`.
+- Do not add real API keys to the repo.
+- Do not call the live Interhuman API unless the user explicitly provides a key and asks for live verification.
+- Preserve `process --demo` as a no-external-API, no-shell-command local demo path by default.
+- Use TDD: write a failing user-visible/module-contract test first, watch it fail, then implement the smallest fix.
+- Keep `bun test apps/tui/src` passing.
+
+Recommended remaining larger TDD chunks:
+
+1. Build concrete OpenTUI rendering around the existing dashboard/detail models while keeping terminal-dependent code behind injected seams.
+2. Add real transcription provider adapter/client for one managed provider (e.g., AssemblyAI, Deepgram).
+3. Add real LLM provider adapter/client for notes generation and chat (e.g., OpenRouter, Anthropic).
+4. Add real Interhuman client integration when API key and dependencies are provided.
+5. Update CLI to support all new features (chat persistence, processing log viewing, etc.).
+
+Suggested fresh autoresearch setup:
+
+- Primary metric: `failing_tests`, lower is better.
+- Secondary metric: `tests_passed`.
+- Command: `bun test apps/tui/src` or a wrapper script that emits `METRIC failing_tests=<n>` and `METRIC tests_passed=<n>`.
+- Suggested max iterations for the remaining larger chunks: `10`.
