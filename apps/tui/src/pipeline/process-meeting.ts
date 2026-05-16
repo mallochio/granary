@@ -15,34 +15,48 @@ export async function processMeeting(input: {
 }): Promise<void> {
   const analysisPath = join(input.meetingPath, "analysis")
   await mkdir(analysisPath, { recursive: true })
+  const logPath = join(analysisPath, "processing-log.jsonl")
 
   let currentStage = "importing"
+
+  async function logStage(stage: string, status: "started" | "completed" | "failed", details?: Record<string, unknown>) {
+    const entry = { stage, status, timestamp: new Date().toISOString(), ...details }
+    await appendFile(logPath, `${JSON.stringify(entry)}\n`)
+  }
 
   try {
     currentStage = "processing"
     await updateMeetingStatus(input.meetingPath, "processing")
+    await logStage("processing", "started")
 
     currentStage = "extracting_audio"
+    await logStage("extracting_audio", "started")
     const originalVideoPath = join(input.meetingPath, "media", "original.mp4")
     const audioPath = join(input.meetingPath, "media", "audio.wav")
     await input.runCommand(buildExtractAudioCommand(originalVideoPath, audioPath))
+    await logStage("extracting_audio", "completed")
 
     currentStage = "transcribing"
+    await logStage("transcribing", "started")
     const transcript = await input.transcriptionProvider.transcribe(audioPath)
     await Bun.write(join(analysisPath, "transcript.normalized.json"), JSON.stringify(transcript, null, 2))
+    await logStage("transcribing", "completed", { segmentCount: transcript.segments.length })
 
     currentStage = "segmenting_video"
+    await logStage("segmenting_video", "started")
     const clipsPath = join(analysisPath, "clips")
     const rawSocialPath = join(analysisPath, "interhuman.raw.jsonl")
     await mkdir(clipsPath, { recursive: true })
     await rm(rawSocialPath, { force: true })
     const clips = planSpeakerVideoClips(transcript.segments, { mergeGapMs: 1_000, paddingMs: 2_000, minDurationMs: 1_000 })
+    await logStage("segmenting_video", "completed", { clipCount: clips.length })
     const signals: SocialSignal[] = []
     for (const clip of clips) {
       const outputPath = join(clipsPath, `${clip.id}.mp4`)
       await input.runCommand(buildSpeakerClipCommand({ inputPath: originalVideoPath, outputPath, startMs: clip.sourceStartMs, endMs: clip.sourceEndMs }))
 
       currentStage = "analyzing_social"
+      await logStage("analyzing_social", "started", { clipId: clip.id })
       const social = await input.socialAnalysisProvider.analyzeClip(outputPath)
       await appendFile(rawSocialPath, `${JSON.stringify({ clipId: clip.id, clipPath: outputPath, response: social })}\n`)
       signals.push(...remapClipSignalsToMeeting({
@@ -51,21 +65,28 @@ export async function processMeeting(input: {
         sourceStartMs: clip.sourceStartMs,
         signals: social.signals,
       }))
+      await logStage("analyzing_social", "completed", { clipId: clip.id, signalCount: social.signals.length })
     }
     const social = { signals }
     await Bun.write(join(analysisPath, "social.normalized.json"), JSON.stringify(social, null, 2))
 
     currentStage = "synthesizing_timeline"
+    await logStage("synthesizing_timeline", "started")
     const timeline = synthesizeTimeline({ transcript: transcript.segments, socialSignals: social.signals })
     await Bun.write(join(analysisPath, "timeline.json"), JSON.stringify(timeline, null, 2))
+    await logStage("synthesizing_timeline", "completed", { eventCount: timeline.length })
 
     currentStage = "generating_notes"
+    await logStage("generating_notes", "started")
     const notes = await input.llmProvider.complete(JSON.stringify(timeline))
     await Bun.write(join(analysisPath, "notes.md"), notes.text)
+    await logStage("generating_notes", "completed")
 
+    await logStage("processing", "completed")
     await updateMeetingStatus(input.meetingPath, "processed")
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error)
+    await logStage(currentStage, "failed", { error: errorMessage })
     await updateMeetingStatus(input.meetingPath, "failed", { message: errorMessage, stage: currentStage })
     throw error
   }
