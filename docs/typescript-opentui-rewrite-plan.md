@@ -1039,3 +1039,64 @@ The rewrite MVP is done when:
 - The app generates meeting notes.
 - The user can browse transcript, social signals, notes, and chat in OpenTUI.
 - Chat answers cite timestamps and distinguish facts from social interpretations.
+
+## Current Implementation State for Fresh Autoresearch Agents
+
+This repository is no longer just a plan. The TypeScript/Bun rewrite has a working, tested scaffold under `apps/tui/src` and the legacy Swift/OpenOats app is preserved under `legacy/`.
+
+Implemented and verified behavior:
+
+- TypeScript/Bun CLI entrypoint is a thin tested wrapper.
+- `GRANARY_HOME` controls local storage root.
+- `granary import <media-path> [title]` imports media into `meetings/<id>` and writes `meeting.json`.
+- `granary open` renders the stored meeting dashboard from the file store.
+- `granary open <meeting-id>` renders processed artifacts when available.
+- `granary open <meeting-id>` falls back to a helpful status/process hint for imported or missing-artifact meetings.
+- `granary process <meeting-id> --demo` works locally with no external APIs or live shell commands by default.
+- `granary process <meeting-id>` has provider-selection seams for non-demo processing.
+- File meeting store supports import, list, load-by-id, and processed artifact loading.
+- Processing pipeline updates meeting status to `processing`, `processed`, or `failed`.
+- Processing pipeline builds and runs injected `ffmpeg` commands for audio extraction and speaker clip generation.
+- Speaker clip planning supports merge gaps, padding, minimum duration, and zero-clamped starts.
+- Social analysis now runs against generated speaker clips.
+- Clip-relative social provider responses are remapped to meeting-relative timestamps and speaker attribution.
+- Raw per-clip social responses are persisted to `analysis/interhuman.raw.jsonl` as JSONL.
+- Transcript, social, timeline, and notes artifacts are written under `analysis/`.
+- Prompt builders exist for cautious notes and timestamp-cited meeting chat.
+- Extension registry supports transcription, social analysis, LLM, and command providers with duplicate-id checks.
+- Built-in demo extension registers demo transcription/social/LLM providers.
+- Built-in Interhuman extension has a safe no-key stub and a factory for an injectable real Interhuman client.
+- Built-in extension collection can include real Interhuman when API key/dependencies are supplied.
+- Environment provider config seam resolves provider IDs and optional Interhuman API key.
+- Default runtime loads built-in extensions and passes env-derived provider config into process commands.
+- Shell command runner seam exists for non-demo process execution.
+- OpenTUI-facing dashboard model and injected renderer adapter exist, but the app still renders plain text in CLI tests.
+
+Important constraints for future agents:
+
+- Do not delete `legacy/`.
+- Do not add real API keys to the repo.
+- Do not call the live Interhuman API unless the user explicitly provides a key and asks for live verification.
+- Preserve `process --demo` as a no-external-API, no-shell-command local demo path by default.
+- Use TDD: write a failing user-visible/module-contract test first, watch it fail, then implement the smallest fix.
+- Keep `bun test apps/tui/src` passing.
+
+Recommended remaining larger TDD chunks:
+
+1. Finish configured built-ins wiring: make `createBuiltInExtensions` and default runtime use real Interhuman only when key/dependencies are present, otherwise safe stub.
+2. Add failure metadata persistence: store error messages/stages in `meeting.json` or `analysis/processing-log.jsonl` when processing fails.
+3. Add finer processing stages: `extracting_audio`, `transcribing`, `segmenting_video`, `analyzing_social`, `generating_notes` or equivalent progress log.
+4. Add real transcription provider adapter seam/client for one managed provider or a file/mock provider suitable for non-demo testing.
+5. Add real LLM provider adapter seam/client for notes generation and chat, with injected fetch and no committed keys.
+6. Add basic chat persistence: `chat.jsonl`, CLI/TUI command path, and timestamp-cited answers using existing chat prompt builder.
+7. Build concrete OpenTUI rendering around the existing dashboard/detail models while keeping terminal-dependent code behind injected seams.
+8. Improve meeting detail display for failed/processing/imported states and missing partial artifacts.
+9. Update README with actual commands, demo workflow, provider env vars, and current limitations.
+10. Final cleanup pass: align storage layout/docs with implementation, remove stale plan claims, and ensure all tests/checks pass.
+
+Suggested fresh autoresearch setup:
+
+- Primary metric: `failing_tests`, lower is better.
+- Secondary metric: `tests_passed`.
+- Command: `bun test apps/tui/src` or a wrapper script that emits `METRIC failing_tests=<n>` and `METRIC tests_passed=<n>`.
+- Suggested max iterations for the remaining larger chunks: `10`.
