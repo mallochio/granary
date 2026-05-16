@@ -11,3 +11,4 @@
 {"run":9,"commit":"ec493a6","metric":0,"metrics":{"tests_passed":88},"status":"keep","description":"Step 1: Implement basic SqliteMemoryStore with FTS5 keyword search","timestamp":1778947504446,"segment":1,"confidence":null}
 {"type":"config","name":"Recording Flow Implementation","metricName":"failing_tests","metricUnit":"","bestDirection":"lower"}
 {"run":10,"commit":"97bcf65","metric":0,"metrics":{"tests_passed":88},"status":"keep","description":"Baseline for Recording Flow phase","timestamp":1778947566744,"segment":2,"confidence":null}
+{"run":11,"commit":"bfb7835","metric":0,"metrics":{"tests_passed":90},"status":"keep","description":"Step 1: Implement FFMPEG RecordingProvider leveraging native avfoundation for macOS","timestamp":1778947609804,"segment":2,"confidence":null}

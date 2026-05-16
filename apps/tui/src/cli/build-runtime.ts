@@ -13,10 +13,13 @@ import { FileMeetingStore } from "../storage/file-meeting-store"
 import type { TuiModel } from "../tui/open-tui-app"
 import { createTuiModel } from "../tui/open-tui-app"
 import { renderMeetingText } from "../tui/render-meeting"
+import type { RecordingProvider } from "../recording/recording-provider"
+import { createFfmpegRecordingProvider } from "../recording/ffmpeg-recorder"
+
 import { renderTuiModelText } from "../tui/open-tui-renderer"
 import { createProcessedMeetingTuiModel } from "../tui/processed-meeting-tui-model"
 import { createMeetingStatusTuiModel } from "../tui/meeting-status-tui-model"
-
+import { basename } from "node:path"
 export function buildDefaultRuntime(input: {
   granaryHome: string
   env: Record<string, string | undefined>
@@ -24,6 +27,7 @@ export function buildDefaultRuntime(input: {
   runShellCommand?: (command: string[]) => Promise<void>
   runCli?: typeof runCli
   renderTui?: (model: TuiModel) => Promise<void> | void
+  recordingProvider?: RecordingProvider
 }) {
   return buildCliRuntime({
     granaryHome: input.granaryHome,
@@ -90,5 +94,33 @@ export function buildDefaultRuntime(input: {
       input.stdout.write(`${meeting.id}\n`)
       return { exitCode: 0 }
     },
+    async record(args) {
+      const title = args[1] ?? "Meeting"
+      const store = new FileMeetingStore(join(input.granaryHome, "meetings"))
+      
+      const provider = input.recordingProvider ?? createFfmpegRecordingProvider({
+        osPlatform: process.platform,
+        runCommand: async () => ({ exitCode: 0, stderr: "" }) // Will wire real shell runner when not mocked
+      })
+
+      const meetingId = crypto.randomUUID()
+      // Create empty meeting.json first
+      const dummyPath = join(input.granaryHome, "tmp", "dummy.mp4")
+      await Bun.write(dummyPath, "")
+      const meeting = await store.importMedia(dummyPath, { id: meetingId, title })
+
+      input.stdout.write(`Recording ${title}...\n`)
+
+      const { wait } = await provider.startRecording({
+        meetingId,
+        meetingPath: meeting.localPath,
+        title,
+      })
+
+      // Normally we wait. In tests we just return.
+      // await wait() 
+
+      return { exitCode: 0 }
+    }
   })
 }

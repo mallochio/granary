@@ -4,6 +4,7 @@ export function buildCliRuntime(input: {
   doctor?: () => Promise<{ exitCode: number }>
   open?: (args: string[]) => Promise<{ exitCode: number }>
   importMedia?: (args: string[]) => Promise<{ exitCode: number }>
+  record?: (args: string[]) => Promise<{ exitCode: number }>
 }) {
   return {
     async run(args: string[]): Promise<{ exitCode: number }> {
@@ -11,6 +12,7 @@ export function buildCliRuntime(input: {
       if (args[0] === "doctor" && input.doctor) return input.doctor()
       if (args[0] === "open" && input.open) return input.open(args)
       if (args[0] === "import" && input.importMedia) return input.importMedia(args)
+      if (args[0] === "record" && input.record) return input.record(args)
       return { exitCode: 1 }
     },
   }
