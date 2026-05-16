@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 
+import { buildExtractAudioCommand } from "../utils/ffmpeg"
 import { synthesizeTimeline, type SocialSignal, type TranscriptSegment } from "./synthesize-timeline"
 
 export async function processMeeting(input: {
@@ -16,7 +17,11 @@ export async function processMeeting(input: {
   try {
     await updateMeetingStatus(input.meetingPath, "processing")
 
-    const transcript = await input.transcriptionProvider.transcribe(join(input.meetingPath, "media", "audio.wav"))
+    const originalVideoPath = join(input.meetingPath, "media", "original.mp4")
+    const audioPath = join(input.meetingPath, "media", "audio.wav")
+    await input.runCommand(buildExtractAudioCommand(originalVideoPath, audioPath))
+
+    const transcript = await input.transcriptionProvider.transcribe(audioPath)
     await Bun.write(join(analysisPath, "transcript.normalized.json"), JSON.stringify(transcript, null, 2))
 
     const social = await input.socialAnalysisProvider.analyzeClip(join(input.meetingPath, "media", "original.mp4"))
