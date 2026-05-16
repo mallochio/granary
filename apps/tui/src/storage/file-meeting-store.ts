@@ -12,6 +12,12 @@ export type MeetingIndex = {
   speakers: unknown[]
 }
 
+export type MeetingArtifacts = {
+  timeline: { transcriptRows: Array<{ id: string; speakerId: string; startMs: number; endMs: number; text: string; signalIds: string[] }> }
+  social: { signals: Array<{ id: string; signal: string }> }
+  notes: string
+}
+
 export class FileMeetingStore {
   constructor(private readonly rootPath: string) {}
 
@@ -41,6 +47,15 @@ export class FileMeetingStore {
 
   async loadMeeting(id: string): Promise<MeetingIndex> {
     return Bun.file(join(this.rootPath, id, "meeting.json")).json() as Promise<MeetingIndex>
+  }
+
+  async loadMeetingArtifacts(id: string): Promise<MeetingArtifacts> {
+    const analysisPath = join(this.rootPath, id, "analysis")
+    return {
+      timeline: (await Bun.file(join(analysisPath, "timeline.json")).json()) as MeetingArtifacts["timeline"],
+      social: (await Bun.file(join(analysisPath, "social.normalized.json")).json()) as MeetingArtifacts["social"],
+      notes: await Bun.file(join(analysisPath, "notes.md")).text(),
+    }
   }
 
   async listMeetings(): Promise<MeetingIndex[]> {
