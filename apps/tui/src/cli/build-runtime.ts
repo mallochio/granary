@@ -25,8 +25,20 @@ export function buildDefaultRuntime(input: {
       for (const check of result.checks) input.stdout.write(`${check.ok ? "ok" : "missing"} ${check.name}\n`)
       return { exitCode: result.ok ? 0 : 1 }
     },
-    async open() {
-      input.stdout.write(renderMeetingText({ title: "Granary", transcriptRows: [], socialSignals: [] }) + "\n")
+    async open(args) {
+      const meetingId = args[1]
+      if (!meetingId) {
+        input.stdout.write(renderMeetingText({ title: "Granary", transcriptRows: [], socialSignals: [] }) + "\n")
+        return { exitCode: 0 }
+      }
+      const store = new FileMeetingStore(join(input.granaryHome, "meetings"))
+      const meeting = await store.loadMeeting(meetingId)
+      const artifacts = await store.loadMeetingArtifacts(meetingId)
+      input.stdout.write(renderMeetingText({
+        title: meeting.title,
+        transcriptRows: artifacts.timeline.transcriptRows,
+        socialSignals: artifacts.social.signals,
+      }) + "\n")
       return { exitCode: 0 }
     },
     async importMedia(args) {
