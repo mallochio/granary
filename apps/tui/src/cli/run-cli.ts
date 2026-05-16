@@ -2,12 +2,12 @@ import { join } from "node:path"
 
 import { processMeeting } from "../pipeline/process-meeting"
 
-export async function runCli(args: string[], options: { granaryHome: string }): Promise<{ exitCode: number }> {
+export async function runCli(args: string[], options: { granaryHome: string; runCommand?: (command: string[]) => Promise<void> }): Promise<{ exitCode: number }> {
   if (args[0] === "process" && args[2] === "--demo") {
     const meetingPath = join(options.granaryHome, "meetings", args[1])
     await processMeeting({
       meetingPath,
-      runCommand: async () => {},
+      runCommand: options.runCommand ?? (async () => {}),
       transcriptionProvider: {
         async transcribe() {
           return {
