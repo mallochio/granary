@@ -1,2 +1,3 @@
 {"type":"config","name":"Granary TypeScript OpenTUI rewrite completion","metricName":"failing_tests","metricUnit":"","bestDirection":"lower"}
 {"run":1,"commit":"5c5341c","metric":0,"metrics":{"tests_passed":14},"status":"keep","description":"baseline current TypeScript TDD scaffold","timestamp":1778916743933,"segment":0,"confidence":null}
+{"run":2,"commit":"f07a21c","metric":0,"metrics":{"tests_passed":14},"status":"keep","description":"moved legacy OpenOats assets under legacy folder","timestamp":1778916753557,"segment":0,"confidence":null}
