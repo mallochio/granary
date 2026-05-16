@@ -26,6 +26,7 @@ import { SqliteMemoryStore } from "../memory/sqlite-memory-store"
 import type { LlmProvider } from "../extension-api/extension-registry"
 
 import { buildMeetingChatPrompt, buildMemoryChatPrompt } from "../pipeline/build-chat-prompt"
+import { deleteMeeting } from "../storage/delete-meeting"
 
 export function buildDefaultRuntime(input: {
   granaryHome: string
@@ -188,6 +189,16 @@ export function buildDefaultRuntime(input: {
         return { exitCode: 0 }
       }
       return { exitCode: 1 }
+    },
+    async deleteMeeting(args) {
+      const meetingId = args[1]
+      if (!meetingId) {
+        input.stdout.write("Usage: granary delete <meeting-id>\n")
+        return { exitCode: 1 }
+      }
+      await deleteMeeting({ granaryHome: input.granaryHome, meetingId })
+      input.stdout.write(`Deleted ${meetingId}\n`)
+      return { exitCode: 0 }
     },
     async renameSpeaker(args) {
       const [, meetingId, speakerId, ...labelParts] = args
