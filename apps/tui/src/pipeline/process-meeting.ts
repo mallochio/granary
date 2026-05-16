@@ -1,7 +1,8 @@
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 
-import { buildExtractAudioCommand } from "../utils/ffmpeg"
+import { buildExtractAudioCommand, buildSpeakerClipCommand } from "../utils/ffmpeg"
+import { planSpeakerVideoClips } from "./segment-speaker-video"
 import { synthesizeTimeline, type SocialSignal, type TranscriptSegment } from "./synthesize-timeline"
 
 export async function processMeeting(input: {
@@ -24,7 +25,16 @@ export async function processMeeting(input: {
     const transcript = await input.transcriptionProvider.transcribe(audioPath)
     await Bun.write(join(analysisPath, "transcript.normalized.json"), JSON.stringify(transcript, null, 2))
 
-    const social = await input.socialAnalysisProvider.analyzeClip(join(input.meetingPath, "media", "original.mp4"))
+    const clipsPath = join(analysisPath, "clips")
+    await mkdir(clipsPath, { recursive: true })
+    const clips = planSpeakerVideoClips(transcript.segments, { mergeGapMs: 1_000, paddingMs: 2_000, minDurationMs: 1_000 })
+    const signals: SocialSignal[] = []
+    for (const clip of clips) {
+      const outputPath = join(clipsPath, `${clip.id}.mp4`)
+      await input.runCommand(buildSpeakerClipCommand({ inputPath: originalVideoPath, outputPath, startMs: clip.sourceStartMs, endMs: clip.sourceEndMs }))
+      signals.push(...(await input.socialAnalysisProvider.analyzeClip(outputPath)).signals)
+    }
+    const social = { signals }
     await Bun.write(join(analysisPath, "social.normalized.json"), JSON.stringify(social, null, 2))
 
     const timeline = synthesizeTimeline({ transcript: transcript.segments, socialSignals: social.signals })
