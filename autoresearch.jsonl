@@ -1,2 +1,3 @@
 {"type":"config","name":"Blueprint Hardening","metricName":"failing_tests","metricUnit":"","bestDirection":"lower"}
 {"run":1,"commit":"fbd0015","metric":0,"metrics":{"tests_passed":94},"status":"keep","description":"Baseline before blueprint hardening","timestamp":1778950010946,"segment":0,"confidence":null}
+{"run":2,"commit":"cc89d84","metric":0,"metrics":{"tests_passed":94},"status":"keep","description":"Phase 1 & 2: Standardize domain types and make MeetingTimeline canonical for processing and UI rendering","timestamp":1778950329583,"segment":0,"confidence":null}

@@ -24,6 +24,8 @@ import { Database } from "bun:sqlite"
 import { SqliteMemoryStore } from "../memory/sqlite-memory-store"
 import type { LlmProvider } from "../extension-api/extension-registry"
 
+import { buildMeetingChatPrompt, buildMemoryChatPrompt } from "../pipeline/build-chat-prompt"
+
 export function buildDefaultRuntime(input: {
   granaryHome: string
   env: Record<string, string | undefined>
@@ -175,24 +177,47 @@ export function buildDefaultRuntime(input: {
         return { exitCode: 1 }
       }
 
-      const dbPath = join(input.granaryHome, "memory.db")
-      const memoryStore = new SqliteMemoryStore(new Database(dbPath))
-      
-      const targetMeetingId = args[1] === "--all" ? undefined : args[1]
-      const results = await memoryStore.search({ query, limit: 15, meetingId: targetMeetingId })
+      let prompt = ""
 
-      // Provide a simple prompt builder inline for the chat query
-      let context = ""
-      for (const res of results) {
-        let title = res.meetingId
+      if (args[1] === "--all") {
+        const dbPath = join(input.granaryHome, "memory.db")
+        const memoryStore = new SqliteMemoryStore(new Database(dbPath))
+        const results = await memoryStore.search({ query, limit: 15 })
+
+        // Populate titles
+        for (const res of results) {
+          try {
+            const rows = new Database(dbPath).query("SELECT title FROM meetings WHERE id = ?").all(res.meetingId) as any[]
+            if (rows.length > 0) res.meetingId = rows[0].title
+          } catch {}
+        }
+        prompt = buildMemoryChatPrompt({ query, memory: results })
+      } else {
+        const meetingId = args[1]
+        const store = new FileMeetingStore(join(input.granaryHome, "meetings"))
+        let meeting
         try {
-          const rows = new Database(dbPath).query("SELECT title FROM meetings WHERE id = ?").all(res.meetingId) as any[]
-          if (rows.length > 0) title = rows[0].title
-        } catch {}
-        context += `[Meeting: ${title}] (${res.kind})\n${res.content}\n\n`
-      }
+          meeting = await store.loadMeeting(meetingId)
+        } catch {
+          input.stdout.write(`Meeting ${meetingId} not found.\n`)
+          return { exitCode: 1 }
+        }
 
-      const prompt = `You are Granary, an AI meeting assistant. Answer the user's query using the following context from past meetings. If the context doesn't have the answer, say so.\n\nContext:\n${context}\n\nQuery: ${query}`
+        let artifacts
+        try {
+          artifacts = await store.loadMeetingArtifacts(meetingId)
+        } catch {
+          input.stdout.write(`Meeting ${meeting.title} is not processed. Run: granary process ${meeting.id}\n`)
+          return { exitCode: 1 }
+        }
+
+        prompt = buildMeetingChatPrompt({
+          meeting,
+          timeline: artifacts.timeline,
+          notes: artifacts.notes,
+          query
+        })
+      }
 
       let provider = input.llmProvider
       if (!provider) {
