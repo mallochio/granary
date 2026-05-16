@@ -1,4 +1,4 @@
-import type { MeetingTimeline } from "../domain/timeline"
+import type { MeetingTimeline, SocialSignalTimelineEvent, TranscriptTimelineEvent } from "../domain/timeline"
 import type { MemorySearchResult } from "../memory/memory-store"
 
 export type BuildProductionNotesPromptInput = {
@@ -9,17 +9,18 @@ export type BuildProductionNotesPromptInput = {
 }
 
 export function buildProductionNotesPrompt(input: BuildProductionNotesPromptInput): string {
-  const formattedTranscript = input.timeline.events
-    .filter(e => e.type === "transcript")
+  const transcriptEvents = input.timeline.events.filter((event): event is TranscriptTimelineEvent => event.type === "transcript")
+  const socialEvents = input.timeline.events.filter((event): event is SocialSignalTimelineEvent => event.type === "social_signal")
+  const formattedTranscript = transcriptEvents
     .map(seg => {
       const time = formatTime(seg.startMs)
       
-      const relevantSignals = input.timeline.events
-        .filter(s => s.type === "social_signal" && s.startMs <= (seg.endMs ?? 0) && (s.endMs ?? 0) >= seg.startMs)
-        .map(s => `[${(s as any).signal}]`)
+      const relevantSignals = socialEvents
+        .filter(s => s.startMs <= (seg.endMs ?? 0) && (s.endMs ?? 0) >= seg.startMs)
+        .map(s => `[${s.signal}]`)
         .join(" ")
 
-      return `[${time}] ${seg.speakerId}: ${(seg as any).text} ${relevantSignals}`
+      return `[${time}] ${seg.speakerId}: ${seg.text} ${relevantSignals}`
     }).join("\n")
 
   const memoryContext = input.memory.map(m => `[Past Context: ${m.meetingId} / ${m.kind}] ${m.content}`).join("\n")
