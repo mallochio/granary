@@ -35,13 +35,17 @@ export function buildDefaultRuntime(input: {
         return { exitCode: 0 }
       }
       const meeting = await store.loadMeeting(meetingId)
-      const artifacts = await store.loadMeetingArtifacts(meetingId)
-      input.stdout.write(renderMeetingText({
-        title: meeting.title,
-        transcriptRows: artifacts.timeline.transcriptRows,
-        socialSignals: artifacts.social.signals,
-        notes: artifacts.notes,
-      }) + "\n")
+      try {
+        const artifacts = await store.loadMeetingArtifacts(meetingId)
+        input.stdout.write(renderMeetingText({
+          title: meeting.title,
+          transcriptRows: artifacts.timeline.transcriptRows,
+          socialSignals: artifacts.social.signals,
+          notes: artifacts.notes,
+        }) + "\n")
+      } catch {
+        input.stdout.write(`${meeting.title}\nstatus: ${meeting.status}\nRun: granary process ${meeting.id} --demo\n`)
+      }
       return { exitCode: 0 }
     },
     async importMedia(args) {
