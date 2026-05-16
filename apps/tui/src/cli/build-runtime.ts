@@ -38,6 +38,7 @@ export function buildDefaultRuntime(input: {
         title: meeting.title,
         transcriptRows: artifacts.timeline.transcriptRows,
         socialSignals: artifacts.social.signals,
+        notes: artifacts.notes,
       }) + "\n")
       return { exitCode: 0 }
     },
