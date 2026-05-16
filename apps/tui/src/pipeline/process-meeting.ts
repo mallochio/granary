@@ -24,4 +24,8 @@ export async function processMeeting(input: {
 
   const notes = await input.llmProvider.complete(JSON.stringify(timeline))
   await Bun.write(join(analysisPath, "notes.md"), notes.text)
+
+  const meetingPath = join(input.meetingPath, "meeting.json")
+  const meeting = await Bun.file(meetingPath).json()
+  await Bun.write(meetingPath, JSON.stringify({ ...meeting, status: "processed", updatedAt: new Date().toISOString() }, null, 2))
 }
