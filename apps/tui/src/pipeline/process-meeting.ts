@@ -115,6 +115,15 @@ export async function processMeeting(input: {
     
     const notes = await input.llmProvider.complete({ prompt })
     const structuredNotes = parseStructuredNotes(notes.text)
+    timeline.events.push(...structuredNotes.sections.map((section, index) => ({
+      id: `note_${index}_${section.kind}`,
+      type: "note" as const,
+      startMs: 0,
+      section: section.kind === "decisions" ? "decision" as const : section.kind === "action_items" ? "action_item" as const : section.kind === "risks" ? "risk" as const : section.kind === "open_questions" ? "open_question" as const : "summary" as const,
+      text: section.content,
+      citationIds: []
+    })))
+    await Bun.write(join(analysisPath, "timeline.json"), JSON.stringify(timeline, null, 2))
     await Bun.write(join(analysisPath, "notes.md"), notes.text)
     await Bun.write(join(analysisPath, "notes.structured.json"), JSON.stringify(structuredNotes, null, 2))
     await logStage("generating_notes", "completed")

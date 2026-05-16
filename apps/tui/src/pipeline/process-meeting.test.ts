@@ -22,7 +22,7 @@ describe("processMeeting", () => {
       runCommand: async () => {},
       transcriptionProvider: { async transcribe() { return { speakers: [{ id: "speaker_a", label: "Speaker A", source: "diarization" }], segments: [{ id: "t1", speakerId: "speaker_a", startMs: 1000, endMs: 4000, text: "Hello" }] } } },
       socialAnalysisProvider: { async analyzeClip() { return { signals: [{ id: "s1", signal: "engagement", meetingStartMs: 1000, meetingEndMs: 2000, attribution: { type: "single_speaker_clip", speakerId: "speaker_a", confidence: 1 } }] } } },
-      llmProvider: { async complete() { return { text: "Summary" } } },
+      llmProvider: { async complete() { return { text: "# Summary\nSummary [00:01]" } } },
       memoryStore: {
         async upsertMeeting() {},
         async upsertDocuments(docs) { storedDocs = docs },
@@ -31,9 +31,11 @@ describe("processMeeting", () => {
     })
 
     expect(await Bun.file(join(meetingPath, "analysis", "timeline.json")).exists()).toBe(true)
-    expect(await Bun.file(join(meetingPath, "analysis", "notes.md")).text()).toBe("Summary")
+    expect(await Bun.file(join(meetingPath, "analysis", "notes.md")).text()).toBe("# Summary\nSummary [00:01]")
     const structuredNotes = await Bun.file(join(meetingPath, "analysis", "notes.structured.json")).json()
-    expect(structuredNotes.markdown).toBe("Summary")
+    expect(structuredNotes.sections[0].kind).toBe("summary")
+    const timeline = await Bun.file(join(meetingPath, "analysis", "timeline.json")).json()
+    expect(timeline.events.some((event: any) => event.type === "note" && event.section === "summary")).toBe(true)
     expect(storedDocs.length).toBeGreaterThan(0)
     expect(storedDocs[0].kind).toBe("transcript_segment")
   })
