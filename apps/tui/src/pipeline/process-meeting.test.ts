@@ -15,15 +15,24 @@ describe("processMeeting", () => {
     await Bun.write(join(meetingPath, "media", "original.mp4"), "video")
     await Bun.write(join(meetingPath, "meeting.json"), JSON.stringify({ id: "m1", title: "Planning", localPath: meetingPath, speakers: [] }))
 
+    let storedDocs: any[] = []
+
     await processMeeting({
       meetingPath,
       runCommand: async () => {},
       transcriptionProvider: { async transcribe() { return { speakers: [{ id: "speaker_a", label: "Speaker A", source: "diarization" }], segments: [{ id: "t1", speakerId: "speaker_a", startMs: 1000, endMs: 4000, text: "Hello" }] } } },
       socialAnalysisProvider: { async analyzeClip() { return { signals: [{ id: "s1", signal: "engagement", meetingStartMs: 1000, meetingEndMs: 2000, attribution: { type: "single_speaker_clip", speakerId: "speaker_a", confidence: 1 } }] } } },
       llmProvider: { async complete() { return { text: "Summary" } } },
+      memoryStore: {
+        async upsertMeeting() {},
+        async upsertDocuments(docs) { storedDocs = docs },
+        async search() { return [] }
+      }
     })
 
     expect(await Bun.file(join(meetingPath, "analysis", "timeline.json")).exists()).toBe(true)
     expect(await Bun.file(join(meetingPath, "analysis", "notes.md")).text()).toBe("Summary")
+    expect(storedDocs.length).toBeGreaterThan(0)
+    expect(storedDocs[0].kind).toBe("transcript_segment")
   })
 })

@@ -5,6 +5,8 @@ import { buildExtractAudioCommand, buildSpeakerClipCommand } from "../utils/ffmp
 import { remapClipSignalsToMeeting } from "./remap-social-signals"
 import { planSpeakerVideoClips } from "./segment-speaker-video"
 import { synthesizeTimeline, type SocialSignal, type TranscriptSegment } from "./synthesize-timeline"
+import { extractMemoryDocuments } from "../memory/index-meeting-memory"
+import type { MeetingMemoryStore } from "../memory/memory-store"
 
 export async function processMeeting(input: {
   meetingPath: string
@@ -12,6 +14,7 @@ export async function processMeeting(input: {
   transcriptionProvider: { transcribe(audioPath: string): Promise<{ speakers: unknown[]; segments: TranscriptSegment[] }> }
   socialAnalysisProvider: { analyzeClip(clipPath: string): Promise<{ signals: SocialSignal[] }> }
   llmProvider: { complete(prompt: string): Promise<{ text: string }> }
+  memoryStore?: MeetingMemoryStore
 }): Promise<void> {
   const analysisPath = join(input.meetingPath, "analysis")
   await mkdir(analysisPath, { recursive: true })
@@ -81,6 +84,26 @@ export async function processMeeting(input: {
     const notes = await input.llmProvider.complete(JSON.stringify(timeline))
     await Bun.write(join(analysisPath, "notes.md"), notes.text)
     await logStage("generating_notes", "completed")
+
+    if (input.memoryStore) {
+      currentStage = "indexing_memory"
+      await logStage("indexing_memory", "started")
+      const meetingData = await Bun.file(join(input.meetingPath, "meeting.json")).json()
+      
+      await input.memoryStore.upsertMeeting({
+        id: meetingData.id,
+        title: meetingData.title,
+        status: "processed"
+      })
+
+      const docs = extractMemoryDocuments({
+        meetingId: meetingData.id,
+        transcript: transcript as any,
+        notes: notes.text
+      })
+      await input.memoryStore.upsertDocuments(docs)
+      await logStage("indexing_memory", "completed", { documentCount: docs.length })
+    }
 
     await logStage("processing", "completed")
     await updateMeetingStatus(input.meetingPath, "processed")
