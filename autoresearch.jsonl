@@ -2,3 +2,4 @@
 {"run":1,"commit":"796b67a","metric":0,"metrics":{"tests_passed":71},"status":"keep","description":"Baseline: run tests to verify 0 failing tests.","timestamp":1778946027314,"segment":0,"confidence":null}
 {"run":2,"commit":"80859a3","metric":0,"metrics":{"tests_passed":72},"status":"keep","description":"Step 1: Add renderTuiModelText test and implementation","timestamp":1778946063544,"segment":0,"confidence":null}
 {"run":3,"commit":"7758822","metric":0,"metrics":{"tests_passed":77},"status":"keep","description":"Step 2: Add TUI models for processed and status meeting states and route CLI 'open' through 'renderTui' when provided.","timestamp":1778946182840,"segment":0,"confidence":null}
+{"run":4,"commit":"a86cf63","metric":0,"metrics":{"tests_passed":79},"status":"keep","description":"Step 3: Create real OpenTUI surface adapter shell and inject it from executable when stdout.isTTY","timestamp":1778946244496,"segment":0,"confidence":null}
