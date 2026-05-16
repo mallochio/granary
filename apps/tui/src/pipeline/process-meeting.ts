@@ -14,6 +14,8 @@ export async function processMeeting(input: {
   await mkdir(analysisPath, { recursive: true })
 
   try {
+    await updateMeetingStatus(input.meetingPath, "processing")
+
     const transcript = await input.transcriptionProvider.transcribe(join(input.meetingPath, "media", "audio.wav"))
     await Bun.write(join(analysisPath, "transcript.normalized.json"), JSON.stringify(transcript, null, 2))
 
@@ -33,7 +35,7 @@ export async function processMeeting(input: {
   }
 }
 
-async function updateMeetingStatus(meetingRootPath: string, status: "processed" | "failed"): Promise<void> {
+async function updateMeetingStatus(meetingRootPath: string, status: "processing" | "processed" | "failed"): Promise<void> {
   const meetingPath = join(meetingRootPath, "meeting.json")
   const meeting = await Bun.file(meetingPath).json()
   await Bun.write(meetingPath, JSON.stringify({ ...meeting, status, updatedAt: new Date().toISOString() }, null, 2))
