@@ -12,10 +12,12 @@ export function buildDefaultRuntime(input: {
   granaryHome: string
   env: Record<string, string | undefined>
   stdout: { write(text: string): void }
+  runShellCommand?: (command: string[]) => Promise<void>
+  runCli?: typeof runCli
 }) {
   return buildCliRuntime({
     granaryHome: input.granaryHome,
-    runCli,
+    runCli: (args, options) => (input.runCli ?? runCli)(args, { ...options, runCommand: input.runShellCommand }),
     async doctor() {
       const result = await doctor({
         env: input.env,
