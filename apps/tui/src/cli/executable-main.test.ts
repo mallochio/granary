@@ -16,4 +16,21 @@ describe("createExecutableMain", () => {
 
     expect(await main(["bun", "granary", "open"])).toBe(0)
   })
+
+  test("injects OpenTUI renderer when stdout is a TTY", async () => {
+    let capturedRenderTui: any
+    const main = createExecutableMain({
+      env: { GRANARY_HOME: "/tmp/granary" },
+      stdout: { write() {}, isTTY: true },
+      buildRuntime: (config) => {
+        capturedRenderTui = config.renderTui
+        return {
+          async run() { return { exitCode: 0 } }
+        }
+      },
+    })
+
+    await main(["bun", "granary", "open"])
+    expect(typeof capturedRenderTui).toBe("function")
+  })
 })
