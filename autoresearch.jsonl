@@ -29,3 +29,4 @@
 {"type":"config","name":"Interhuman Provider Implementation","metricName":"failing_tests","metricUnit":"","bestDirection":"lower"}
 {"run":23,"commit":"d7a5562","metric":0,"metrics":{"tests_passed":94},"status":"keep","description":"Baseline for Interhuman Provider phase","timestamp":1778948476786,"segment":6,"confidence":null}
 {"run":24,"commit":"1fd3aed","metric":0,"metrics":{"tests_passed":94},"status":"keep","description":"Step 1: Fix InterhumanClient integration based on the Signals API format constraint, replacing outdated fetch signatures in tests","timestamp":1778948641774,"segment":6,"confidence":null}
+{"type":"config","name":"GitHub Releases and Docs Implementation","metricName":"failing_tests","metricUnit":"","bestDirection":"lower"}
