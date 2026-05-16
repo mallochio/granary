@@ -3,3 +3,4 @@
 {"run":2,"commit":"ec66646","metric":0,"metrics":{"tests_passed":80},"status":"keep","description":"Step 1: Create .env.example and parse new provider keys in resolveProviderConfig","timestamp":1778947082652,"segment":0,"confidence":null}
 {"run":3,"commit":"ae2a64a","metric":0,"metrics":{"tests_passed":81},"status":"keep","description":"Step 2: Expand 'doctor' to check for OPENROUTER_API_KEY and ASSEMBLYAI_API_KEY","timestamp":1778947145718,"segment":0,"confidence":null}
 {"run":4,"commit":"15966df","metric":0,"metrics":{"tests_passed":83},"status":"keep","description":"Step 3: Implement OpenRouter LLM Provider with mocked HTTP tests","timestamp":1778947200512,"segment":0,"confidence":null}
+{"run":5,"commit":"8754d96","metric":0,"metrics":{"tests_passed":84},"status":"keep","description":"Step 4: Implement AssemblyAI transcription provider with mocked HTTP tests","timestamp":1778947250689,"segment":0,"confidence":null}

@@ -1,0 +1,35 @@
+# Granary Provider Setup
+
+Granary relies on external AI providers for transcription, LLMs, and social analysis. You can run granary in `--demo` mode to skip these, but for real meeting processing you'll need to set up API keys.
+
+Copy `.env.example` to `.env` in your `GRANARY_HOME` (default `~/.granary/`) or export these variables in your shell.
+
+## Required Environment Variables
+
+### 1. LLM Provider: OpenRouter
+Granary uses OpenRouter to access Claude, GPT-4, and other models for generating notes and chatting.
+
+- **`GRANARY_LLM_PROVIDER=openrouter`**
+- **`OPENROUTER_API_KEY=<your-key>`**: Get a key from [OpenRouter](https://openrouter.ai/).
+- **`OPENROUTER_MODEL=anthropic/claude-3-haiku`**: (Optional) Default is Claude 3 Haiku for speed and cost. You can change this to `anthropic/claude-3.5-sonnet` or `openai/gpt-4o`.
+
+### 2. Transcription Provider: AssemblyAI
+Granary uses AssemblyAI for high-accuracy transcription and speaker diarization.
+
+- **`GRANARY_TRANSCRIPTION_PROVIDER=assemblyai`**
+- **`ASSEMBLYAI_API_KEY=<your-key>`**: Get a key from [AssemblyAI](https://www.assemblyai.com/).
+
+### 3. Social Analysis Provider: Interhuman (Optional)
+If you want deep social intelligence (emotion, hesitation, engagement tracking), you can use Interhuman.
+
+- **`GRANARY_SOCIAL_PROVIDER=interhuman`**
+- **`INTERHUMAN_API_KEY=<your-key>`**: Get a key from [Interhuman](http://interhuman.ai/).
+
+## Verifying Your Setup
+Run `granary doctor` to verify your environment variables are configured correctly.
+
+```bash
+granary doctor
+```
+
+If it reports `ok` for all providers, you are ready to process your first real meeting!
