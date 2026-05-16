@@ -3,22 +3,31 @@ import { describe, expect, test } from "bun:test"
 import { synthesizeTimeline } from "./synthesize-timeline"
 
 describe("synthesizeTimeline", () => {
-  test("attaches a single-speaker social signal to the overlapping transcript segment", () => {
+  test("combines transcript segments and social signals into a sorted timeline", () => {
     const timeline = synthesizeTimeline({
-      transcript: [
-        { id: "t1", speakerId: "speaker_a", startMs: 10_000, endMs: 20_000, text: "I'm not sure." },
-      ],
+      meetingId: "m1",
+      transcript: {
+        speakers: [{ id: "speaker_a", label: "Speaker A" }],
+        segments: [
+          { id: "t1", speakerId: "speaker_a", startMs: 10_000, endMs: 20_000, text: "I'm not sure." }
+        ]
+      },
       socialSignals: [
         {
           id: "s1",
           signal: "hesitation",
-          meetingStartMs: 12_000,
-          meetingEndMs: 14_000,
-          attribution: { type: "single_speaker_clip", speakerId: "speaker_a", confidence: 1 },
+          startMs: 12_000,
+          endMs: 14_000,
+          speakerId: "speaker_a",
+          probability: "high",
         },
       ],
     })
 
-    expect(timeline.transcriptRows[0].signalIds).toEqual(["s1"])
+    expect(timeline.meetingId).toBe("m1")
+    expect(timeline.events.length).toBe(2)
+    expect(timeline.events[0].type).toBe("transcript")
+    expect(timeline.events[1].type).toBe("social_signal")
+    expect(timeline.events[1].startMs).toBe(12_000)
   })
 })

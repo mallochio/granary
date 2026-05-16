@@ -6,8 +6,7 @@ describe("renderMeetingText", () => {
   test("includes notes when provided", () => {
     const output = renderMeetingText({
       title: "Planning",
-      transcriptRows: [],
-      socialSignals: [],
+      events: [],
       notes: "# Notes\n- Follow up",
     })
 

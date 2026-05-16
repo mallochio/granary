@@ -1,26 +1,26 @@
-import type { SpeakerTranscript } from "./process-meeting"
-import type { NormalizedSocialSignal } from "./remap-social-signals"
+import type { MeetingTimeline } from "../domain/timeline"
 import type { MemorySearchResult } from "../memory/memory-store"
 
-export function buildProductionNotesPrompt(input: {
+export type BuildProductionNotesPromptInput = {
+  meetingId: string
   title: string
-  transcript: SpeakerTranscript
-  socialSignals: NormalizedSocialSignal[]
+  timeline: MeetingTimeline
   memory: MemorySearchResult[]
-}): string {
-  const signalById = new Map(input.socialSignals.map((s) => [s.id, s]))
-  
-  const formattedTranscript = input.transcript.segments.map(seg => {
-    const time = formatTime(seg.startMs)
-    const speaker = input.transcript.speakers.find(s => s.id === seg.speakerId)?.label ?? seg.speakerId
-    
-    const relevantSignals = input.socialSignals
-      .filter(s => s.startMs <= seg.endMs && s.endMs >= seg.startMs)
-      .map(s => `[${s.signal}]`)
-      .join(" ")
+}
 
-    return `[${time}] ${speaker}: ${seg.text} ${relevantSignals}`
-  }).join("\n")
+export function buildProductionNotesPrompt(input: BuildProductionNotesPromptInput): string {
+  const formattedTranscript = input.timeline.events
+    .filter(e => e.type === "transcript")
+    .map(seg => {
+      const time = formatTime(seg.startMs)
+      
+      const relevantSignals = input.timeline.events
+        .filter(s => s.type === "social_signal" && s.startMs <= (seg.endMs ?? 0) && (s.endMs ?? 0) >= seg.startMs)
+        .map(s => `[${(s as any).signal}]`)
+        .join(" ")
+
+      return `[${time}] ${seg.speakerId}: ${(seg as any).text} ${relevantSignals}`
+    }).join("\n")
 
   const memoryContext = input.memory.map(m => `[Past Context: ${m.meetingId} / ${m.kind}] ${m.content}`).join("\n")
 

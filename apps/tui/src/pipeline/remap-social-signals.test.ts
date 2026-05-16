@@ -13,12 +13,12 @@ describe("remapClipSignalsToMeeting", () => {
 
     expect(signals[0]).toEqual({
       id: "clip1_000011000_000012500_hesitation",
-      sourceClipId: "clip1",
+      clipId: "clip1",
       signal: "hesitation",
-      meetingStartMs: 11000,
-      meetingEndMs: 12500,
+      startMs: 11000,
+      endMs: 12500,
       probability: "high",
-      attribution: { type: "single_speaker_clip", speakerId: "speaker_a", confidence: 1 },
+      speakerId: "speaker_a",
     })
   })
 })

@@ -17,8 +17,14 @@ describe("createProcessedMeetingTuiModel", () => {
     }
 
     const artifacts: MeetingArtifacts = {
-      timeline: { transcriptRows: [{ id: "t1", speakerId: "Speaker A", startMs: 1000, endMs: 2000, text: "Hello", signalIds: ["sig1"] }] },
-      social: { signals: [{ id: "sig1", signal: "engaged" }] },
+      timeline: {
+        meetingId: "m1",
+        events: [
+          { id: "t1", type: "transcript", speakerId: "Speaker A", startMs: 1000, endMs: 2000, text: "Hello" },
+          { id: "sig1", type: "social_signal", speakerId: "Speaker A", startMs: 1000, endMs: 2000, signal: "engaged" }
+        ]
+      },
+      social: { signals: [] },
       notes: "# Notes\nSome notes here."
     }
 

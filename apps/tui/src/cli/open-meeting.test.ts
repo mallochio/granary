@@ -19,7 +19,12 @@ describe("open command", () => {
     const meeting = await store.importMedia(mediaPath, { id: "m1", title: "Planning" })
     const analysisPath = join(meeting.localPath, "analysis")
     await mkdir(analysisPath)
-    await Bun.write(join(analysisPath, "timeline.json"), JSON.stringify({ transcriptRows: [{ id: "t1", speakerId: "s1", startMs: 0, endMs: 1000, text: "Hello", signalIds: ["sig1"] }] }))
+    await Bun.write(join(analysisPath, "timeline.json"), JSON.stringify({ 
+      events: [
+        { id: "t1", type: "transcript", speakerId: "s1", startMs: 0, endMs: 1000, text: "Hello" },
+        { id: "sig1", type: "social_signal", speakerId: "s1", startMs: 0, endMs: 1000, signal: "engaged" }
+      ] 
+    }))
     await Bun.write(join(analysisPath, "social.normalized.json"), JSON.stringify({ signals: [{ id: "sig1", signal: "engaged" }] }))
     await Bun.write(join(analysisPath, "notes.md"), "# Notes")
     let output = ""
@@ -40,7 +45,12 @@ describe("open command", () => {
     const meeting = await store.importMedia(mediaPath, { id: "m1", title: "Planning" })
     const analysisPath = join(meeting.localPath, "analysis")
     await mkdir(analysisPath)
-    await Bun.write(join(analysisPath, "timeline.json"), JSON.stringify({ transcriptRows: [{ id: "t1", speakerId: "s1", startMs: 0, endMs: 1000, text: "Hello", signalIds: ["sig1"] }] }))
+    await Bun.write(join(analysisPath, "timeline.json"), JSON.stringify({ 
+      events: [
+        { id: "t1", type: "transcript", speakerId: "s1", startMs: 0, endMs: 1000, text: "Hello" },
+        { id: "sig1", type: "social_signal", speakerId: "s1", startMs: 0, endMs: 1000, signal: "engaged" }
+      ] 
+    }))
     await Bun.write(join(analysisPath, "social.normalized.json"), JSON.stringify({ signals: [{ id: "sig1", signal: "engaged" }] }))
     await Bun.write(join(analysisPath, "notes.md"), "# Notes")
     let output = ""

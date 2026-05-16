@@ -1,13 +1,28 @@
+import type { SpeakerTranscript } from "../domain/transcript"
+import type { RawSocialSignal } from "../domain/social-signal"
+
 export type SocialAnalysisProvider = {
-  analyzeClip(): Promise<{ signals: unknown[] }>
+  analyzeClip(path: string): Promise<{ signals: RawSocialSignal[] }>
 }
 
 export type TranscriptionProvider = {
-  transcribe(): Promise<{ speakers: unknown[]; segments: unknown[] }>
+  transcribe(path: string): Promise<SpeakerTranscript>
+}
+
+export type LlmCompletionInput = {
+  prompt: string
+  system?: string
+  temperature?: number
+  maxTokens?: number
+}
+
+export type LlmCompletionResult = {
+  text: string
+  raw?: unknown
 }
 
 export type LlmProvider = {
-  complete(): Promise<{ text: string }>
+  complete(input: LlmCompletionInput): Promise<LlmCompletionResult>
 }
 
 export type GranaryCommand = {

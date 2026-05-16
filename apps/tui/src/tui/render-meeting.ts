@@ -1,19 +1,21 @@
+import type { MeetingTimelineEvent } from "../domain/timeline"
+
 export type RenderMeetingInput = {
   title: string
-  transcriptRows: Array<{ speakerId: string; startMs: number; text: string; signalIds: string[] }>
-  socialSignals: Array<{ id: string; signal: string }>
+  events: MeetingTimelineEvent[]
   notes?: string
 }
 
 export function renderMeetingText(input: RenderMeetingInput): string {
-  const signalById = new Map(input.socialSignals.map((signal) => [signal.id, signal]))
-  const rows = input.transcriptRows.map((row) => {
-    const badges = row.signalIds
-      .map((id) => signalById.get(id)?.signal)
-      .filter(Boolean)
-      .map((signal) => `[${signal}]`)
+  const transcriptEvents = input.events.filter(e => e.type === "transcript")
+  const socialEvents = input.events.filter(e => e.type === "social_signal")
+  
+  const rows = transcriptEvents.map((row: any) => {
+    const relevantSignals = socialEvents
+      .filter(s => s.startMs <= (row.endMs ?? 0) && (s.endMs ?? 0) >= row.startMs)
+      .map((s: any) => `[${s.signal}]`)
       .join(" ")
-    return `${formatTime(row.startMs)} ${row.speakerId} ${row.text}${badges ? ` ${badges}` : ""}`
+    return `${formatTime(row.startMs)} ${row.speakerId} ${row.text}${relevantSignals ? ` ${relevantSignals}` : ""}`
   })
 
   return [input.title, ...rows, input.notes].filter(Boolean).join("\n")

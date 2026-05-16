@@ -13,5 +13,8 @@
   },
   "dependencies": {
     "@opentui/core": "^0.2.12"
+  },
+  "devDependencies": {
+    "@types/node": "^25.8.0"
   }
 }

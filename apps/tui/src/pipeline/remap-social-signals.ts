@@ -1,21 +1,21 @@
+import type { RawSocialSignal, NormalizedSocialSignal } from "../domain/social-signal"
+
 export function remapClipSignalsToMeeting(input: {
   clipId: string
   speakerId: string
   sourceStartMs: number
-  signals: Array<{ signal: string; startMs: number; endMs: number; probability: string; rationale?: string }>
-}) {
+  signals: RawSocialSignal[]
+}): NormalizedSocialSignal[] {
   return input.signals.map((signal) => {
     const meetingStartMs = input.sourceStartMs + signal.startMs
     const meetingEndMs = input.sourceStartMs + signal.endMs
     return {
+      ...signal,
       id: `${input.clipId}_${formatMs(meetingStartMs)}_${formatMs(meetingEndMs)}_${signal.signal}`,
-      sourceClipId: input.clipId,
-      signal: signal.signal,
-      meetingStartMs,
-      meetingEndMs,
-      probability: signal.probability,
-      ...(signal.rationale ? { rationale: signal.rationale } : {}),
-      attribution: { type: "single_speaker_clip", speakerId: input.speakerId, confidence: 1 },
+      clipId: input.clipId,
+      startMs: meetingStartMs,
+      endMs: meetingEndMs,
+      speakerId: input.speakerId,
     }
   })
 }

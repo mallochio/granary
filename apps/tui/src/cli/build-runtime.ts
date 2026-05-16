@@ -82,8 +82,7 @@ export function buildDefaultRuntime(input: {
         } else {
           input.stdout.write(renderMeetingText({
             title: meeting.title,
-            transcriptRows: artifacts.timeline.transcriptRows,
-            socialSignals: artifacts.social.signals,
+            events: artifacts.timeline.events,
             notes: artifacts.notes,
           }) + "\n")
         }

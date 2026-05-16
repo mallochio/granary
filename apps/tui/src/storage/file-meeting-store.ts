@@ -12,9 +12,12 @@ export type MeetingIndex = {
   speakers: unknown[]
 }
 
+import type { MeetingTimeline } from "../domain/timeline"
+import type { NormalizedSocialSignal } from "../domain/social-signal"
+
 export type MeetingArtifacts = {
-  timeline: { transcriptRows: Array<{ id: string; speakerId: string; startMs: number; endMs: number; text: string; signalIds: string[] }> }
-  social: { signals: Array<{ id: string; signal: string }> }
+  timeline: MeetingTimeline
+  social: { signals: NormalizedSocialSignal[] }
   notes: string
 }
 

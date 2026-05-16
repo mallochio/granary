@@ -5,15 +5,15 @@ export function createProcessedMeetingTuiModel(input: {
   meeting: MeetingIndex
   artifacts: MeetingArtifacts
 }): TuiModel {
-  const signalById = new Map(input.artifacts.social.signals.map((signal) => [signal.id, signal]))
+  const transcriptEvents = input.artifacts.timeline.events.filter(e => e.type === "transcript")
+  const socialEvents = input.artifacts.timeline.events.filter(e => e.type === "social_signal")
 
-  const transcriptLines = input.artifacts.timeline.transcriptRows.map((row) => {
-    const badges = row.signalIds
-      .map((id) => signalById.get(id)?.signal)
-      .filter(Boolean)
-      .map((signal) => `[${signal}]`)
+  const transcriptLines = transcriptEvents.map((row: any) => {
+    const relevantSignals = socialEvents
+      .filter(s => s.startMs <= (row.endMs ?? 0) && (s.endMs ?? 0) >= row.startMs)
+      .map((s: any) => `[${s.signal}]`)
       .join(" ")
-    return `${formatTime(row.startMs)} ${row.speakerId} ${row.text}${badges ? ` ${badges}` : ""}`
+    return `${formatTime(row.startMs)} ${row.speakerId} ${row.text}${relevantSignals ? ` ${relevantSignals}` : ""}`
   })
 
   const panes = []

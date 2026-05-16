@@ -6,10 +6,10 @@ describe("renderMeetingText", () => {
   test("renders transcript rows with social signal badges", () => {
     const text = renderMeetingText({
       title: "Planning",
-      transcriptRows: [
-        { speakerId: "speaker_a", startMs: 12_000, text: "I'm not sure.", signalIds: ["s1"] },
-      ],
-      socialSignals: [{ id: "s1", signal: "hesitation" }],
+      events: [
+        { id: "t1", type: "transcript", speakerId: "speaker_a", startMs: 12_000, endMs: 15_000, text: "I'm not sure." },
+        { id: "s1", type: "social_signal", speakerId: "speaker_a", startMs: 12_000, endMs: 14_000, signal: "hesitation" },
+      ]
     })
 
     expect(text).toContain("Planning")

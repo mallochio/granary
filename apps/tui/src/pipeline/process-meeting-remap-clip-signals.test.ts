@@ -25,6 +25,6 @@ describe("processMeeting clip signal remapping", () => {
     })
 
     const social = await Bun.file(join(meetingPath, "analysis", "social.normalized.json")).json()
-    expect(social.signals[0]).toMatchObject({ signal: "hesitation", meetingStartMs: 4000, meetingEndMs: 4500, attribution: { speakerId: "speaker_a" } })
+    expect(social.signals[0]).toMatchObject({ signal: "hesitation", startMs: 4000, endMs: 4500, speakerId: "speaker_a" })
   })
 })

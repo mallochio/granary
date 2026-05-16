@@ -4,17 +4,20 @@ import { join } from "node:path"
 import { buildExtractAudioCommand, buildSpeakerClipCommand } from "../utils/ffmpeg"
 import { remapClipSignalsToMeeting } from "./remap-social-signals"
 import { planSpeakerVideoClips } from "./segment-speaker-video"
-import { synthesizeTimeline, type SocialSignal, type TranscriptSegment } from "./synthesize-timeline"
+import { synthesizeTimeline } from "./synthesize-timeline"
 import { extractMemoryDocuments } from "../memory/index-meeting-memory"
 import type { MeetingMemoryStore } from "../memory/memory-store"
 import { buildProductionNotesPrompt } from "./generate-notes"
+import type { SpeakerTranscript } from "../domain/transcript"
+import type { RawSocialSignal } from "../domain/social-signal"
+import type { LlmCompletionInput, LlmCompletionResult } from "../extension-api/extension-registry"
 
 export async function processMeeting(input: {
   meetingPath: string
   runCommand(command: string[]): Promise<void>
-  transcriptionProvider: { transcribe(audioPath: string): Promise<{ speakers: unknown[]; segments: TranscriptSegment[] }> }
-  socialAnalysisProvider: { analyzeClip(clipPath: string): Promise<{ signals: SocialSignal[] }> }
-  llmProvider: { complete(prompt: string): Promise<{ text: string }> }
+  transcriptionProvider: { transcribe(audioPath: string): Promise<SpeakerTranscript> }
+  socialAnalysisProvider: { analyzeClip(clipPath: string): Promise<{ signals: RawSocialSignal[] }> }
+  llmProvider: { complete(input: LlmCompletionInput): Promise<LlmCompletionResult> }
   memoryStore?: MeetingMemoryStore
 }): Promise<void> {
   const analysisPath = join(input.meetingPath, "analysis")
@@ -76,13 +79,13 @@ export async function processMeeting(input: {
 
     currentStage = "synthesizing_timeline"
     await logStage("synthesizing_timeline", "started")
-    const timeline = synthesizeTimeline({ transcript: transcript.segments, socialSignals: social.signals })
+    const meetingData = await Bun.file(join(input.meetingPath, "meeting.json")).json()
+    const timeline = synthesizeTimeline({ meetingId: meetingData.id, transcript, socialSignals: signals })
     await Bun.write(join(analysisPath, "timeline.json"), JSON.stringify(timeline, null, 2))
-    await logStage("synthesizing_timeline", "completed", { eventCount: timeline.length })
+    await logStage("synthesizing_timeline", "completed", { eventCount: timeline.events.length })
 
     currentStage = "generating_notes"
     await logStage("generating_notes", "started")
-    const meetingData = await Bun.file(join(input.meetingPath, "meeting.json")).json()
     
     let memoryContext: any[] = []
     if (input.memoryStore) {
@@ -91,13 +94,13 @@ export async function processMeeting(input: {
     }
 
     const prompt = buildProductionNotesPrompt({
+      meetingId: meetingData.id,
       title: meetingData.title,
-      transcript: transcript as any,
-      socialSignals: social.signals as any,
+      timeline,
       memory: memoryContext
     })
     
-    const notes = await input.llmProvider.complete(prompt)
+    const notes = await input.llmProvider.complete({ prompt })
     await Bun.write(join(analysisPath, "notes.md"), notes.text)
     await logStage("generating_notes", "completed")
 
