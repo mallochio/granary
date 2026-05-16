@@ -128,6 +128,43 @@ export function buildDefaultRuntime(input: {
       // await wait() 
 
       return { exitCode: 0 }
+    },
+    async memory(args) {
+      if (args[1] === "search" && args[2]) {
+        const dbPath = join(input.granaryHome, "memory.db")
+        const memoryStore = new SqliteMemoryStore(new Database(dbPath))
+        
+        // Quick load of meetings to map titles
+        // We use raw SQLite if the user didn't hit import on this machine
+        let titlesById = new Map<string, string>()
+        try {
+          const store = new FileMeetingStore(join(input.granaryHome, "meetings"))
+          const meetings = await store.listMeetings()
+          for (const m of meetings) titlesById.set(m.id, m.title)
+        } catch {}
+
+        const results = await memoryStore.search({ query: args[2], limit: 10 })
+        
+        if (results.length === 0) {
+          input.stdout.write("No results found.\n")
+        } else {
+          for (const res of results) {
+            // Also try fetching from SQLite directly if missing from FileStore
+            let title = titlesById.get(res.meetingId)
+            if (!title) {
+              try {
+                const rows = new Database(dbPath).query("SELECT title FROM meetings WHERE id = ?").all(res.meetingId) as any[]
+                if (rows.length > 0) title = rows[0].title
+              } catch {}
+            }
+            
+            title = title ?? res.meetingId
+            input.stdout.write(`[${title}] (${res.kind})\n${res.content}\n\n`)
+          }
+        }
+        return { exitCode: 0 }
+      }
+      return { exitCode: 1 }
     }
   })
 }
