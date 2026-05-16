@@ -28,3 +28,4 @@
 {"run":22,"commit":"f6175b8","metric":0,"metrics":{"tests_passed":94},"status":"keep","description":"Step 2: Wire buildProductionNotesPrompt into processMeeting pipeline and fetch contextual memory prior to LLM query","timestamp":1778948399811,"segment":5,"confidence":null}
 {"type":"config","name":"Interhuman Provider Implementation","metricName":"failing_tests","metricUnit":"","bestDirection":"lower"}
 {"run":23,"commit":"d7a5562","metric":0,"metrics":{"tests_passed":94},"status":"keep","description":"Baseline for Interhuman Provider phase","timestamp":1778948476786,"segment":6,"confidence":null}
+{"run":24,"commit":"1fd3aed","metric":0,"metrics":{"tests_passed":94},"status":"keep","description":"Step 1: Fix InterhumanClient integration based on the Signals API format constraint, replacing outdated fetch signatures in tests","timestamp":1778948641774,"segment":6,"confidence":null}
