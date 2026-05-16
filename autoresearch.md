@@ -1,29 +1,33 @@
-# Autoresearch: OpenTUI Rendering Implementation
+# Autoresearch: Production Provider Readiness
 
 ## Objective
-Implement concrete OpenTUI rendering for `granary open` while preserving the existing model/rendering seams and current testability. We are following a TDD approach where we write failing tests first, then implement the functionality.
+Implement Phase 1 of the Granary production readiness blueprint. This means creating a clean `.env.example`, expanding the `doctor` command to check for required API keys, and implementing real production providers for LLM (OpenRouter) and Transcription (AssemblyAI or Deepgram), using mocked HTTP tests to ensure they work without live API calls in CI.
 
 ## Metrics
-- **Primary**: failing_tests (count, lower is better) — Since we are doing TDD, this metric will bounce up when we write a failing test, and drop back down to 0 when we implement the fix.
+- **Primary**: failing_tests (count, lower is better) — TDD metric. Will bounce up when a failing test is written, and drop back to 0 when implemented.
 - **Secondary**: tests_passed — tracks overall progress and prevents regressions.
 
 ## How to Run
 `./autoresearch.sh` — parses `bun test apps/tui/src` output and prints metrics.
 
 ## Files in Scope
-- `apps/tui/src/tui/open-tui-app.ts` / `open-tui-renderer.ts` / `meeting-detail-model.ts`
-- `apps/tui/src/cli/build-runtime.ts`
-- Tests: `open-tui-renderer.test.ts`, `open-dashboard.test.ts`, `open-meeting.test.ts`, `processed-meeting-tui-model.test.ts` (new)
+- `apps/tui/src/cli/doctor.ts` & `.test.ts`
+- `apps/tui/src/cli/provider-config.ts` & `.test.ts`
+- `apps/tui/src/providers/llm/openrouter-llm-provider.ts` & `.test.ts`
+- `apps/tui/src/providers/transcription/assemblyai-transcription-provider.ts` & `.test.ts`
+- `apps/tui/src/extensions/built-ins-configured.ts` (to inject the new providers when keys are present)
+- `.env.example` (new file)
+- `docs/provider-setup.md` (new file)
 
 ## Off Limits
-- `legacy/` directory (DO NOT TOUCH or DELETE).
-- Real API calls (preserve `process --demo` as the default no-external-API behavior).
-- Provider implementations (transcription, interhuman, LLM).
+- Live API calls in tests (use mock fetch).
+- `legacy/` directory.
 
 ## Constraints
 - **TDD Workflow**: Write the failing test first, see it fail (`failing_tests` > 0), then implement the smallest fix to make it pass (`failing_tests` = 0).
-- Terminal code must remain behind injected seams. Tests should not depend on real TTY behavior.
+- Keep code minimal, clean, and extensible.
+- No real secrets committed to the repo.
 
 ## What's Been Tried
-- Baseline: 71 tests passing, 0 failing.
-- Next step: Add `renderTuiModelText(model)` test in `open-tui-renderer.test.ts`.
+- Baseline: 80 tests passing, 0 failing.
+- Next step: Create `.env.example` and update provider config to recognize new API keys (`OPENROUTER_API_KEY`, `ASSEMBLYAI_API_KEY`).
