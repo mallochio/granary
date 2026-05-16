@@ -1,5 +1,7 @@
 # Granary Recording Guide
 
+> **Note:** Live recording is currently an experimental feature and may not work cleanly across all setups. The most robust path is to use a dedicated recording tool and `granary import <file>`.
+
 Granary can record meeting audio directly using native command-line tools.
 
 ## Microphone Recording

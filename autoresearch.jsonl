@@ -2,3 +2,4 @@
 {"run":1,"commit":"fbd0015","metric":0,"metrics":{"tests_passed":94},"status":"keep","description":"Baseline before blueprint hardening","timestamp":1778950010946,"segment":0,"confidence":null}
 {"run":2,"commit":"cc89d84","metric":0,"metrics":{"tests_passed":94},"status":"keep","description":"Phase 1 & 2: Standardize domain types and make MeetingTimeline canonical for processing and UI rendering","timestamp":1778950329583,"segment":0,"confidence":null}
 {"run":3,"commit":"c974049","metric":0,"metrics":{"tests_passed":95},"status":"keep","description":"Phase 3 & 4: Meeting-specific chat implementation and decoupled prompt builders","timestamp":1778950418068,"segment":0,"confidence":null}
+{"run":4,"commit":"b1d23b1","metric":0,"metrics":{"tests_passed":96},"status":"keep","description":"Phase 5: Harden memory search by extracting connection management and robustly sanitizing query string","timestamp":1778950481018,"segment":0,"confidence":null}

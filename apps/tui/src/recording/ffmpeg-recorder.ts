@@ -64,7 +64,10 @@ export function createFfmpegRecordingProvider(input: {
         throw new Error(`Recording not yet implemented for platform: ${input.osPlatform}`)
       }
 
-      const proc = input.spawnCommand ? input.spawnCommand(cmd) : { wait: async () => {}, kill: () => {} }
+      if (!input.spawnCommand) {
+        throw new Error("Cannot record without a valid spawnCommand implementation.")
+      }
+      const proc = input.spawnCommand(cmd)
 
       return {
         session: {

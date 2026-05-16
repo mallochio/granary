@@ -27,12 +27,14 @@ Copy the `.env.example` file to your `GRANARY_HOME` (default: `~/.granary/`) as 
 
 ### 3. Record or Import
 
+*(Note: Live recording is experimental. We recommend importing existing meeting recordings for the best experience).*
+
 Start recording your microphone locally using FFMPEG:
 ```bash
 granary record "Product Sync"
 ```
 
-Or import an existing meeting video/audio file:
+Or import an existing meeting video/audio file (recommended MVP path):
 ```bash
 granary import /path/to/meeting.mp4 "Product Sync"
 ```

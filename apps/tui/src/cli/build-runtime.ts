@@ -1,5 +1,5 @@
 import { join } from "node:path"
-import { spawnSync } from "node:child_process"
+import { spawnSync, spawn } from "node:child_process"
 
 import { createExtensionRegistry } from "../extension-api/extension-registry"
 import { loadExtensions } from "../extension-api/load-extensions"
@@ -111,7 +111,23 @@ export function buildDefaultRuntime(input: {
       
       const provider = input.recordingProvider ?? createFfmpegRecordingProvider({
         osPlatform: process.platform,
-        runCommand: async () => ({ exitCode: 0, stderr: "" }) // Will wire real shell runner when not mocked
+        runCommand: async () => ({ exitCode: 0, stderr: "" }), // Will wire real shell runner when not mocked
+        spawnCommand: (cmd) => {
+          const proc = spawn(cmd[0], cmd.slice(1), { stdio: "ignore" })
+          return {
+            async wait() {
+              return new Promise<void>((resolve, reject) => {
+                proc.on("close", (code) => {
+                  if (code === 0) resolve()
+                  else reject(new Error(`Process exited with code ${code}`))
+                })
+              })
+            },
+            kill() {
+              proc.kill("SIGINT")
+            }
+          }
+        }
       })
 
       const meetingId = crypto.randomUUID()
