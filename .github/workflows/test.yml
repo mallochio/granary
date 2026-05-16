@@ -25,3 +25,6 @@ jobs:
 
       - name: Run tests
         run: bun test apps/tui/src
+
+      - name: Check build
+        run: bun build --target=bun apps/tui/src/cli/index.ts --outdir dist
