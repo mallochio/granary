@@ -51,12 +51,21 @@ export function createExtensionRegistry(): ExtensionRegistry {
           socialAnalysisProviders.set(id, provider)
         },
         registerTranscriptionProvider(id, provider) {
+          if (transcriptionProviders.has(id)) {
+            throw new Error(`transcription provider "${id}" is already registered`)
+          }
           transcriptionProviders.set(id, provider)
         },
         registerLlmProvider(id, provider) {
+          if (llmProviders.has(id)) {
+            throw new Error(`llm provider "${id}" is already registered`)
+          }
           llmProviders.set(id, provider)
         },
         registerCommand(id, command) {
+          if (commands.has(id)) {
+            throw new Error(`command "${id}" is already registered`)
+          }
           commands.set(id, command)
         },
       })
