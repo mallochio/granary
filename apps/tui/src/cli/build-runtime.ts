@@ -1,0 +1,41 @@
+import { join } from "node:path"
+import { spawnSync } from "node:child_process"
+
+import { buildCliRuntime } from "./index-runtime"
+import { runCli } from "./run-cli"
+import { doctor } from "./doctor"
+import { FileMeetingStore } from "../storage/file-meeting-store"
+import { renderMeetingText } from "../tui/render-meeting"
+
+export function buildDefaultRuntime(input: {
+  granaryHome: string
+  env: Record<string, string | undefined>
+  stdout: { write(text: string): void }
+}) {
+  return buildCliRuntime({
+    granaryHome: input.granaryHome,
+    runCli,
+    async doctor() {
+      const result = await doctor({
+        env: input.env,
+        async hasCommand(command) {
+          return spawnSync("which", [command]).status === 0
+        },
+      })
+      for (const check of result.checks) input.stdout.write(`${check.ok ? "ok" : "missing"} ${check.name}\n`)
+      return { exitCode: result.ok ? 0 : 1 }
+    },
+    async open() {
+      input.stdout.write(renderMeetingText({ title: "Granary", transcriptRows: [], socialSignals: [] }) + "\n")
+      return { exitCode: 0 }
+    },
+    async importMedia(args) {
+      const mediaPath = args[1]
+      if (!mediaPath) return { exitCode: 1 }
+      const store = new FileMeetingStore(join(input.granaryHome, "meetings"))
+      const meeting = await store.importMedia(mediaPath, { id: crypto.randomUUID(), title: args[2] ?? "Meeting" })
+      input.stdout.write(`${meeting.id}\n`)
+      return { exitCode: 0 }
+    },
+  })
+}
