@@ -32,4 +32,20 @@ describe("SqliteMemoryStore", () => {
     expect(results[0].score).toBeGreaterThan(0)
     expect(results[0].metadata).toEqual({ priority: "high" })
   })
+
+  test("returns empty array for empty or punctuation-only queries", async () => {
+    const db = new Database(":memory:")
+    const store = new SqliteMemoryStore(db)
+    
+    await store.upsertMeeting({ id: "m1", title: "Product Sync", status: "processed" })
+    await store.upsertDocuments([{
+      id: "d1", meetingId: "m1", kind: "action_item", content: "We need to fix.", metadata: {}
+    }])
+
+    const emptyRes = await store.search({ query: "   " })
+    const punctRes = await store.search({ query: "?!@" })
+    
+    expect(emptyRes).toEqual([])
+    expect(punctRes).toEqual([])
+  })
 })

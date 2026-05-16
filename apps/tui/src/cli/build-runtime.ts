@@ -136,7 +136,8 @@ export function buildDefaultRuntime(input: {
     async memory(args) {
       if (args[1] === "search" && args[2]) {
         const dbPath = join(input.granaryHome, "memory.db")
-        const memoryStore = new SqliteMemoryStore(new Database(dbPath))
+        const db = new Database(dbPath)
+        const memoryStore = new SqliteMemoryStore(db)
         
         // Quick load of meetings to map titles
         // We use raw SQLite if the user didn't hit import on this machine
@@ -152,12 +153,13 @@ export function buildDefaultRuntime(input: {
         if (results.length === 0) {
           input.stdout.write("No results found.\n")
         } else {
+          const stmt = db.prepare("SELECT title FROM meetings WHERE id = ?")
           for (const res of results) {
             // Also try fetching from SQLite directly if missing from FileStore
             let title = titlesById.get(res.meetingId)
             if (!title) {
               try {
-                const rows = new Database(dbPath).query("SELECT title FROM meetings WHERE id = ?").all(res.meetingId) as any[]
+                const rows = stmt.all(res.meetingId) as any[]
                 if (rows.length > 0) title = rows[0].title
               } catch {}
             }
@@ -181,13 +183,15 @@ export function buildDefaultRuntime(input: {
 
       if (args[1] === "--all") {
         const dbPath = join(input.granaryHome, "memory.db")
-        const memoryStore = new SqliteMemoryStore(new Database(dbPath))
+        const db = new Database(dbPath)
+        const memoryStore = new SqliteMemoryStore(db)
         const results = await memoryStore.search({ query, limit: 15 })
 
         // Populate titles
+        const stmt = db.prepare("SELECT title FROM meetings WHERE id = ?")
         for (const res of results) {
           try {
-            const rows = new Database(dbPath).query("SELECT title FROM meetings WHERE id = ?").all(res.meetingId) as any[]
+            const rows = stmt.all(res.meetingId) as any[]
             if (rows.length > 0) res.meetingId = rows[0].title
           } catch {}
         }

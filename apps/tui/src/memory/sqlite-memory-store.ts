@@ -95,11 +95,21 @@ export class SqliteMemoryStore implements MeetingMemoryStore {
     const limit = input.limit ?? 10
     
     // Using bm25() for basic scoring in FTS5
-    // Note: FTS5 MATCH syntax expects standard text queries. We use simple string match syntax internally if user sends a question mark.
-    // Replace FTS5 breaking characters with spaces for the raw MATCH
-    // We add an asterisk wildcard so "dashboard" matches "dashboard" or "dashboards"
-    // FTS5 MATCH breaks if we feed it bare OR/AND tokens or empty queries so we just let it be loose
-    const sanitizedQuery = input.query.replace(/[^\w\s]/g, " ").trim().split(/\s+/).filter(Boolean).map(t => `"${t}"*`).join(" OR ") || '""'
+    // FTS5 MATCH syntax expects standard text queries.
+    // Replace FTS5 breaking characters with spaces.
+    // Limit to 10 tokens to avoid massive OR queries.
+    const tokens = input.query
+      .replace(/[^\w\s]/g, " ")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 10)
+
+    if (tokens.length === 0) {
+      return []
+    }
+
+    const sanitizedQuery = tokens.map(t => `"${t}"*`).join(" OR ")
 
     let sql = `
       SELECT d.*, -bm25(memory_fts) as score
