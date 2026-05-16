@@ -1,4 +1,5 @@
 import { join } from "node:path"
+import { appendFile } from "node:fs/promises"
 import { spawnSync, spawn } from "node:child_process"
 
 import { createExtensionRegistry } from "../extension-api/extension-registry"
@@ -196,6 +197,7 @@ export function buildDefaultRuntime(input: {
       }
 
       let prompt = ""
+      let meetingChatPath: string | undefined
 
       if (args[1] === "--all") {
         const dbPath = join(input.granaryHome, "memory.db")
@@ -237,6 +239,7 @@ export function buildDefaultRuntime(input: {
           notes: artifacts.notes,
           query
         })
+        meetingChatPath = join(input.granaryHome, "meetings", meetingId, "analysis", "chat.jsonl")
       }
 
       let provider = input.llmProvider
@@ -255,6 +258,10 @@ export function buildDefaultRuntime(input: {
       try {
         const response = await provider.complete({ prompt })
         input.stdout.write(`\n${response.text}\n`)
+        if (meetingChatPath) {
+          await appendFile(meetingChatPath, `${JSON.stringify({ role: "user", content: query, timestamp: new Date().toISOString() })}\n`)
+          await appendFile(meetingChatPath, `${JSON.stringify({ role: "assistant", content: response.text, timestamp: new Date().toISOString(), citations: [] })}\n`)
+        }
       } catch (err: any) {
         input.stdout.write(`Error: ${err.message}\n`)
         return { exitCode: 1 }
