@@ -5,6 +5,7 @@ import { buildCliRuntime } from "./index-runtime"
 import { runCli } from "./run-cli"
 import { doctor } from "./doctor"
 import { FileMeetingStore } from "../storage/file-meeting-store"
+import { createTuiModel } from "../tui/open-tui-app"
 import { renderMeetingText } from "../tui/render-meeting"
 
 export function buildDefaultRuntime(input: {
@@ -27,11 +28,12 @@ export function buildDefaultRuntime(input: {
     },
     async open(args) {
       const meetingId = args[1]
+      const store = new FileMeetingStore(join(input.granaryHome, "meetings"))
       if (!meetingId) {
-        input.stdout.write(renderMeetingText({ title: "Granary", transcriptRows: [], socialSignals: [] }) + "\n")
+        const model = createTuiModel({ meetings: await store.listMeetings() })
+        input.stdout.write([model.title, ...model.panes.flatMap((pane) => [pane.title, ...pane.lines])].join("\n") + "\n")
         return { exitCode: 0 }
       }
-      const store = new FileMeetingStore(join(input.granaryHome, "meetings"))
       const meeting = await store.loadMeeting(meetingId)
       const artifacts = await store.loadMeetingArtifacts(meetingId)
       input.stdout.write(renderMeetingText({
