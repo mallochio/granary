@@ -1091,8 +1091,6 @@ Recommended remaining larger TDD chunks:
 3. Add real LLM provider adapter/client for notes generation and chat (e.g., OpenRouter, Anthropic).
 4. Add real Interhuman client integration when API key and dependencies are provided.
 5. Update CLI to support all new features (chat persistence, processing log viewing, etc.).
-9. Update README with actual commands, demo workflow, provider env vars, and current limitations.
-10. Final cleanup pass: align storage layout/docs with implementation, remove stale plan claims, and ensure all tests/checks pass.
 
 Suggested fresh autoresearch setup:
 
