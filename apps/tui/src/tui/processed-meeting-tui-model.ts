@@ -1,6 +1,6 @@
 import type { TuiModel } from "./open-tui-app"
 import type { MeetingIndex, MeetingArtifacts } from "../storage/file-meeting-store"
-import type { SocialSignalTimelineEvent, TranscriptTimelineEvent } from "../domain/timeline"
+import type { NoteTimelineEvent, SocialSignalTimelineEvent, TranscriptTimelineEvent } from "../domain/timeline"
 
 export function createProcessedMeetingTuiModel(input: {
   meeting: MeetingIndex
@@ -8,6 +8,7 @@ export function createProcessedMeetingTuiModel(input: {
 }): TuiModel {
   const transcriptEvents = input.artifacts.timeline.events.filter((event): event is TranscriptTimelineEvent => event.type === "transcript")
   const socialEvents = input.artifacts.timeline.events.filter((event): event is SocialSignalTimelineEvent => event.type === "social_signal")
+  const noteEvents = input.artifacts.timeline.events.filter((event): event is NoteTimelineEvent => event.type === "note")
 
   const transcriptLines = transcriptEvents.map((row) => {
     const relevantSignals = socialEvents
@@ -31,6 +32,16 @@ export function createProcessedMeetingTuiModel(input: {
 
   if (input.artifacts.notes) {
     panes.push({ title: "Notes", lines: input.artifacts.notes.split("\n") })
+  }
+
+  const actionItems = noteEvents.filter(event => event.section === "action_item").map(event => event.text)
+  if (actionItems.length > 0) {
+    panes.push({ title: "Action Items", lines: actionItems })
+  }
+
+  const decisions = noteEvents.filter(event => event.section === "decision").map(event => event.text)
+  if (decisions.length > 0) {
+    panes.push({ title: "Decisions", lines: decisions })
   }
 
   if (transcriptLines.length > 0) {

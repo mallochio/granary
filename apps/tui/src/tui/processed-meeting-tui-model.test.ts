@@ -21,7 +21,8 @@ describe("createProcessedMeetingTuiModel", () => {
         meetingId: "m1",
         events: [
           { id: "t1", type: "transcript", speakerId: "Speaker A", startMs: 1000, endMs: 2000, text: "Hello" },
-          { id: "sig1", type: "social_signal", speakerId: "Speaker A", startMs: 1000, endMs: 2000, signal: "engaged" }
+          { id: "sig1", type: "social_signal", speakerId: "Speaker A", startMs: 1000, endMs: 2000, signal: "engaged" },
+          { id: "note1", type: "note", startMs: 0, section: "action_item", text: "Follow up", citationIds: [] }
         ]
       },
       social: { signals: [] },
@@ -42,6 +43,10 @@ describe("createProcessedMeetingTuiModel", () => {
       lines: ["# Notes", "Some notes here."]
     })
     expect(model.panes[2]).toEqual({
+      title: "Action Items",
+      lines: ["Follow up"]
+    })
+    expect(model.panes[3]).toEqual({
       title: "Transcript",
       lines: ["00:01 Speaker A Hello [engaged]"]
     })
