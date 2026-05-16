@@ -1,4 +1,4 @@
-import { mkdir } from "node:fs/promises"
+import { appendFile, mkdir, rm } from "node:fs/promises"
 import { join } from "node:path"
 
 import { buildExtractAudioCommand, buildSpeakerClipCommand } from "../utils/ffmpeg"
@@ -27,14 +27,16 @@ export async function processMeeting(input: {
     await Bun.write(join(analysisPath, "transcript.normalized.json"), JSON.stringify(transcript, null, 2))
 
     const clipsPath = join(analysisPath, "clips")
+    const rawSocialPath = join(analysisPath, "interhuman.raw.jsonl")
     await mkdir(clipsPath, { recursive: true })
+    await rm(rawSocialPath, { force: true })
     const clips = planSpeakerVideoClips(transcript.segments, { mergeGapMs: 1_000, paddingMs: 2_000, minDurationMs: 1_000 })
     const signals: SocialSignal[] = []
     for (const clip of clips) {
       const outputPath = join(clipsPath, `${clip.id}.mp4`)
       await input.runCommand(buildSpeakerClipCommand({ inputPath: originalVideoPath, outputPath, startMs: clip.sourceStartMs, endMs: clip.sourceEndMs }))
       const social = await input.socialAnalysisProvider.analyzeClip(outputPath)
-      await Bun.write(join(analysisPath, "interhuman.raw.jsonl"), `${JSON.stringify({ clipId: clip.id, clipPath: outputPath, response: social })}\n`)
+      await appendFile(rawSocialPath, `${JSON.stringify({ clipId: clip.id, clipPath: outputPath, response: social })}\n`)
       signals.push(...remapClipSignalsToMeeting({
         clipId: clip.id,
         speakerId: clip.speakerId,
