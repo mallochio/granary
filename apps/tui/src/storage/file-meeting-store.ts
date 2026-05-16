@@ -39,12 +39,16 @@ export class FileMeetingStore {
     return meeting
   }
 
+  async loadMeeting(id: string): Promise<MeetingIndex> {
+    return Bun.file(join(this.rootPath, id, "meeting.json")).json() as Promise<MeetingIndex>
+  }
+
   async listMeetings(): Promise<MeetingIndex[]> {
     const entries = await readdir(this.rootPath, { withFileTypes: true }).catch(() => [])
     const meetings = await Promise.all(
       entries
         .filter((entry) => entry.isDirectory())
-        .map(async (entry) => Bun.file(join(this.rootPath, entry.name, "meeting.json")).json() as Promise<MeetingIndex>),
+        .map(async (entry) => this.loadMeeting(entry.name)),
     )
     return meetings.sort((a, b) => a.title.localeCompare(b.title))
   }
