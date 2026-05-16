@@ -7,6 +7,7 @@ import { planSpeakerVideoClips } from "./segment-speaker-video"
 import { synthesizeTimeline, type SocialSignal, type TranscriptSegment } from "./synthesize-timeline"
 import { extractMemoryDocuments } from "../memory/index-meeting-memory"
 import type { MeetingMemoryStore } from "../memory/memory-store"
+import { buildProductionNotesPrompt } from "./generate-notes"
 
 export async function processMeeting(input: {
   meetingPath: string
@@ -81,14 +82,28 @@ export async function processMeeting(input: {
 
     currentStage = "generating_notes"
     await logStage("generating_notes", "started")
-    const notes = await input.llmProvider.complete(JSON.stringify(timeline))
+    const meetingData = await Bun.file(join(input.meetingPath, "meeting.json")).json()
+    
+    let memoryContext: any[] = []
+    if (input.memoryStore) {
+      // Find similar recent context across all meetings using title/date keywords
+      memoryContext = await input.memoryStore.search({ query: meetingData.title, limit: 5 })
+    }
+
+    const prompt = buildProductionNotesPrompt({
+      title: meetingData.title,
+      transcript: transcript as any,
+      socialSignals: social.signals as any,
+      memory: memoryContext
+    })
+    
+    const notes = await input.llmProvider.complete(prompt)
     await Bun.write(join(analysisPath, "notes.md"), notes.text)
     await logStage("generating_notes", "completed")
 
     if (input.memoryStore) {
       currentStage = "indexing_memory"
       await logStage("indexing_memory", "started")
-      const meetingData = await Bun.file(join(input.meetingPath, "meeting.json")).json()
       
       await input.memoryStore.upsertMeeting({
         id: meetingData.id,
