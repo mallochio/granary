@@ -9,7 +9,7 @@ describe("planSpeakerVideoClips", () => {
         { speakerId: "speaker_a", startMs: 10_000, endMs: 15_000 },
         { speakerId: "speaker_a", startMs: 15_500, endMs: 20_000 },
       ],
-      { mergeGapMs: 750, paddingMs: 0, minDurationMs: 0 },
+      { mergeGapMs: 750, paddingMs: 0, minDurationMs: 0, maxClipDurationMs: 120_000 },
     )
 
     expect(clips).toEqual([
@@ -24,5 +24,26 @@ describe("planSpeakerVideoClips", () => {
         qualityWarnings: [],
       },
     ])
+  })
+
+  test("keeps different speakers in separate clips", () => {
+    const clips = planSpeakerVideoClips(
+      [
+        { speakerId: "speaker_a", startMs: 10_000, endMs: 15_000 },
+        { speakerId: "speaker_b", startMs: 15_500, endMs: 20_000 },
+      ],
+      { mergeGapMs: 750, paddingMs: 0, minDurationMs: 0, maxClipDurationMs: 120_000 },
+    )
+
+    expect(clips.map((clip) => clip.speakerId)).toEqual(["speaker_a", "speaker_b"])
+  })
+
+  test("filters out clips shorter than the minimum duration", () => {
+    const clips = planSpeakerVideoClips(
+      [{ speakerId: "speaker_a", startMs: 10_000, endMs: 11_000 }],
+      { mergeGapMs: 750, paddingMs: 0, minDurationMs: 3_000, maxClipDurationMs: 120_000 },
+    )
+
+    expect(clips).toEqual([])
   })
 })

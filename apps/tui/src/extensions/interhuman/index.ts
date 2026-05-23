@@ -15,7 +15,9 @@ export function createInterhumanExtension(input: {
 const interhumanExtension: GranaryExtension = async (granary) => {
   granary.registerSocialAnalysisProvider("interhuman", {
     async analyzeClip() {
-      return { signals: [] }
+      throw new Error(
+        "INTERHUMAN_API_KEY is not set. Set the key or use GRANARY_SOCIAL_PROVIDER=demo for local runs.",
+      )
     },
   })
 }

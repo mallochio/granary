@@ -1,0 +1,82 @@
+import { join } from "node:path"
+import { homedir } from "node:os"
+
+import { DEFAULT_CLIP_PLANNING_CONFIG } from "../pipeline/clip-planning-config"
+import { DEFAULT_OPENROUTER_MODEL } from "../providers/llm/openrouter-llm-provider"
+import { DEFAULT_VOXTRAL_MODEL } from "../providers/transcription/mistral-voxtral-transcription-provider"
+
+export type GranaryConfig = {
+  storagePath?: string
+  transcription?: {
+    provider?: string
+    model?: string
+  }
+  interhuman?: {
+    maxParallelUploads?: number
+    clipPaddingMs?: number
+    minClipDurationMs?: number
+    maxClipDurationMs?: number
+  }
+  llm?: {
+    provider?: string
+    model?: string
+  }
+}
+
+export function defaultGranaryConfig(granaryHome: string): Required<GranaryConfig> {
+  return {
+    storagePath: join(granaryHome, "meetings"),
+    transcription: { provider: "mistral", model: DEFAULT_VOXTRAL_MODEL },
+    interhuman: {
+      maxParallelUploads: 2,
+      clipPaddingMs: DEFAULT_CLIP_PLANNING_CONFIG.paddingMs,
+      minClipDurationMs: DEFAULT_CLIP_PLANNING_CONFIG.minDurationMs,
+      maxClipDurationMs: DEFAULT_CLIP_PLANNING_CONFIG.maxClipDurationMs,
+    },
+    llm: { provider: "openrouter", model: DEFAULT_OPENROUTER_MODEL },
+  }
+}
+
+export function resolveGranaryHome(env: Record<string, string | undefined>): string {
+  return env.GRANARY_HOME ?? join(homedir(), ".granary")
+}
+
+export async function loadGranaryConfig(granaryHome: string): Promise<GranaryConfig> {
+  const path = join(granaryHome, "config.json")
+  try {
+    return await Bun.file(path).json() as GranaryConfig
+  } catch {
+    return {}
+  }
+}
+
+export async function saveGranaryConfig(granaryHome: string, config: GranaryConfig): Promise<void> {
+  const path = join(granaryHome, "config.json")
+  await Bun.write(path, JSON.stringify(config, null, 2))
+}
+
+export function getConfigValue(config: GranaryConfig, key: string): unknown {
+  const parts = key.split(".")
+  let current: unknown = config
+  for (const part of parts) {
+    if (current == null || typeof current !== "object") return undefined
+    current = (current as Record<string, unknown>)[part]
+  }
+  return current
+}
+
+export function setConfigValue(config: GranaryConfig, key: string, value: string): GranaryConfig {
+  const parts = key.split(".")
+  const next = { ...config } as Record<string, unknown>
+  let cursor: Record<string, unknown> = next
+  for (let index = 0; index < parts.length - 1; index++) {
+    const part = parts[index]
+    const existing = cursor[part]
+    cursor[part] = typeof existing === "object" && existing != null ? { ...(existing as Record<string, unknown>) } : {}
+    cursor = cursor[part] as Record<string, unknown>
+  }
+  const last = parts[parts.length - 1]
+  const parsed = value === "true" ? true : value === "false" ? false : Number.isFinite(Number(value)) ? Number(value) : value
+  cursor[last] = parsed
+  return next as GranaryConfig
+}

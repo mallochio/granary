@@ -25,7 +25,7 @@ describe("processMeeting raw social persistence", () => {
     })
 
     const records = (await Bun.file(join(meetingPath, "analysis", "interhuman.raw.jsonl")).text()).trim().split("\n").map((line) => JSON.parse(line))
-    expect(records[0].clipId).toBe("speaker_a_000000000_000006000")
+    expect(records[0].clipId).toBe("speaker_a_000000500_000004500")
     expect(records[0].response.requestId).toBe("raw-1")
   })
 })

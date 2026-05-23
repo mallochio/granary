@@ -1,14 +1,12 @@
+import { DEFAULT_CLIP_PLANNING_CONFIG, type ClipPlanningConfig } from "./clip-planning-config"
+
 export type SpeakerTurn = {
   speakerId: string
   startMs: number
   endMs: number
 }
 
-export type ClipPlanningOptions = {
-  mergeGapMs: number
-  paddingMs: number
-  minDurationMs: number
-}
+export type ClipPlanningOptions = ClipPlanningConfig
 
 export type SpeakerVideoClipPlan = {
   id: string
@@ -23,42 +21,89 @@ export type SpeakerVideoClipPlan = {
 
 export function planSpeakerVideoClips(
   turns: SpeakerTurn[],
-  options: ClipPlanningOptions,
+  options: Partial<ClipPlanningOptions> = {},
 ): SpeakerVideoClipPlan[] {
+  const resolved: ClipPlanningOptions = { ...DEFAULT_CLIP_PLANNING_CONFIG, ...options }
   const groups: SpeakerTurn[][] = []
 
   for (const turn of turns) {
     const current = groups[groups.length - 1]
     const previous = current?.[current.length - 1]
-    if (current && previous && previous.speakerId === turn.speakerId && turn.startMs - previous.endMs <= options.mergeGapMs) {
+    if (current && previous && previous.speakerId === turn.speakerId && turn.startMs - previous.endMs <= resolved.mergeGapMs) {
       current.push(turn)
     } else {
       groups.push([turn])
     }
   }
 
-  return groups.flatMap((group) => {
+  const clips: SpeakerVideoClipPlan[] = []
+  for (const group of groups) {
     const first = group[0]
     const last = group[group.length - 1]
-    const startMs = Math.max(0, first.startMs - options.paddingMs)
-    const endMs = last.endMs + options.paddingMs
-    const durationMs = endMs - startMs
+    const padded = clampPaddedWindow(first.speakerId, first.startMs, last.endMs, turns, resolved.paddingMs)
+    const chunks = splitByMaxDuration(padded.startMs, padded.endMs, resolved.maxClipDurationMs)
 
-    if (durationMs < options.minDurationMs) return []
+    for (const [chunkIndex, chunk] of chunks.entries()) {
+      const durationMs = chunk.endMs - chunk.startMs
+      if (durationMs < resolved.minDurationMs) continue
 
-    return [
-      {
-        id: `${first.speakerId}_${formatMs(startMs)}_${formatMs(endMs)}`,
+      const qualityWarnings = [...padded.qualityWarnings]
+      if (chunks.length > 1) qualityWarnings.push("split_max_duration")
+
+      clips.push({
+        id: `${first.speakerId}_${formatMs(chunk.startMs)}_${formatMs(chunk.endMs)}${chunks.length > 1 ? `_p${chunkIndex}` : ""}`,
         speakerId: first.speakerId,
-        sourceStartMs: startMs,
-        sourceEndMs: endMs,
+        sourceStartMs: chunk.startMs,
+        sourceEndMs: chunk.endMs,
         durationMs,
         reason: group.length > 1 ? "merged_speaker_turns" : "speaker_turn",
-        containsSingleExpectedSpeaker: true,
-        qualityWarnings: [],
-      },
-    ]
-  })
+        containsSingleExpectedSpeaker: qualityWarnings.length === 0,
+        qualityWarnings,
+      })
+    }
+  }
+
+  return clips
+}
+
+function clampPaddedWindow(
+  speakerId: string,
+  turnStartMs: number,
+  turnEndMs: number,
+  allTurns: SpeakerTurn[],
+  paddingMs: number,
+): { startMs: number; endMs: number; qualityWarnings: string[] } {
+  let startMs = Math.max(0, turnStartMs - paddingMs)
+  let endMs = turnEndMs + paddingMs
+  const qualityWarnings: string[] = []
+
+  for (const other of allTurns) {
+    if (other.speakerId === speakerId) continue
+    if (other.endMs <= startMs || other.startMs >= endMs) continue
+
+    if (other.startMs > turnStartMs && other.startMs < endMs) {
+      endMs = Math.min(endMs, other.startMs)
+      qualityWarnings.push("overlapping_speaker")
+    }
+    if (other.endMs < turnEndMs && other.endMs > startMs) {
+      startMs = Math.max(startMs, other.endMs)
+      qualityWarnings.push("overlapping_speaker")
+    }
+  }
+
+  return { startMs, endMs, qualityWarnings: [...new Set(qualityWarnings)] }
+}
+
+function splitByMaxDuration(startMs: number, endMs: number, maxDurationMs: number): Array<{ startMs: number; endMs: number }> {
+  if (endMs - startMs <= maxDurationMs) return [{ startMs, endMs }]
+  const chunks: Array<{ startMs: number; endMs: number }> = []
+  let cursor = startMs
+  while (cursor < endMs) {
+    const chunkEnd = Math.min(endMs, cursor + maxDurationMs)
+    chunks.push({ startMs: cursor, endMs: chunkEnd })
+    cursor = chunkEnd
+  }
+  return chunks
 }
 
 function formatMs(ms: number): string {

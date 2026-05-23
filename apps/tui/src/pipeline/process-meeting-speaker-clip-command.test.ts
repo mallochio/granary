@@ -26,7 +26,8 @@ describe("processMeeting speaker clips", () => {
       llmProvider: { async complete() { return { text: "Notes" } } },
     })
 
-    expect(commands.some((command) => command.includes(join(meetingPath, "analysis", "clips", "speaker_a_000000000_000006000.mp4")))).toBe(true)
-    expect(analyzedClips).toEqual([join(meetingPath, "analysis", "clips", "speaker_a_000000000_000006000.mp4")])
+    const clipPath = join(meetingPath, "analysis", "clips", "speaker_a_000000500_000004500.mp4")
+    expect(commands.some((command) => command.includes(clipPath))).toBe(true)
+    expect(analyzedClips).toEqual([clipPath])
   })
 })

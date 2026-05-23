@@ -1,9 +1,11 @@
 import type { MemoryDocument } from "./memory-store"
-import type { SpeakerTranscript } from "../pipeline/process-meeting"
+import type { SpeakerTranscript } from "../domain/transcript"
+import type { NormalizedSocialSignal } from "../domain/social-signal"
 
 export function extractMemoryDocuments(input: {
   meetingId: string
   transcript: SpeakerTranscript
+  socialSignals?: NormalizedSocialSignal[]
   notes?: string
 }): MemoryDocument[] {
   const documents: MemoryDocument[] = []
@@ -18,6 +20,19 @@ export function extractMemoryDocuments(input: {
       endMs: segment.endMs,
       content: segment.text,
       metadata: {},
+    })
+  }
+
+  for (const signal of input.socialSignals ?? []) {
+    documents.push({
+      id: `${input.meetingId}-${signal.id}`,
+      meetingId: input.meetingId,
+      kind: "social_signal",
+      speakerId: signal.speakerId,
+      startMs: signal.startMs,
+      endMs: signal.endMs,
+      content: `[${signal.signal}] during ${signal.speakerId} turn${signal.rationale ? `: ${signal.rationale}` : ""}`,
+      metadata: { probability: signal.probability },
     })
   }
 

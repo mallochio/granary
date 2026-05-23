@@ -1,4 +1,5 @@
 import type { MeetingTimelineEvent, SocialSignalTimelineEvent, TranscriptTimelineEvent } from "../domain/timeline"
+import { attachSignalsToTranscriptRows } from "../pipeline/attach-transcript-signals"
 
 export type RenderMeetingInput = {
   title: string
@@ -9,13 +10,27 @@ export type RenderMeetingInput = {
 export function renderMeetingText(input: RenderMeetingInput): string {
   const transcriptEvents = input.events.filter((event): event is TranscriptTimelineEvent => event.type === "transcript")
   const socialEvents = input.events.filter((event): event is SocialSignalTimelineEvent => event.type === "social_signal")
-  
-  const rows = transcriptEvents.map((row) => {
-    const relevantSignals = socialEvents
-      .filter(s => s.startMs <= (row.endMs ?? 0) && (s.endMs ?? 0) >= row.startMs)
-      .map((s) => `[${s.signal}]`)
-      .join(" ")
-    return `${formatTime(row.startMs)} ${row.speakerId} ${row.text}${relevantSignals ? ` ${relevantSignals}` : ""}`
+
+  const attached = attachSignalsToTranscriptRows(
+    transcriptEvents.map((row) => ({
+      id: row.id,
+      speakerId: row.speakerId ?? "unknown",
+      startMs: row.startMs,
+      endMs: row.endMs ?? row.startMs,
+      text: row.text,
+    })),
+    socialEvents.map((signal) => ({
+      id: signal.id,
+      speakerId: signal.speakerId,
+      startMs: signal.startMs,
+      endMs: signal.endMs ?? signal.startMs,
+      signal: signal.signal,
+    })),
+  )
+
+  const rows = attached.map((row) => {
+    const badges = row.signalLabels.map((signal) => `[${signal}]`).join(" ")
+    return `${formatTime(row.startMs)} ${row.speakerId} ${row.text}${badges ? ` ${badges}` : ""}`
   })
 
   return [input.title, ...rows, input.notes].filter(Boolean).join("\n")

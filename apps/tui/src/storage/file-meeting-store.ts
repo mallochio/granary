@@ -1,9 +1,10 @@
 import { copyFile, mkdir, readdir } from "node:fs/promises"
-import { basename, extname, join } from "node:path"
+import { basename, join } from "node:path"
 
 import type { MeetingTimeline } from "../domain/timeline"
 import type { NormalizedSocialSignal } from "../domain/social-signal"
 import { inferMeetingMedia, type MeetingMedia } from "./meeting-media"
+import type { FfprobeRunner } from "../utils/ffprobe-runner"
 
 export type MeetingIndex = {
   id: string
@@ -15,6 +16,9 @@ export type MeetingIndex = {
   updatedAt: string
   speakers: unknown[]
   media: MeetingMedia
+  durationMs?: number
+  socialAnalysisPartial?: boolean
+  lastError?: { message: string; stage: string }
 }
 
 export type MeetingArtifacts = {
@@ -24,7 +28,10 @@ export type MeetingArtifacts = {
 }
 
 export class FileMeetingStore {
-  constructor(private readonly rootPath: string) {}
+  constructor(
+    private readonly rootPath: string,
+    private readonly probeMedia?: FfprobeRunner,
+  ) {}
 
   async importMedia(sourceMediaPath: string, options: { id: string; title: string }): Promise<MeetingIndex> {
     const meetingPath = join(this.rootPath, options.id)
@@ -34,6 +41,18 @@ export class FileMeetingStore {
     const media = inferMeetingMedia(sourceMediaPath)
     const originalPath = join(meetingPath, media.originalPath)
     await copyFile(sourceMediaPath, originalPath)
+
+    let durationMs: number | undefined
+    let formatName: string | undefined
+    if (this.probeMedia) {
+      try {
+        const probe = await this.probeMedia(originalPath)
+        durationMs = probe.durationMs
+        formatName = probe.formatName
+      } catch {
+        // ffprobe optional at import time
+      }
+    }
 
     const now = new Date().toISOString()
     const meeting: MeetingIndex = {
@@ -46,6 +65,7 @@ export class FileMeetingStore {
       updatedAt: now,
       speakers: [],
       media,
+      durationMs,
     }
 
     await Bun.write(join(meetingPath, "meeting.json"), JSON.stringify(meeting, null, 2))

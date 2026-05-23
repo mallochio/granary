@@ -48,8 +48,9 @@ describe("open unprocessed meeting command", () => {
 
     expect(result.exitCode).toBe(0)
     expect(capturedModel?.title).toBe("Planning")
-    expect(capturedModel?.panes[0].lines.join(" ")).toContain("status: imported")
-    expect(capturedModel?.panes[0].lines.join(" ")).toContain("process m1 --demo")
+    const lines = capturedModel?.panes.flatMap((pane) => pane.lines).join(" ") ?? ""
+    expect(lines).toContain("imported")
+    expect(lines).toContain("process m1 --demo")
     expect(output).toBe("") // should route through renderTui
   })
 })

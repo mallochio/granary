@@ -9,6 +9,9 @@ export function buildCliRuntime(input: {
   chat?: (args: string[]) => Promise<{ exitCode: number }>
   renameSpeaker?: (args: string[]) => Promise<{ exitCode: number }>
   deleteMeeting?: (args: string[]) => Promise<{ exitCode: number }>
+  listMeetings?: () => Promise<{ exitCode: number }>
+  config?: (args: string[]) => Promise<{ exitCode: number }>
+  logs?: (args: string[]) => Promise<{ exitCode: number }>
 }) {
   return {
     async run(args: string[]): Promise<{ exitCode: number }> {
@@ -19,8 +22,14 @@ export function buildCliRuntime(input: {
       if (args[0] === "record" && input.record) return input.record(args)
       if (args[0] === "memory" && input.memory) return input.memory(args)
       if (args[0] === "chat" && input.chat) return input.chat(args)
-      if (args[0] === "rename-speaker" && input.renameSpeaker) return input.renameSpeaker(args)
+      if ((args[0] === "rename-speaker" || args[0] === "speaker" && args[1] === "rename") && input.renameSpeaker) {
+        if (args[0] === "speaker") return input.renameSpeaker(["rename-speaker", args[2], args[3], ...args.slice(4)])
+        return input.renameSpeaker(args)
+      }
       if (args[0] === "delete" && input.deleteMeeting) return input.deleteMeeting(args)
+      if (args[0] === "list" && input.listMeetings) return input.listMeetings()
+      if (args[0] === "config" && input.config) return input.config(args)
+      if (args[0] === "logs" && input.logs) return input.logs(args)
       return { exitCode: 1 }
     },
   }

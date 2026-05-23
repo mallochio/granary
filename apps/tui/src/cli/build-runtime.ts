@@ -18,8 +18,12 @@ import type { RecordingProvider } from "../recording/recording-provider"
 import { createFfmpegRecordingProvider } from "../recording/ffmpeg-recorder"
 
 import { renderTuiModelText } from "../tui/open-tui-renderer"
-import { createProcessedMeetingTuiModel } from "../tui/processed-meeting-tui-model"
-import { createMeetingStatusTuiModel } from "../tui/meeting-status-tui-model"
+import { createTuiModel } from "../tui/open-tui-app"
+import { createMeetingAppModel, type MeetingScreen } from "../tui/meeting-app-model"
+import { createFfprobeRunner } from "../utils/ffprobe-runner"
+import { renameSpeakerAcrossArtifacts } from "../storage/rename-speaker-artifacts"
+import { getConfigValue, loadGranaryConfig, saveGranaryConfig, setConfigValue } from "../config/granary-config"
+import { parseProcessArgs } from "./parse-process-args"
 import { basename } from "node:path"
 import { Database } from "bun:sqlite"
 import { SqliteMemoryStore } from "../memory/sqlite-memory-store"
@@ -58,12 +62,13 @@ export function buildDefaultRuntime(input: {
       const dbPath = join(input.granaryHome, "memory.db")
       const memoryStore = new SqliteMemoryStore(new Database(dbPath))
 
+      const parsed = parseProcessArgs(args)
       return (input.runCli ?? runCli)(args, {
         ...options,
         registry,
         providerConfig: resolveProviderConfig(input.env),
-        runCommand: input.runShellCommand ?? (args[2] === "--demo" ? undefined : createShellCommandRunner()),
-        memoryStore
+        runCommand: input.runShellCommand ?? (parsed?.demo ? undefined : createShellCommandRunner()),
+        memoryStore,
       })
     },
     async doctor() {
@@ -73,12 +78,18 @@ export function buildDefaultRuntime(input: {
           return spawnSync("which", [command]).status === 0
         },
       })
-      for (const check of result.checks) input.stdout.write(`${check.ok ? "ok" : "missing"} ${check.name}\n`)
+      for (const check of result.checks) {
+        const label = check.name === "interhuman_stub_warning"
+          ? "warn INTERHUMAN_API_KEY missing — social provider will fail without a key"
+          : `${check.ok ? "ok" : check.required === false ? "warn" : "missing"} ${check.name}`
+        input.stdout.write(`${label}\n`)
+      }
       return { exitCode: result.ok ? 0 : 1 }
     },
     async open(args) {
       const meetingId = args[1]
-      const store = new FileMeetingStore(join(input.granaryHome, "meetings"))
+      const screen = (args[2] as MeetingScreen | undefined) ?? "overview"
+      const store = new FileMeetingStore(join(input.granaryHome, "meetings"), createFfprobeRunner())
       if (!meetingId) {
         const model = createTuiModel({ meetings: await store.listMeetings() })
         if (input.renderTui) {
@@ -91,36 +102,50 @@ export function buildDefaultRuntime(input: {
       const meeting = await store.loadMeeting(meetingId)
       try {
         const artifacts = await store.loadMeetingArtifacts(meetingId)
+        const model = createMeetingAppModel({ meeting, artifacts, activeScreen: screen })
         if (input.renderTui) {
-          const model = createProcessedMeetingTuiModel({ meeting, artifacts })
           await input.renderTui(model)
         } else {
-          input.stdout.write(renderMeetingText({
-            title: meeting.title,
-            events: artifacts.timeline.events,
-            notes: artifacts.notes,
-          }) + "\n")
+          input.stdout.write(renderTuiModelText(model) + "\n")
         }
       } catch {
+        const model = createMeetingAppModel({ meeting, activeScreen: "overview" })
         if (input.renderTui) {
-          await input.renderTui(createMeetingStatusTuiModel({ meeting }))
+          await input.renderTui(model)
         } else {
           input.stdout.write(`${meeting.title}\nstatus: ${meeting.status}\nRun: granary process ${meeting.id} --demo\n`)
         }
       }
       return { exitCode: 0 }
     },
+    async listMeetings() {
+      const store = new FileMeetingStore(join(input.granaryHome, "meetings"))
+      const meetings = await store.listMeetings()
+      if (meetings.length === 0) {
+        input.stdout.write("No meetings imported.\n")
+        return { exitCode: 0 }
+      }
+      for (const meeting of meetings) {
+        const duration = meeting.durationMs ? ` ${Math.round(meeting.durationMs / 60_000)}m` : ""
+        input.stdout.write(`${meeting.id}\t${meeting.status}\t${meeting.title}${duration}\n`)
+      }
+      return { exitCode: 0 }
+    },
     async importMedia(args) {
       const mediaPath = args[1]
       if (!mediaPath) return { exitCode: 1 }
-      const store = new FileMeetingStore(join(input.granaryHome, "meetings"))
+      const store = new FileMeetingStore(join(input.granaryHome, "meetings"), createFfprobeRunner())
       const meeting = await store.importMedia(mediaPath, { id: crypto.randomUUID(), title: args[2] ?? "Meeting" })
       input.stdout.write(`${meeting.id}\n`)
       return { exitCode: 0 }
     },
     async record(args) {
+      if (process.platform !== "darwin") {
+        input.stdout.write("Recording is only supported on macOS in this release. Use: granary import <media-path>\n")
+        return { exitCode: 1 }
+      }
       const title = args[1] ?? "Meeting"
-      const store = new FileMeetingStore(join(input.granaryHome, "meetings"))
+      const store = new FileMeetingStore(join(input.granaryHome, "meetings"), createFfprobeRunner())
       
       const provider = input.recordingProvider ?? createFfmpegRecordingProvider({
         osPlatform: process.platform,
@@ -219,26 +244,48 @@ export function buildDefaultRuntime(input: {
         return { exitCode: 1 }
       }
 
-      const meetingPath = join(input.granaryHome, "meetings", meetingId, "meeting.json")
-      let meeting: any
+      const meetingRoot = join(input.granaryHome, "meetings", meetingId)
       try {
-        meeting = await Bun.file(meetingPath).json()
+        await Bun.file(join(meetingRoot, "meeting.json")).json()
       } catch {
         input.stdout.write(`Meeting ${meetingId} not found.\n`)
         return { exitCode: 1 }
       }
 
-      const speakers = Array.isArray(meeting.speakers) ? meeting.speakers : []
-      const existing = speakers.find((speaker: any) => speaker.id === speakerId)
-      if (existing) {
-        existing.label = label
-      } else {
-        speakers.push({ id: speakerId, label })
-      }
-      meeting.speakers = speakers
-      meeting.updatedAt = new Date().toISOString()
-      await Bun.write(meetingPath, JSON.stringify(meeting, null, 2))
+      await renameSpeakerAcrossArtifacts({ meetingPath: meetingRoot, speakerId, label })
       input.stdout.write(`${speakerId} -> ${label}\n`)
+      return { exitCode: 0 }
+    },
+    async config(args) {
+      if (args[1] === "set" && args[2] && args[3] !== undefined) {
+        const current = await loadGranaryConfig(input.granaryHome)
+        const next = setConfigValue(current, args[2], args.slice(3).join(" "))
+        await saveGranaryConfig(input.granaryHome, next)
+        input.stdout.write(`Set ${args[2]}\n`)
+        return { exitCode: 0 }
+      }
+      if (args[1] === "get" && args[2]) {
+        const current = await loadGranaryConfig(input.granaryHome)
+        const value = getConfigValue(current, args[2])
+        input.stdout.write(`${value ?? ""}\n`)
+        return { exitCode: 0 }
+      }
+      input.stdout.write("Usage: granary config set <key> <value> | granary config get <key>\n")
+      return { exitCode: 1 }
+    },
+    async logs(args) {
+      const meetingId = args[1]
+      if (!meetingId) {
+        input.stdout.write("Usage: granary logs <meeting-id>\n")
+        return { exitCode: 1 }
+      }
+      const logPath = join(input.granaryHome, "meetings", meetingId, "analysis", "processing-log.jsonl")
+      try {
+        input.stdout.write(await Bun.file(logPath).text())
+      } catch {
+        input.stdout.write(`No processing log for ${meetingId}\n`)
+        return { exitCode: 1 }
+      }
       return { exitCode: 0 }
     },
     async chat(args) {
@@ -291,7 +338,7 @@ export function buildDefaultRuntime(input: {
           notes: artifacts.notes,
           query
         })
-        meetingChatPath = join(input.granaryHome, "meetings", meetingId, "analysis", "chat.jsonl")
+        meetingChatPath = join(input.granaryHome, "meetings", meetingId, "chat.jsonl")
       }
 
       let provider = input.llmProvider

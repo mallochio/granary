@@ -1,0 +1,52 @@
+import { join } from "node:path"
+
+import type { ProcessFromStage } from "../cli/parse-process-args"
+
+export type StageArtifacts = {
+  audioPath: string
+  transcriptPath: string
+  socialPath: string
+  timelinePath: string
+  notesPath: string
+}
+
+export function artifactPaths(meetingPath: string): StageArtifacts {
+  const analysisPath = join(meetingPath, "analysis")
+  return {
+    audioPath: join(meetingPath, "media", "audio.wav"),
+    transcriptPath: join(analysisPath, "transcript.normalized.json"),
+    socialPath: join(analysisPath, "social.normalized.json"),
+    timelinePath: join(analysisPath, "timeline.json"),
+    notesPath: join(analysisPath, "notes.md"),
+  }
+}
+
+export async function fileExists(path: string): Promise<boolean> {
+  return Bun.file(path).exists()
+}
+
+export function shouldRunExtractAudio(from: ProcessFromStage, hasAudio: boolean, isVideo: boolean): boolean {
+  if (!isVideo) return false
+  if (from === "scratch") return true
+  return !hasAudio
+}
+
+export function shouldRunTranscribe(from: ProcessFromStage, hasTranscript: boolean): boolean {
+  if (from === "scratch") return true
+  return !hasTranscript
+}
+
+export function shouldRunSocial(from: ProcessFromStage, isVideo: boolean): boolean {
+  if (!isVideo) return false
+  return from === "scratch" || from === "social"
+}
+
+export function shouldRunTimeline(from: ProcessFromStage): boolean {
+  return from === "scratch" || from === "social" || from === "notes"
+}
+
+export function shouldRunNotes(from: ProcessFromStage, hasNotes: boolean): boolean {
+  if (from === "scratch") return true
+  if (from === "notes") return !hasNotes
+  return from === "social"
+}

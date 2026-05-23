@@ -34,3 +34,14 @@ granary doctor
 ```
 
 If it reports `ok` for all providers, you are ready to process your first real meeting!
+
+## Processing options
+
+```bash
+granary process <meeting-id>              # full pipeline
+granary process <meeting-id> --demo       # local demo providers
+granary process <meeting-id> --from social   # resume from social analysis (requires transcript)
+granary logs <meeting-id>                 # view processing-log.jsonl
+granary list                              # list imported meetings
+granary config set llm.model deepseek/deepseek-v4-flash
+```

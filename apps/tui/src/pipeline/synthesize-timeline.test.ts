@@ -29,5 +29,8 @@ describe("synthesizeTimeline", () => {
     expect(timeline.events[0].type).toBe("transcript")
     expect(timeline.events[1].type).toBe("social_signal")
     expect(timeline.events[1].startMs).toBe(12_000)
+    if (timeline.events[0].type === "transcript") {
+      expect(timeline.events[0].linkedSignalIds).toContain("s1")
+    }
   })
 })

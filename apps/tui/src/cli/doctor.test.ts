@@ -10,15 +10,15 @@ describe("doctor", () => {
     })
 
     expect(result.ok).toBe(false)
-    expect(result.checks).toContainEqual({ name: "MISTRAL_API_KEY", ok: false })
-    expect(result.checks).toContainEqual({ name: "OPENROUTER_API_KEY", ok: false })
-    expect(result.checks).toContainEqual({ name: "INTERHUMAN_API_KEY", ok: false })
-    expect(result.checks).toContainEqual({ name: "ffmpeg", ok: false })
+    expect(result.checks.some((check) => check.name === "ffmpeg" && !check.ok)).toBe(true)
   })
 
   test("reports ok when all dependencies and keys are present", async () => {
     const result = await doctor({
       env: {
+        GRANARY_LLM_PROVIDER: "openrouter",
+        GRANARY_TRANSCRIPTION_PROVIDER: "mistral",
+        GRANARY_SOCIAL_PROVIDER: "interhuman",
         INTERHUMAN_API_KEY: "present",
         OPENROUTER_API_KEY: "present",
         MISTRAL_API_KEY: "present",
@@ -27,9 +27,6 @@ describe("doctor", () => {
     })
 
     expect(result.ok).toBe(true)
-    expect(result.checks).toContainEqual({ name: "MISTRAL_API_KEY", ok: true })
-    expect(result.checks).toContainEqual({ name: "OPENROUTER_API_KEY", ok: true })
-    expect(result.checks).toContainEqual({ name: "INTERHUMAN_API_KEY", ok: true })
-    expect(result.checks).toContainEqual({ name: "ffmpeg", ok: true })
+    expect(result.checks.filter((check) => check.required !== false).every((check) => check.ok)).toBe(true)
   })
 })

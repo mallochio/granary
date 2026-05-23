@@ -11,6 +11,8 @@ describe("record command", () => {
   afterEach(async () => { if (tempDir) await rm(tempDir, { recursive: true, force: true }) })
 
   test("creates imported meeting and starts recording via provider", async () => {
+    const platform = Object.getOwnPropertyDescriptor(process, "platform")
+    Object.defineProperty(process, "platform", { value: "darwin" })
     tempDir = await mkdtemp(join(tmpdir(), "granary-record-"))
     let output = ""
     let startRecordingInput: any
@@ -45,5 +47,6 @@ describe("record command", () => {
     expect(meeting.status).toBe("imported")
     expect(meeting.media).toEqual({ kind: "audio", originalPath: "media/original.wav" })
     expect(output).toContain("Recording Product Sync")
+    if (platform) Object.defineProperty(process, "platform", platform)
   })
 })

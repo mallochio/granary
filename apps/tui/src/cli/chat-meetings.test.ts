@@ -90,7 +90,7 @@ describe("chat command", () => {
     expect(promptCaptured).toContain("I think we should do X")
     expect(promptCaptured).toContain("cite timestamps")
     expect(promptCaptured).toContain("# Specific Notes")
-    const chatLog = await Bun.file(join(m1Path, "analysis", "chat.jsonl")).text()
+    const chatLog = await Bun.file(join(m1Path, "chat.jsonl")).text()
     expect(chatLog).toContain("what did we do?")
     expect(chatLog).toContain("Yes.")
   })

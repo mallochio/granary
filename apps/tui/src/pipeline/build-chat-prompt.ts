@@ -1,5 +1,6 @@
 import type { MeetingTimeline, SocialSignalTimelineEvent, TranscriptTimelineEvent } from "../domain/timeline"
 import type { MemorySearchResult } from "../memory/memory-store"
+import { attachSignalsToTranscriptRows } from "./attach-transcript-signals"
 
 export type BuildMeetingChatPromptInput = {
   meeting: { id: string; title: string }
@@ -11,17 +12,31 @@ export type BuildMeetingChatPromptInput = {
 export function buildMeetingChatPrompt(input: BuildMeetingChatPromptInput): string {
   const transcriptEvents = input.timeline.events.filter((event): event is TranscriptTimelineEvent => event.type === "transcript")
   const socialEvents = input.timeline.events.filter((event): event is SocialSignalTimelineEvent => event.type === "social_signal")
-  const formattedTranscript = transcriptEvents
-    .map(seg => {
-      const time = formatTime(seg.startMs)
-      
-      const relevantSignals = socialEvents
-        .filter(s => s.startMs <= (seg.endMs ?? 0) && (s.endMs ?? 0) >= seg.startMs)
-        .map(s => `[${s.signal}]`)
-        .join(" ")
 
-      return `[${time}] ${seg.speakerId}: ${seg.text} ${relevantSignals}`
-    }).join("\n")
+  const attached = attachSignalsToTranscriptRows(
+    transcriptEvents.map((segment) => ({
+      id: segment.id,
+      speakerId: segment.speakerId ?? "unknown",
+      startMs: segment.startMs,
+      endMs: segment.endMs ?? segment.startMs,
+      text: segment.text,
+    })),
+    socialEvents.map((signal) => ({
+      id: signal.id,
+      speakerId: signal.speakerId,
+      startMs: signal.startMs,
+      endMs: signal.endMs ?? signal.startMs,
+      signal: signal.signal,
+    })),
+  )
+
+  const formattedTranscript = attached
+    .map((seg) => {
+      const time = formatTime(seg.startMs)
+      const badges = seg.signalLabels.map((signal) => `[${signal}]`).join(" ")
+      return `[${time}] ${seg.speakerId}: ${seg.text}${badges ? ` ${badges}` : ""}`
+    })
+    .join("\n")
 
   return `You are Granary, an AI meeting assistant. Answer the user's query using the following context from the meeting "${input.meeting.title}".
 If the context doesn't have the answer, say so. Do not make things up.
@@ -45,7 +60,8 @@ export type BuildMemoryChatPromptInput = {
 export function buildMemoryChatPrompt(input: BuildMemoryChatPromptInput): string {
   let context = ""
   for (const res of input.memory) {
-    context += `[Meeting: ${res.meetingId}] (${res.kind})\n${res.content}\n\n`
+    const meetingTitle = typeof res.metadata.meetingTitle === "string" ? res.metadata.meetingTitle : res.meetingId
+    context += `[Meeting: ${meetingTitle}] (${res.kind})\n${res.content}\n\n`
   }
 
   return `You are Granary, an AI meeting assistant. Answer the user's query using the following context from past meetings. 

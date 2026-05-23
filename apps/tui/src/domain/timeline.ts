@@ -10,6 +10,7 @@ export type TimelineEventBase = {
 export type TranscriptTimelineEvent = TimelineEventBase & {
   type: "transcript"
   text: string
+  linkedSignalIds?: string[]
 }
 
 export type SocialSignalTimelineEvent = TimelineEventBase & {

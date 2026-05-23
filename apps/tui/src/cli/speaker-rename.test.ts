@@ -26,7 +26,7 @@ describe("speaker commands", () => {
 
     expect(result.exitCode).toBe(0)
     const meeting = await Bun.file(join(meetingPath, "meeting.json")).json()
-    expect(meeting.speakers[0]).toEqual({ id: "speaker_a", label: "Sid" })
+    expect(meeting.speakers[0]).toEqual({ id: "speaker_a", label: "Sid", source: "user" })
     expect(output).toContain("speaker_a -> Sid")
   })
 })

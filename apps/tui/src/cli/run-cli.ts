@@ -5,6 +5,9 @@ import { processMeeting } from "../pipeline/process-meeting"
 import { resolveProcessProviders } from "./process-providers"
 import type { ProviderConfig } from "./provider-config"
 import type { MeetingMemoryStore } from "../memory/memory-store"
+import { parseProcessArgs } from "./parse-process-args"
+import { loadGranaryConfig } from "../config/granary-config"
+import { DEFAULT_CLIP_PLANNING_CONFIG } from "../pipeline/clip-planning-config"
 
 type RunCliOptions = {
   granaryHome: string
@@ -15,15 +18,27 @@ type RunCliOptions = {
 }
 
 export async function runCli(args: string[], options: RunCliOptions): Promise<{ exitCode: number }> {
-  if (args[0] !== "process") return { exitCode: 1 }
+  const parsed = parseProcessArgs(args)
+  if (!parsed) return { exitCode: 1 }
 
-  const meetingPath = join(options.granaryHome, "meetings", args[1])
-  const providers = args[2] === "--demo" || !options.registry || !options.providerConfig
+  const meetingPath = join(options.granaryHome, "meetings", parsed.meetingId)
+  const providers = parsed.demo || !options.registry || !options.providerConfig
     ? demoProviders()
     : resolveProcessProviders(options.registry, options.providerConfig)
 
+  const fileConfig = await loadGranaryConfig(options.granaryHome)
+  const clipPlanning = {
+    ...DEFAULT_CLIP_PLANNING_CONFIG,
+    paddingMs: fileConfig.interhuman?.clipPaddingMs ?? DEFAULT_CLIP_PLANNING_CONFIG.paddingMs,
+    minDurationMs: fileConfig.interhuman?.minClipDurationMs ?? DEFAULT_CLIP_PLANNING_CONFIG.minDurationMs,
+    maxClipDurationMs: fileConfig.interhuman?.maxClipDurationMs ?? DEFAULT_CLIP_PLANNING_CONFIG.maxClipDurationMs,
+  }
+
   await processMeeting({
     meetingPath,
+    from: parsed.from,
+    clipPlanning,
+    maxParallelSocialUploads: fileConfig.interhuman?.maxParallelUploads ?? 2,
     runCommand: options.runCommand ?? (async () => {}),
     memoryStore: options.memoryStore,
     ...providers,
@@ -43,7 +58,7 @@ function demoProviders() {
     },
     socialAnalysisProvider: {
       async analyzeClip() {
-        return { signals: [{ signal: "engagement", startMs: 0, endMs: 1000, probability: "high" }] }
+        return { signals: [{ signal: "engagement", startMs: 0, endMs: 1000, probability: "high" as const }] }
       },
     },
     llmProvider: { async complete() { return { text: "Demo summary" } } },

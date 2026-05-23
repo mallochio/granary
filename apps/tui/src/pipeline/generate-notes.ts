@@ -1,5 +1,6 @@
 import type { MeetingTimeline, SocialSignalTimelineEvent, TranscriptTimelineEvent } from "../domain/timeline"
 import type { MemorySearchResult } from "../memory/memory-store"
+import { attachSignalsToTranscriptRows } from "./attach-transcript-signals"
 
 export type BuildProductionNotesPromptInput = {
   meetingId: string
@@ -11,19 +12,36 @@ export type BuildProductionNotesPromptInput = {
 export function buildProductionNotesPrompt(input: BuildProductionNotesPromptInput): string {
   const transcriptEvents = input.timeline.events.filter((event): event is TranscriptTimelineEvent => event.type === "transcript")
   const socialEvents = input.timeline.events.filter((event): event is SocialSignalTimelineEvent => event.type === "social_signal")
-  const formattedTranscript = transcriptEvents
-    .map(seg => {
+
+  const attached = attachSignalsToTranscriptRows(
+    transcriptEvents.map((seg) => ({
+      id: seg.id,
+      speakerId: seg.speakerId ?? "unknown",
+      startMs: seg.startMs,
+      endMs: seg.endMs ?? seg.startMs,
+      text: seg.text,
+    })),
+    socialEvents.map((signal) => ({
+      id: signal.id,
+      speakerId: signal.speakerId,
+      startMs: signal.startMs,
+      endMs: signal.endMs ?? signal.startMs,
+      signal: signal.signal,
+    })),
+  )
+
+  const formattedTranscript = attached
+    .map((seg) => {
       const time = formatTime(seg.startMs)
-      
-      const relevantSignals = socialEvents
-        .filter(s => s.startMs <= (seg.endMs ?? 0) && (s.endMs ?? 0) >= seg.startMs)
-        .map(s => `[${s.signal}]`)
-        .join(" ")
+      const badges = seg.signalLabels.map((signal) => `[${signal}]`).join(" ")
+      return `[${time}] ${seg.speakerId}: ${seg.text} ${badges}`.trim()
+    })
+    .join("\n")
 
-      return `[${time}] ${seg.speakerId}: ${seg.text} ${relevantSignals}`
-    }).join("\n")
-
-  const memoryContext = input.memory.map(m => `[Past Context: ${m.meetingId} / ${m.kind}] ${m.content}`).join("\n")
+  const memoryContext = input.memory.map((m) => {
+    const title = typeof m.metadata.meetingTitle === "string" ? m.metadata.meetingTitle : m.meetingId
+    return `[Past Context: ${title} / ${m.kind}] ${m.content}`
+  }).join("\n")
 
   return `You are a terminal-native meeting assistant.
 
