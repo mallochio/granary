@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
 
-import { buildMinimalRuntime } from "./minimal-runtime"
+import { buildGranaryRuntime } from "./granary-runtime"
 import { FileMeetingStore } from "../storage/file-meeting-store"
 
 describe("open dashboard command", () => {
@@ -21,7 +21,7 @@ describe("open dashboard command", () => {
     await store.importMedia(secondMediaPath, { id: "m2", title: "Retro" })
     let output = ""
 
-    const runtime = buildMinimalRuntime({
+    const runtime = buildGranaryRuntime({
       granaryHome: tempDir,
       env: {},
       stdout: { write(text) { output += text }, isTTY: false },

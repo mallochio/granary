@@ -1,9 +1,9 @@
-import { join } from "node:path"
 import { readdir } from "node:fs/promises"
+import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 
-import type { GranaryExtension } from "./extension-registry"
 import type { ExtensionHost } from "./extension-host"
+import type { GranaryExtension } from "./extension-registry"
 
 export async function discoverExtensionModulePaths(input: {
   granaryHome: string

@@ -1,26 +1,27 @@
 # Contributing
 
-## Checks
-
-PRs must pass CI:
-
-- `bun test apps/tui/src`
-- `bun run test:coverage` (≥80% line coverage)
-- `bun run typecheck`
-- `bun run lint`
-
-## Develop
+## Setup
 
 ```bash
 bun install
-bun test apps/tui/src
-bun run test:coverage
+bun test src
+bun run test:coverage   # requires ≥80% line coverage
 ```
 
-## Docs
+## Workflow
 
-Product reference: [docs/spec.md](docs/spec.md).
+- Prefer small, focused PRs
+- Add or update tests under `src/` for behavior changes
+- Run `bun run lint` before pushing
 
-Extensions: [docs/extensions.md](docs/extensions.md).
+## Documentation
 
-Releases: tag a release to build standalone binaries via `.github/workflows/release-granary-dmg.yml`.
+Product and architecture reference: [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md).
+
+## Tests
+
+```bash
+bun test src
+```
+
+Coverage gate: `bun run test:coverage` (see `scripts/check-coverage.ts`).

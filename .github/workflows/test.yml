@@ -24,7 +24,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Run tests
-        run: bun test apps/tui/src
+        run: bun test src
 
       - name: Check build
-        run: bun build --target=bun apps/tui/src/cli/index.ts --outdir dist
+        run: bun build --target=bun src/cli/index.ts --outdir dist

@@ -1,16 +1,16 @@
-import { join } from "node:path"
 import { mkdir } from "node:fs/promises"
+import { join } from "node:path"
 
-import { createCaptureSession, startCaptureSession, stopCaptureSession } from "../meet-agent/capture-session"
-import { clearActiveMeetSession, getActiveMeetSession, setActiveMeetSession } from "../meet-agent/active-meet-store"
-import { finalizeCapturedMeeting } from "../meet-agent/finish-capture"
-import { parseCalendarEvents, upcomingMeetings } from "../meet-agent/calendar-source"
-import { updateMeetingIndex } from "../storage/update-meeting-index"
 import type { ExtensionHost } from "../extension-api/extension-host"
-import { runCli } from "./run-cli"
 import type { ExtensionRegistry } from "../extension-api/extension-registry"
+import { clearActiveMeetSession, getActiveMeetSession, setActiveMeetSession } from "../meet-agent/active-meet-store"
+import { parseCalendarEvents, upcomingMeetings } from "../meet-agent/calendar-source"
+import { createCaptureSession, startCaptureSession, stopCaptureSession } from "../meet-agent/capture-session"
+import { finalizeCapturedMeeting } from "../meet-agent/finish-capture"
 import type { MeetingMemoryStore } from "../memory/memory-store"
+import { updateMeetingIndex } from "../storage/update-meeting-index"
 import type { ProviderConfig } from "./provider-config"
+import { runCli } from "./run-cli"
 
 export async function runMeetCommand(input: {
   granaryHome: string

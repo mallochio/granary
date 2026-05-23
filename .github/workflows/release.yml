@@ -21,15 +21,15 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Run tests
-        run: bun test apps/tui/src
+        run: bun test src
 
       - name: Build Executable
         run: |
           mkdir -p dist
           # Compile the main TS entrypoint into a standalone executable using Bun
-          bun build --compile --minify --target=bun-darwin-arm64 apps/tui/src/cli/index.ts --outfile dist/granary-macos-arm64
-          bun build --compile --minify --target=bun-darwin-x64 apps/tui/src/cli/index.ts --outfile dist/granary-macos-x64
-          bun build --compile --minify --target=bun-linux-x64 apps/tui/src/cli/index.ts --outfile dist/granary-linux-x64
+          bun build --compile --minify --target=bun-darwin-arm64 src/cli/index.ts --outfile dist/granary-macos-arm64
+          bun build --compile --minify --target=bun-darwin-x64 src/cli/index.ts --outfile dist/granary-macos-x64
+          bun build --compile --minify --target=bun-linux-x64 src/cli/index.ts --outfile dist/granary-linux-x64
           
           cd dist
           tar -czvf granary-macos-arm64.tar.gz granary-macos-arm64

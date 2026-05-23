@@ -23,7 +23,8 @@ describe("processMeeting raw social JSONL append", () => {
       runCommand: async (command) => {
         const outputPath = command[command.length - 1]
         if (typeof outputPath === "string" && outputPath.endsWith(".mp4")) {
-          await Bun.write(outputPath, "clip")
+          // Unique bytes per clip so social-cache keys do not collide under parallel workers.
+          await Bun.write(outputPath, `clip-${outputPath}`)
         }
       },
       transcriptionProvider: { async transcribe() { return { speakers: [], segments: [

@@ -1,6 +1,6 @@
-import { EXTENSION_API_VERSION } from "./version"
-import { createExtensionRegistry, type GranaryExtension } from "./extension-registry"
+import { type GranaryExtension, createExtensionRegistry } from "./extension-registry"
 import type { MeetingEvent, MeetingEventHandler, MeetingEventName, MeetingExporter } from "./meeting-events"
+import { EXTENSION_API_VERSION } from "./version"
 
 export type ExtensionHost = ReturnType<typeof createExtensionHost>
 

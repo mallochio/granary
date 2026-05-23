@@ -4,16 +4,16 @@
   "type": "module",
   "private": true,
   "bin": {
-    "granary": "./apps/tui/src/cli/index.ts"
+    "granary": "./src/cli/index.ts"
   },
   "scripts": {
-    "test": "bun test apps/tui/src --concurrency 4",
+    "test": "bun test src --concurrency 4",
     "test:coverage": "bun scripts/check-coverage.ts",
-    "typecheck": "bun build apps/tui/src/cli/index.ts --outdir /tmp/granary-typecheck",
-    "lint": "biome check apps/tui/src scripts",
-    "doctor": "bun apps/tui/src/cli/index.ts doctor",
-    "open": "bun apps/tui/src/cli/index.ts open",
-    "build:standalone": "bun build apps/tui/src/cli/index.ts --compile --outfile dist/granary",
+    "typecheck": "bun build --target=bun src/cli/index.ts --outdir /tmp/granary-typecheck",
+    "lint": "biome check src scripts",
+    "doctor": "bun src/cli/index.ts doctor",
+    "open": "bun src/cli/index.ts open",
+    "build:standalone": "bun build src/cli/index.ts --compile --outfile dist/granary",
     "build:dmg": "bash scripts/build-granary-binary.sh && bash scripts/build-granary-app.sh arm64 && bash scripts/make-granary-dmg.sh"
   },
   "dependencies": {
