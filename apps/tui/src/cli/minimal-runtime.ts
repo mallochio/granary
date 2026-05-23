@@ -20,6 +20,7 @@ import { deleteMeeting } from "../storage/delete-meeting"
 import { runOpenTuiInteractive } from "../tui/opentui-interactive"
 import { createTuiModel } from "../tui/open-tui-app"
 import { renderTuiModelText } from "../tui/open-tui-renderer"
+import { buildRichTuiViewFromSession } from "../tui/rich-tui-view"
 import { stdout as processStdout } from "node:process"
 
 export function buildMinimalRuntime(input: {
@@ -31,31 +32,31 @@ export function buildMinimalRuntime(input: {
 }) {
   const store = () => new FileMeetingStore(join(input.granaryHome, "meetings"), createFfprobeRunner())
 
-  const renderMeeting = async (
+  const renderRich = async (
     state: import("../tui/interactive-session").InteractiveSessionState,
     chatHistory: import("../tui/meeting-app-model").ChatMessageLine[],
     defaultScreen: MeetingScreen,
   ) => {
+    const meetings = await store().listMeetings()
     if (state.mode === "meetings_list") {
-      const meetings = await store().listMeetings()
-      return createTuiModel({ meetings, selectedIndex: state.selectedMeetingIndex })
+      return buildRichTuiViewFromSession({ state, meetings, chatHistory })
     }
     const meeting = await store().loadMeeting(state.meetingId!)
+    const screen = state.screen ?? defaultScreen
     try {
       const artifacts = await store().loadMeetingArtifacts(state.meetingId!)
-      return createMeetingAppModel({
+      return buildRichTuiViewFromSession({
+        state: { ...state, screen },
+        meetings,
         meeting,
         artifacts,
-        activeScreen: state.screen ?? defaultScreen,
-        scrollOffset: state.scrollOffset,
-        chatDraft: state.chatDraft,
         chatHistory,
       })
     } catch {
-      return createMeetingAppModel({
+      return buildRichTuiViewFromSession({
+        state: { ...state, screen },
+        meetings,
         meeting,
-        activeScreen: state.screen ?? defaultScreen,
-        chatDraft: state.chatDraft,
         chatHistory,
       })
     }
@@ -80,7 +81,7 @@ export function buildMinimalRuntime(input: {
       exitCode: await runOpenTuiInteractive({
         listMeetings: async () => store().listMeetings(),
         initialMeetingId: meetingId,
-        render: (state, chatHistory) => renderMeeting(state, chatHistory, screen),
+        render: (state, chatHistory) => renderRich(state, chatHistory, screen),
         onChatSubmit: llm
           ? async (id, text) => {
               const meeting = await store().loadMeeting(id)

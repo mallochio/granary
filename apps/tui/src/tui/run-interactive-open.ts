@@ -34,6 +34,12 @@ export async function runInteractiveOpen(input: {
 
     if (action.type === "quit") return 0
 
+    if (action.type === "open_meeting" && input.listMeetings) {
+      const meetings = await input.listMeetings()
+      const meeting = meetings[action.index]
+      if (meeting) state = createInitialMeetingSession(meeting.id, "overview")
+    }
+
     if (action.type === "submit_chat" && input.onChatSubmit) {
       chatHistory.push({ role: "user", content: action.text })
       const reply = await input.onChatSubmit(action.text)

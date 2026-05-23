@@ -1,6 +1,7 @@
 import { createCliRenderer } from "@opentui/core"
 import type { KeyEvent } from "@opentui/core/lib/KeyHandler.js"
 
+import { GranaryTheme } from "./granary-tui-theme"
 import {
   createInitialMeetingSession,
   createInitialMeetingsListSession,
@@ -9,12 +10,13 @@ import {
   type InteractiveSessionState,
 } from "./interactive-session"
 import type { ChatMessageLine } from "./meeting-app-model"
-import type { TuiModel } from "./open-tui-app"
-import { clearRenderableChildren, mountTuiModel } from "./opentui-mount"
+import { clearRenderableChildren } from "./opentui-mount"
+import { mountRichTuiView } from "./rich-opentui-mount"
+import type { RichTuiView } from "./rich-tui-view"
 
 export type OpenTuiInteractiveDeps = {
   listMeetings: () => Promise<Array<{ id: string; title: string; status: string }>>
-  render: (state: InteractiveSessionState, chatHistory: ChatMessageLine[]) => Promise<TuiModel>
+  render: (state: InteractiveSessionState, chatHistory: ChatMessageLine[]) => Promise<RichTuiView>
   onChatSubmit?: (meetingId: string, text: string) => Promise<ChatMessageLine>
   initialMeetingId?: string
   testing?: boolean
@@ -64,7 +66,9 @@ export async function runOpenTuiInteractive(deps: OpenTuiInteractiveDeps): Promi
 
   const renderer = await createCliRenderer({
     exitOnCtrlC: true,
-    enableMouseMovement: false,
+    enableMouseMovement: true,
+    useMouse: true,
+    backgroundColor: GranaryTheme.bg,
     testing: deps.testing,
     onDestroy() {
       resolveClose!()
@@ -73,11 +77,11 @@ export async function runOpenTuiInteractive(deps: OpenTuiInteractiveDeps): Promi
 
   const paint = async () => {
     clearRenderableChildren(renderer.root)
-    const model = await deps.render(state, chatHistory)
-    const panes = chatPending
-      ? [...model.panes, { title: "Status", lines: ["Thinking..."] }]
-      : model.panes
-    mountTuiModel(renderer, renderer.root, { ...model, panes })
+    const view = await deps.render(state, chatHistory)
+    mountRichTuiView(renderer, renderer.root, {
+      ...view,
+      thinking: chatPending || view.thinking,
+    })
   }
 
   await paint()
