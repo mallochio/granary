@@ -36,6 +36,7 @@ Product metaphor: “supercharged Granola” — timeline-first notes, speaker-a
 | OpenRouter / demo LLM for notes + chat | Done | `src/providers/llm/` |
 | Hybrid memory (FTS5 + local embeddings + MMR) | Done | `src/memory/hybrid-search.ts` |
 | OpenTUI library + meeting screens + in-meeting chat | Done | `src/tui/rich-opentui-shell.ts`, `src/tui/opentui-interactive.ts` |
+| TUI cross-meeting chat (`/all`, `a` scope toggle, sources) | Done (M2) | `src/cli/run-granary-chat.ts`, Chat tab in `rich-tui-view.ts` |
 | CLI: import, process, list, delete, doctor, memory search, rename-speaker | Done | `src/cli/granary-runtime.ts` |
 | CLI: **chat**, **chat --all**, **logs**, **export** | Done (M1) | Same runtime; routed in `src/cli/index-runtime.ts` |
 | Extension API v2 + built-ins + `examples/` | Done | `src/extension-api/` |
@@ -45,10 +46,10 @@ Product metaphor: “supercharged Granola” — timeline-first notes, speaker-a
 
 | Feature | Milestone | Notes |
 |---------|-----------|--------|
-| TUI cross-meeting ask (`--all` in Chat tab) | M2 | CLI `granary chat --all` works; TUI does not yet |
-| Markdown rendering in Notes tab, richer transcript UX | M2+ | See TUI polish items below |
-| Release binaries / DMG CI polish | M3 | `scripts/build-granary-binary.sh`, `.github/workflows/release.yml` |
-| `granary meet`, `record`, `config`, `import-ics`, `open-media` in default runtime | M4 | Implemented in `src/cli/build-runtime.ts` (tests / full runtime only) |
+| TUI cross-meeting ask (`--all` in Chat tab) | Done (M2) | Same pipeline as `granary chat --all`; see §6.2 |
+| Release binaries / DMG CI polish | Done (M3) | `release.yml`, `CHANGELOG.md`, `granary version` |
+| `granary meet`, `record`, `config`, `import-ics`, `open-media` in default runtime | Done (M4) | `granary-extended-commands.ts`; `record` gated / delegates to `meet` on macOS |
+| TUI polish: notes Markdown, signal styling, partial-social banner | Done | `render-notes-markdown.ts`, `rich-tui-view.ts` |
 | Live macOS recording UX | M4+ | `src/recording/`, meet-agent stubs |
 
 ---
@@ -182,8 +183,14 @@ granary open <id>          # TTY → OpenTUI; else plain text
 | `granary logs <id>` | Print processing log + progress line |
 | `granary export <id> <output.md>` | Export markdown bundle |
 | `granary rename-speaker <id> <speaker-id> <label>` | Relabel speaker in artifacts |
+| `granary version` | Print package version |
+| `granary meet watch <ics>` / `meet start` / `meet stop` | Calendar watch and macOS capture (see `meet-commands.ts`) |
+| `granary record [title]` | Gated; on macOS delegates to `meet start` |
+| `granary config get\|set <key> [value]` | Read/write `~/.granary/config.json` |
+| `granary import-ics <file.ics> [media]` | Parse calendar event; optional import |
+| `granary open-media <id> [--at HH:MM:SS]` | Play meeting media (ffplay / open) |
 
-**Not routed by default** (see `build-runtime.ts`): `meet`, `record`, `config`, `import-ics`, `open-media`, etc.
+**Full runtime (tests only):** `buildDefaultRuntime` in `build-runtime.ts` — stdin interactive open and other legacy paths.
 
 ### 6.2 TUI (OpenTUI, requires TTY)
 
@@ -201,7 +208,15 @@ Theme: warm “grain ledger” (`src/tui/granary-tui-theme.ts`). Shell: `RichTui
 | **b** | Back to library |
 | **q** | Quit |
 
-**Chat tab:** type in input bar, **Enter** — uses meeting transcript + notes (LLM required). Does not yet expose `chat --all` scope.
+**Chat tab:** type in input bar, **Enter** — per-meeting Q&A uses transcript + notes (LLM required). Cross-meeting Q&A matches `granary chat --all`:
+
+| Input | Action |
+|-------|--------|
+| **a** (chat tab, input not focused) | Toggle scope: *This meeting* ↔ *All meetings* |
+| `/all <query>` in input bar | One-shot cross-meeting question (strips prefix) |
+| Scope *All meetings* + Enter | Hybrid memory search → LLM; assistant reply may list **Sources** (top memory snippets) |
+
+Shared logic: `src/cli/run-granary-chat.ts`.
 
 ### 6.3 Extension API (summary)
 
@@ -331,7 +346,7 @@ No automatic cloud backup of `memory.db` or meeting folders.
 
 - **“Feature complete”** for v0.1 means: recorded-meeting MVP with default CLI parity for chat/logs/export and stable TUI — not full meet-agent or desktop distribution polish.
 - **Flaky test:** `process-meeting-raw-social-append` may flake under parallel `bun test`; marked `test.serial` where needed.
-- **Memory delete:** assume `deleteMeeting` should remove FTS rows; confirm when extending delete.
+- **Memory delete:** `deleteMeeting` removes FTS rows and `memory_documents` for the meeting id.
 - **Linux OpenTUI:** optional platform-specific `@opentui/core-linux-x64` for CI smoke renders.
 
 ---
@@ -354,63 +369,55 @@ No automatic cloud backup of `memory.db` or meeting folders.
 
 ---
 
-### Milestone 2 — TUI cross-meeting intelligence
+### Milestone 2 — TUI cross-meeting intelligence ✅ **DONE**
 
-**Definition:** From TUI Chat tab (or dedicated screen), user can ask across all indexed meetings with same quality as `granary chat --all`.
+**Definition:** From TUI Chat tab, user can ask across all indexed meetings with same quality as `granary chat --all`.
 
-| Task | Engineering |
-|------|-------------|
-| T2.1 | Add “all meetings” mode to chat input in `opentui-interactive.ts` / `rich-tui-view.ts` |
-| T2.2 | Reuse `hybridMemorySearch` + `buildMemoryChatPrompt` |
-| T2.3 | UX: show retrieval snippets or “sources” line in chat history |
+| Task | Status |
+|------|--------|
+| T2.1 “All meetings” mode (`a` toggle, `/all` prefix) in OpenTUI chat | Done |
+| T2.2 Reuse `hybridMemorySearch` + `buildMemoryChatPrompt` via `run-granary-chat.ts` | Done |
+| T2.3 Sources line under assistant replies | Done |
 
-**Dependencies:** M1 (CLI path proven).  
-**Risks:** OpenTUI layout space; latency on large corpora.  
-**Tests:** TUI model tests + integration with demo LLM; optional smoke with memory fixtures (`src/memory/memory-corpus.integration.test.ts`).
+**Suggested tests:** `bun test src/cli/run-granary-chat.test.ts src/tui/parse-chat-submit.test.ts src/tui/interactive-session.test.ts src/tui/rich-tui-view.test.ts`
 
-**Expected files:** `src/tui/opentui-interactive.ts`, `src/tui/rich-tui-view.ts`, `src/tui/meeting-app-model.ts`, tests under `src/tui/`.
+**Files touched:** `src/cli/run-granary-chat.ts`, `src/cli/granary-runtime.ts`, `src/tui/opentui-interactive.ts`, `src/tui/rich-tui-view.ts`, `src/tui/interactive-session.ts`, `src/tui/parse-chat-submit.ts`.
 
 ---
 
-### Milestone 3 — Distribution and release hygiene
+### Milestone 3 — Distribution and release hygiene ✅ **DONE**
 
 **Definition:** Tagged releases produce tested binaries for macOS (arm64/x64) and Linux x64; README documents install without `bun link`.
 
-| Task | Engineering |
-|------|-------------|
-| T3.1 | Verify `release.yml` artifacts after `src/` move |
-| T3.2 | Document DMG flow (`bun run build:dmg`) |
-| T3.3 | Version stamping / changelog convention |
-
-**Tests:** CI release workflow dry-run; smoke `dist/granary doctor`.
-
-**Expected files:** `.github/workflows/release.yml`, `scripts/build-granary-binary.sh`, `README.md`.
+| Task | Status |
+|------|--------|
+| T3.1 `release.yml` builds `src/cli/index.ts` + coverage gate | Done |
+| T3.2 README install + `bun run build:dmg` documented | Done |
+| T3.3 `granary version`, `CHANGELOG.md`, Info.plist from `package.json` | Done |
 
 ---
 
-### Milestone 4 — Optional meet capture in default CLI
+### Milestone 4 — Optional meet capture in default CLI ✅ **DONE**
 
 **Definition:** `granary meet` / calendar-driven capture available without test-only `buildDefaultRuntime`.
 
-| Task | Engineering |
-|------|-------------|
-| T4.1 | Port meet commands from `build-runtime.ts` behind feature flag or subcommand group |
-| T4.2 | macOS permissions documentation |
-| T4.3 | Finish or gate `record` stub |
+| Task | Status |
+|------|--------|
+| T4.1 Port meet/config/import-ics/open-media to default runtime | Done |
+| T4.2 macOS: meet-agent + microphone string in `build-granary-app.sh` Info.plist | Done |
+| T4.3 `record` gated; points users to `meet start` / `meet stop` | Done |
 
-**Dependencies:** Platform-specific testing (macOS).  
-**Risks:** ffmpeg screen capture variability.  
-**Tests:** `src/cli/meet-commands.test.ts`, meet-agent unit tests.
-
-**Expected files:** `src/cli/granary-runtime.ts` or split `granary-full-runtime.ts`, `src/meet-agent/*`.
+**Files:** `src/cli/granary-extended-commands.ts`, `src/cli/granary-runtime.ts`, `src/cli/index-runtime.ts`.
 
 ---
 
-### TUI polish (ongoing, post-M2)
+### TUI polish ✅ **DONE**
 
-- Render `notes.md` with basic Markdown structure in Notes tab  
-- Transcript `linkedSignalIds` badges with probability + caveats  
-- Surface `socialAnalysisPartial` in Social screen  
+- Notes: Markdown headings, lists, blockquotes, rules, `**bold**`, `` `code` `` (`render-notes-markdown.ts`)  
+- Ledger dividers and section rhythm (`ledger-decoration.ts`)  
+- Transcript/social: badge-aware coloring; chat message separators (▸ / ◇)  
+- Social tab: partial-analysis banner when `socialAnalysisPartial`  
+- Status badge maps `processed` → ready styling  
 
 ---
 

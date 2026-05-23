@@ -1,30 +1,31 @@
-import { join } from "node:path"
-import { appendFile } from "node:fs/promises"
-import { spawnSync } from "node:child_process"
-import { stdout as processStdout } from "node:process"
 import { Database } from "bun:sqlite"
+import { spawnSync } from "node:child_process"
+import { join } from "node:path"
+import { stdout as processStdout } from "node:process"
 
 import { loadExtensionHost } from "../extension-api/load-extension-host"
-import { buildCliRuntime } from "./index-runtime"
-import { resolveProviderConfig } from "./provider-config"
-import { runCli } from "./run-cli"
-import { createShellCommandRunner } from "./shell-command-runner"
-import { doctor } from "./doctor"
-import { FileMeetingStore } from "../storage/file-meeting-store"
-import { createMeetingAppModel, type MeetingScreen } from "../tui/meeting-app-model"
-import { createFfprobeRunner } from "../utils/ffprobe-runner"
-import { renameSpeakerAcrossArtifacts } from "../storage/rename-speaker-artifacts"
-import { parseProcessArgs } from "./parse-process-args"
-import { SqliteMemoryStore } from "../memory/sqlite-memory-store"
 import { hybridMemorySearch } from "../memory/hybrid-search"
+import { SqliteMemoryStore } from "../memory/sqlite-memory-store"
+import { computeProcessingProgress, formatProcessingProgress } from "../pipeline/processing-progress"
 import { deleteMeeting } from "../storage/delete-meeting"
-import { runOpenTuiInteractive } from "../tui/opentui-interactive"
+import { FileMeetingStore } from "../storage/file-meeting-store"
+import { renameSpeakerAcrossArtifacts } from "../storage/rename-speaker-artifacts"
+import { type MeetingScreen, createMeetingAppModel } from "../tui/meeting-app-model"
 import { createTuiModel } from "../tui/open-tui-app"
 import { renderTuiModelText } from "../tui/open-tui-renderer"
+import { runOpenTuiInteractive } from "../tui/opentui-interactive"
 import { buildRichTuiViewFromSession } from "../tui/rich-tui-view"
-import { buildMeetingChatPrompt, buildMemoryChatPrompt } from "../pipeline/build-chat-prompt"
+import { createFfprobeRunner } from "../utils/ffprobe-runner"
+import { doctor } from "./doctor"
 import { exportMeetingBundle } from "./export-meeting"
-import { computeProcessingProgress, formatProcessingProgress } from "../pipeline/processing-progress"
+import { type CmdCtx, runConfig, runImportIcs, runMeet, runOpenMedia, runRecord } from "./granary-extended-commands"
+import { buildCliRuntime } from "./index-runtime"
+import { parseProcessArgs } from "./parse-process-args"
+import { resolveProviderConfig } from "./provider-config"
+import { runCli } from "./run-cli"
+import { execChat, makeChatSubmit, resolveLlm } from "./runtime-chat"
+import { createShellCommandRunner } from "./shell-command-runner"
+import { GRANARY_VERSION } from "./version"
 
 export function buildGranaryRuntime(input: {
   granaryHome: string
@@ -34,6 +35,13 @@ export function buildGranaryRuntime(input: {
   runCli?: typeof runCli
 }) {
   const store = () => new FileMeetingStore(join(input.granaryHome, "meetings"), createFfprobeRunner())
+  const cmdCtx = (): CmdCtx => ({
+    granaryHome: input.granaryHome,
+    env: input.env,
+    stdout: input.stdout,
+    runShellCommand: input.runShellCommand ?? createShellCommandRunner(),
+    runCli: input.runCli ?? runCli,
+  })
 
   const renderRich = async (
     state: import("../tui/interactive-session").InteractiveSessionState,
@@ -44,10 +52,12 @@ export function buildGranaryRuntime(input: {
     if (state.mode === "meetings_list") {
       return buildRichTuiViewFromSession({ state, meetings, chatHistory })
     }
-    const meeting = await store().loadMeeting(state.meetingId!)
+    const meetingId = state.meetingId
+    if (!meetingId) return buildRichTuiViewFromSession({ state, meetings, chatHistory })
+    const meeting = await store().loadMeeting(meetingId)
     const screen = state.screen ?? defaultScreen
     try {
-      const artifacts = await store().loadMeetingArtifacts(state.meetingId!)
+      const artifacts = await store().loadMeetingArtifacts(meetingId)
       return buildRichTuiViewFromSession({
         state: { ...state, screen },
         meetings,
@@ -56,26 +66,15 @@ export function buildGranaryRuntime(input: {
         chatHistory,
       })
     } catch {
-      return buildRichTuiViewFromSession({
-        state: { ...state, screen },
-        meetings,
-        meeting,
-        chatHistory,
-      })
+      return buildRichTuiViewFromSession({ state: { ...state, screen }, meetings, meeting, chatHistory })
     }
   }
 
   const runInteractiveTui = async (args: string[]) => {
     const isTTY = "isTTY" in input.stdout ? Boolean(input.stdout.isTTY) : Boolean(processStdout.isTTY)
-    if (!isTTY) {
-      return openText(args)
-    }
+    if (!isTTY) return openText(args)
 
-    const extensionHost = await loadExtensionHost(input.env, input.granaryHome)
-    const providerConfig = resolveProviderConfig(input.env)
-    const llm = extensionHost.registry.llmProviders.get(providerConfig.llmProviderId)
-      ?? extensionHost.registry.llmProviders.get("demo")
-
+    const llm = await resolveLlm(input.env, input.granaryHome)
     const positional = args.filter((value) => !value.startsWith("--"))
     const meetingId = positional[1]
     const screen = (positional[2] as MeetingScreen | undefined) ?? "overview"
@@ -85,23 +84,7 @@ export function buildGranaryRuntime(input: {
         listMeetings: async () => store().listMeetings(),
         initialMeetingId: meetingId,
         render: (state, chatHistory) => renderRich(state, chatHistory, screen),
-        onChatSubmit: llm
-          ? async (id, text) => {
-              const meeting = await store().loadMeeting(id)
-              const artifacts = await store().loadMeetingArtifacts(id)
-              const prompt = buildMeetingChatPrompt({
-                meeting,
-                timeline: artifacts.timeline,
-                notes: artifacts.notes,
-                query: text,
-              })
-              const response = await llm.complete({ prompt })
-              const chatPath = join(input.granaryHome, "meetings", id, "chat.jsonl")
-              await appendFile(chatPath, `${JSON.stringify({ role: "user", content: text, timestamp: new Date().toISOString() })}\n`)
-              await appendFile(chatPath, `${JSON.stringify({ role: "assistant", content: response.text, timestamp: new Date().toISOString() })}\n`)
-              return { role: "assistant", content: response.text }
-            }
-          : undefined,
+        onChatSubmit: llm ? makeChatSubmit({ granaryHome: input.granaryHome, store: store(), llm }) : undefined,
       }),
     }
   }
@@ -112,8 +95,7 @@ export function buildGranaryRuntime(input: {
     const screen = (positional[1] as MeetingScreen | undefined) ?? "overview"
 
     if (!meetingId) {
-      const model = createTuiModel({ meetings: await store().listMeetings() })
-      input.stdout.write(`${renderTuiModelText(model)}\n`)
+      input.stdout.write(`${renderTuiModelText(createTuiModel({ meetings: await store().listMeetings() }))}\n`)
       return { exitCode: 0 }
     }
 
@@ -123,8 +105,7 @@ export function buildGranaryRuntime(input: {
       const model = createMeetingAppModel({ meeting, artifacts, activeScreen: screen })
       input.stdout.write(`${renderTuiModelText(model)}\n`)
     } catch {
-      const model = createMeetingAppModel({ meeting, activeScreen: "overview" })
-      input.stdout.write(`${renderTuiModelText(model)}\n`)
+      input.stdout.write(`${renderTuiModelText(createMeetingAppModel({ meeting, activeScreen: "overview" }))}\n`)
     }
     return { exitCode: 0 }
   }
@@ -135,8 +116,6 @@ export function buildGranaryRuntime(input: {
     open: openText,
     async runCli(args, options) {
       const extensionHost = await loadExtensionHost(input.env, input.granaryHome)
-      const dbPath = join(input.granaryHome, "memory.db")
-      const memoryStore = new SqliteMemoryStore(new Database(dbPath))
       const parsed = parseProcessArgs(args)
       return (input.runCli ?? runCli)(args, {
         ...options,
@@ -144,7 +123,7 @@ export function buildGranaryRuntime(input: {
         extensionHost,
         providerConfig: resolveProviderConfig(input.env),
         runCommand: input.runShellCommand ?? (parsed?.demo ? undefined : createShellCommandRunner()),
-        memoryStore,
+        memoryStore: new SqliteMemoryStore(new Database(join(input.granaryHome, "memory.db"))),
       })
     },
     async doctor() {
@@ -189,8 +168,7 @@ export function buildGranaryRuntime(input: {
         input.stdout.write("Usage: granary memory search <query>\n")
         return { exitCode: 1 }
       }
-      const db = new Database(join(input.granaryHome, "memory.db"))
-      const memoryStore = new SqliteMemoryStore(db)
+      const memoryStore = new SqliteMemoryStore(new Database(join(input.granaryHome, "memory.db")))
       const results = await hybridMemorySearch(memoryStore, { query: args.slice(2).join(" "), limit: 10 })
       if (results.length === 0) {
         input.stdout.write("No results found.\n")
@@ -201,68 +179,8 @@ export function buildGranaryRuntime(input: {
       }
       return { exitCode: 0 }
     },
-    async chat(args) {
-      const query = args.slice(2).join(" ")
-      if (!query) {
-        input.stdout.write("Usage: granary chat <meeting-id> <query> | granary chat --all <query>\n")
-        return { exitCode: 1 }
-      }
-
-      const extensionHost = await loadExtensionHost(input.env, input.granaryHome)
-      const providerConfig = resolveProviderConfig(input.env)
-      const llm = extensionHost.registry.llmProviders.get(providerConfig.llmProviderId)
-        ?? extensionHost.registry.llmProviders.get("demo")
-      if (!llm) {
-        input.stdout.write("Error: No LLM provider configured.\n")
-        return { exitCode: 1 }
-      }
-
-      let prompt = ""
-      let meetingChatPath: string | undefined
-
-      if (args[1] === "--all") {
-        const memoryStore = new SqliteMemoryStore(new Database(join(input.granaryHome, "memory.db")))
-        const results = await hybridMemorySearch(memoryStore, { query, limit: 15 })
-        prompt = buildMemoryChatPrompt({ query, memory: results })
-      } else {
-        const meetingId = args[1]
-        let meeting
-        try {
-          meeting = await store().loadMeeting(meetingId)
-        } catch {
-          input.stdout.write(`Meeting ${meetingId} not found.\n`)
-          return { exitCode: 1 }
-        }
-        let artifacts
-        try {
-          artifacts = await store().loadMeetingArtifacts(meetingId)
-        } catch {
-          input.stdout.write(`Meeting ${meeting.title} is not processed. Run: granary process ${meeting.id}\n`)
-          return { exitCode: 1 }
-        }
-        prompt = buildMeetingChatPrompt({
-          meeting,
-          timeline: artifacts.timeline,
-          notes: artifacts.notes,
-          query,
-        })
-        meetingChatPath = join(input.granaryHome, "meetings", meetingId, "chat.jsonl")
-      }
-
-      input.stdout.write("Thinking...\n")
-      try {
-        const response = await llm.complete({ prompt })
-        input.stdout.write(`\n${response.text}\n`)
-        if (meetingChatPath) {
-          await appendFile(meetingChatPath, `${JSON.stringify({ role: "user", content: query, timestamp: new Date().toISOString() })}\n`)
-          await appendFile(meetingChatPath, `${JSON.stringify({ role: "assistant", content: response.text, timestamp: new Date().toISOString() })}\n`)
-        }
-      } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : String(err)
-        input.stdout.write(`Error: ${message}\n`)
-        return { exitCode: 1 }
-      }
-      return { exitCode: 0 }
+    chat(args) {
+      return execChat({ args, granaryHome: input.granaryHome, env: input.env, store: store(), write: input.stdout.write.bind(input.stdout) })
     },
     async logs(args) {
       const meetingId = args[1]
@@ -293,10 +211,7 @@ export function buildGranaryRuntime(input: {
         input.stdout.write("Usage: granary export <meeting-id> <output.md>\n")
         return { exitCode: 1 }
       }
-      await exportMeetingBundle({
-        meetingPath: join(input.granaryHome, "meetings", meetingId),
-        outputPath,
-      })
+      await exportMeetingBundle({ meetingPath: join(input.granaryHome, "meetings", meetingId), outputPath })
       input.stdout.write(`Exported ${outputPath}\n`)
       return { exitCode: 0 }
     },
@@ -311,10 +226,22 @@ export function buildGranaryRuntime(input: {
       const [, meetingId, speakerId, ...labelParts] = args
       const label = labelParts.join(" ").trim()
       if (!meetingId || !speakerId || !label) return { exitCode: 1 }
-      const meetingRoot = join(input.granaryHome, "meetings", meetingId)
-      await renameSpeakerAcrossArtifacts({ meetingPath: meetingRoot, speakerId, label })
+      await renameSpeakerAcrossArtifacts({
+        meetingPath: join(input.granaryHome, "meetings", meetingId),
+        speakerId,
+        label,
+      })
       input.stdout.write(`${speakerId} -> ${label}\n`)
       return { exitCode: 0 }
     },
+    async version() {
+      input.stdout.write(`granary ${GRANARY_VERSION}\n`)
+      return { exitCode: 0 }
+    },
+    meet: (args) => runMeet(cmdCtx(), args),
+    record: (args) => runRecord(cmdCtx(), args),
+    config: (args) => runConfig(cmdCtx(), args),
+    importIcs: (args) => runImportIcs(cmdCtx(), args),
+    openMedia: (args) => runOpenMedia(cmdCtx(), args),
   })
 }

@@ -16,7 +16,13 @@ export const MEETING_SHORTCUTS = [
   "? help  j/k move  p process  r rename speaker  q quit",
 ]
 
-export type ChatMessageLine = { role: "user" | "assistant"; content: string }
+import type { ChatSource } from "../cli/run-granary-chat"
+
+export type ChatMessageLine = {
+  role: "user" | "assistant"
+  content: string
+  sources?: ChatSource[]
+}
 
 export function createMeetingAppModel(input: {
   meeting: MeetingIndex

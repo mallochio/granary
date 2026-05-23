@@ -275,10 +275,18 @@ export class RichTuiShell {
       const content = typeof line.text === "object" && line.text !== null && "chunks" in line.text
         ? line.text
         : String(line.text)
+      const fgColor =
+        line.kind === "muted"
+          ? GranaryTheme.textMuted
+          : line.kind === "heading"
+            ? GranaryTheme.accent
+            : line.kind === "quote"
+              ? GranaryTheme.text
+              : GranaryTheme.text
       this.bodyScroll.content.add(
         new TextRenderable(this.renderer, {
           content,
-          fg: line.kind === "muted" ? GranaryTheme.textMuted : GranaryTheme.text,
+          fg: fgColor,
         }),
       )
     }

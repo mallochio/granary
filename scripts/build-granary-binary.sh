@@ -16,5 +16,10 @@ bun build --compile --minify \
   src/cli/index.ts \
   --outfile "$OUT_DIR/granary-darwin-x64"
 
+bun build --compile --minify \
+  --target=bun-linux-x64 \
+  src/cli/index.ts \
+  --outfile "$OUT_DIR/granary-linux-x64"
+
 echo "Built:"
-ls -la "$OUT_DIR"/granary-darwin-*
+ls -la "$OUT_DIR"/granary-*

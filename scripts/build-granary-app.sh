@@ -6,12 +6,13 @@ ARCH="${1:-arm64}"
 DIST="$ROOT/dist"
 APP="$DIST/Granary.app"
 BINARY_NAME="granary-darwin-$ARCH"
+VERSION="$(cd "$ROOT" && bun -e 'console.log(require("./package.json").version)')"
 
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$DIST/$BINARY_NAME" "$APP/Contents/MacOS/granary"
 chmod +x "$APP/Contents/MacOS/granary"
 
-cat > "$APP/Contents/Info.plist" <<'PLIST'
+cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -19,8 +20,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>CFBundleName</key><string>Granary</string>
   <key>CFBundleDisplayName</key><string>Granary</string>
   <key>CFBundleIdentifier</key><string>ai.granary.cli</string>
-  <key>CFBundleVersion</key><string>1</string>
-  <key>CFBundleShortVersionString</key><string>0.2.0</string>
+  <key>CFBundleVersion</key><string>${VERSION}</string>
+  <key>CFBundleShortVersionString</key><string>${VERSION}</string>
   <key>CFBundleExecutable</key><string>granary</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>

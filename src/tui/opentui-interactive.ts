@@ -9,7 +9,9 @@ import {
   type InteractiveAction,
   type InteractiveSessionState,
 } from "./interactive-session"
+import type { ChatScope } from "../chat-scope"
 import type { ChatMessageLine } from "./meeting-app-model"
+import { parseChatSubmit } from "./parse-chat-submit"
 import { RichTuiShell } from "./rich-opentui-shell"
 import type { RichTuiView } from "./rich-tui-view"
 import { screenAtTabIndex } from "./rich-tui-view"
@@ -17,7 +19,11 @@ import { screenAtTabIndex } from "./rich-tui-view"
 export type OpenTuiInteractiveDeps = {
   listMeetings: () => Promise<Array<{ id: string; title: string; status: string }>>
   render: (state: InteractiveSessionState, chatHistory: ChatMessageLine[]) => Promise<RichTuiView>
-  onChatSubmit?: (meetingId: string, text: string) => Promise<ChatMessageLine>
+  onChatSubmit?: (input: {
+    meetingId: string
+    text: string
+    scope: ChatScope
+  }) => Promise<ChatMessageLine>
   initialMeetingId?: string
   testing?: boolean
 }
@@ -64,6 +70,7 @@ const GLOBAL_SHORTCUTS = new Set([
   "v",
   "m",
   "?",
+  "a",
   "1",
   "2",
   "3",
@@ -128,10 +135,14 @@ export async function runOpenTuiInteractive(deps: OpenTuiInteractiveDeps): Promi
     onChatSubmit: (text) => {
       void (async () => {
         if (!deps.onChatSubmit || !state.meetingId || chatPending) return
+        const { scope, query } = parseChatSubmit(text, state.chatScope)
+        if (!query.trim()) return
         chatHistory.push({ role: "user", content: text })
         chatPending = true
         await refresh()
-        chatHistory.push(await deps.onChatSubmit(state.meetingId, text))
+        chatHistory.push(
+          await deps.onChatSubmit({ meetingId: state.meetingId, text: query, scope }),
+        )
         chatPending = false
         shell.clearChatInput()
         await refresh()

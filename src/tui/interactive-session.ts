@@ -1,3 +1,4 @@
+import type { ChatScope } from "../chat-scope"
 import type { MeetingScreen } from "./meeting-app-model"
 import { getNextMeetingScreen, MEETING_SCREEN_ORDER } from "./meeting-app-model"
 
@@ -15,6 +16,7 @@ export type InteractiveSessionState = {
   screen: MeetingScreen
   scrollOffset: number
   chatDraft: string
+  chatScope: ChatScope
   selectedMeetingIndex: number
   meetingCount: number
 }
@@ -29,6 +31,7 @@ export function createInitialMeetingSession(
     screen,
     scrollOffset: 0,
     chatDraft: "",
+    chatScope: "meeting",
     selectedMeetingIndex: 0,
     meetingCount: 0,
   }
@@ -40,6 +43,7 @@ export function createInitialMeetingsListSession(meetingCount: number): Interact
     screen: "overview",
     scrollOffset: 0,
     chatDraft: "",
+    chatScope: "meeting",
     selectedMeetingIndex: 0,
     meetingCount,
   }
@@ -107,6 +111,14 @@ export function reduceInteractiveSession(
     return {
       state: { ...state, screen, scrollOffset: 0 },
       action: { type: "set_screen", screen },
+    }
+  }
+
+  if (state.screen === "chat" && normalized === "a") {
+    const nextScope = state.chatScope === "meeting" ? "all" : "meeting"
+    return {
+      state: { ...state, chatScope: nextScope },
+      action: { type: "none" },
     }
   }
 

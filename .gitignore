@@ -228,3 +228,4 @@ $RECYCLE.BIN/
 ### Granary (project) ###
 .granary/
 legacy/
+*.bun-build

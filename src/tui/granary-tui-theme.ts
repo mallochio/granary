@@ -29,6 +29,7 @@ export const GranaryTheme = {
 export function statusColor(status: string): RGBA {
   switch (status) {
     case "ready":
+    case "processed":
       return GranaryTheme.success
     case "processing":
       return GranaryTheme.warning
@@ -44,6 +45,7 @@ export function statusColor(status: string): RGBA {
 export function statusLabel(status: string): string {
   switch (status) {
     case "ready":
+    case "processed":
       return "● ready"
     case "processing":
       return "◐ processing"
