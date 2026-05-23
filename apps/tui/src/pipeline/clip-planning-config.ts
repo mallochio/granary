@@ -3,6 +3,7 @@ export type ClipPlanningConfig = {
   paddingMs: number
   minDurationMs: number
   maxClipDurationMs: number
+  maxClipsPerMeeting: number
 }
 
 export const DEFAULT_CLIP_PLANNING_CONFIG: ClipPlanningConfig = {
@@ -10,4 +11,5 @@ export const DEFAULT_CLIP_PLANNING_CONFIG: ClipPlanningConfig = {
   paddingMs: 500,
   minDurationMs: 3_000,
   maxClipDurationMs: 120_000,
+  maxClipsPerMeeting: 50,
 }

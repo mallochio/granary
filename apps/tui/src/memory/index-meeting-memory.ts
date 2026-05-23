@@ -44,6 +44,37 @@ export function extractMemoryDocuments(input: {
       content: input.notes,
       metadata: {},
     })
+    documents.push(...extractNoteSectionDocuments(input.meetingId, input.notes))
+  }
+
+  return documents
+}
+
+export function extractNoteSectionDocuments(meetingId: string, notes: string): MemoryDocument[] {
+  const documents: MemoryDocument[] = []
+  const sections = notes.split(/^##\s+/m).filter(Boolean)
+
+  for (const [index, section] of sections.entries()) {
+    const [headingLine, ...bodyLines] = section.split("\n")
+    const heading = headingLine.trim().toLowerCase()
+    const content = bodyLines.join("\n").trim()
+    if (!content) continue
+
+    const kind = heading.includes("decision")
+      ? "decision"
+      : heading.includes("action")
+        ? "action_item"
+        : heading.includes("question")
+          ? "open_question"
+          : "note_section"
+
+    documents.push({
+      id: `${meetingId}-note-section-${index}`,
+      meetingId,
+      kind,
+      content: `${headingLine.trim()}: ${content}`,
+      metadata: { sectionHeading: headingLine.trim() },
+    })
   }
 
   return documents

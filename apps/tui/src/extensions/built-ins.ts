@@ -3,6 +3,7 @@ import demoExtension from "./demo"
 import interhumanExtension, { createInterhumanExtension } from "./interhuman"
 import { createOpenRouterLlmProvider } from "../providers/llm/openrouter-llm-provider"
 import { createMistralVoxtralTranscriptionProvider } from "../providers/transcription/mistral-voxtral-transcription-provider"
+import { createDeepgramTranscriptionProvider } from "../providers/transcription/deepgram-transcription-provider"
 
 export function createBuiltInExtensions(input: {
   interhumanApiKey?: string
@@ -10,6 +11,7 @@ export function createBuiltInExtensions(input: {
   openRouterModel?: string
   mistralApiKey?: string
   mistralTranscriptionModel?: string
+  deepgramApiKey?: string
   fetch?: typeof fetch
   readFile?: (path: string) => Promise<any>
 } = {}): GranaryExtension[] {
@@ -38,6 +40,15 @@ export function createBuiltInExtensions(input: {
         model: input.mistralTranscriptionModel,
         fetch: input.fetch,
         readFile: input.readFile,
+      }))
+    })
+  }
+
+  if (input.deepgramApiKey) {
+    extensions.push((registry) => {
+      registry.registerTranscriptionProvider("deepgram", createDeepgramTranscriptionProvider({
+        apiKey: input.deepgramApiKey!,
+        fetch: input.fetch,
       }))
     })
   }

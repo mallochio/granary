@@ -32,8 +32,9 @@ describe("extractMemoryDocuments", () => {
     })
     expect(withSocial.some((doc) => doc.kind === "social_signal")).toBe(true)
 
-    expect(documents.length).toBe(2)
-    
+    expect(documents.length).toBeGreaterThanOrEqual(2)
+    expect(documents.some((doc) => doc.kind === "note_section")).toBe(true)
+
     expect(documents[0]).toEqual({
       id: "m1-t1",
       meetingId: "m1",

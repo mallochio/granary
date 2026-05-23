@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
+import { randomUUID } from "node:crypto"
 import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
@@ -9,8 +10,8 @@ describe("processMeeting raw social JSONL append", () => {
   let tempDir = ""
   afterEach(async () => { if (tempDir) await rm(tempDir, { recursive: true, force: true }) })
 
-  test("keeps one raw response line for each analyzed clip", async () => {
-    tempDir = await mkdtemp(join(tmpdir(), "granary-raw-social-append-"))
+  test.serial("keeps one raw response line for each analyzed clip", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), `granary-raw-social-append-${randomUUID()}-`))
     const meetingPath = join(tempDir, "m1")
     await mkdir(join(meetingPath, "media"), { recursive: true })
     await Bun.write(join(meetingPath, "media", "original.mp4"), "video")

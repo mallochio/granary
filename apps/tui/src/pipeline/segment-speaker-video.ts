@@ -1,4 +1,5 @@
 import { DEFAULT_CLIP_PLANNING_CONFIG, type ClipPlanningConfig } from "./clip-planning-config"
+import { capSpeakerClips } from "./cap-speaker-clips"
 
 export type SpeakerTurn = {
   speakerId: string
@@ -63,7 +64,7 @@ export function planSpeakerVideoClips(
     }
   }
 
-  return clips
+  return capSpeakerClips(clips, resolved.maxClipsPerMeeting)
 }
 
 function clampPaddedWindow(

@@ -42,7 +42,7 @@ export function shouldRunSocial(from: ProcessFromStage, isVideo: boolean): boole
 }
 
 export function shouldRunTimeline(from: ProcessFromStage): boolean {
-  return from === "scratch" || from === "social" || from === "notes"
+  return from === "scratch" || from === "social"
 }
 
 export function shouldRunNotes(from: ProcessFromStage, hasNotes: boolean): boolean {

@@ -12,13 +12,19 @@ export function buildCliRuntime(input: {
   listMeetings?: () => Promise<{ exitCode: number }>
   config?: (args: string[]) => Promise<{ exitCode: number }>
   logs?: (args: string[]) => Promise<{ exitCode: number }>
+  exportMeeting?: (args: string[]) => Promise<{ exitCode: number }>
+  openMedia?: (args: string[]) => Promise<{ exitCode: number }>
+  importIcs?: (args: string[]) => Promise<{ exitCode: number }>
 }) {
   return {
     async run(args: string[]): Promise<{ exitCode: number }> {
       if (args[0] === "process") return input.runCli(args, { granaryHome: input.granaryHome })
       if (args[0] === "doctor" && input.doctor) return input.doctor()
       if (args[0] === "open" && input.open) return input.open(args)
+      if (args[0] === "open-media" && input.openMedia) return input.openMedia(args)
+      if (args[0] === "export" && input.exportMeeting) return input.exportMeeting(args)
       if (args[0] === "import" && input.importMedia) return input.importMedia(args)
+      if (args[0] === "import-ics" && input.importIcs) return input.importIcs(args)
       if (args[0] === "record" && input.record) return input.record(args)
       if (args[0] === "memory" && input.memory) return input.memory(args)
       if (args[0] === "chat" && input.chat) return input.chat(args)

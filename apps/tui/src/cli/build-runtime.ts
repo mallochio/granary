@@ -4,6 +4,7 @@ import { spawnSync, spawn } from "node:child_process"
 
 import { createExtensionRegistry } from "../extension-api/extension-registry"
 import { loadExtensions } from "../extension-api/load-extensions"
+import { loadExternalExtensions, resolveExternalExtensionPaths } from "../extension-api/load-external-extensions"
 import { createBuiltInExtensions } from "../extensions/built-ins"
 import { buildCliRuntime } from "./index-runtime"
 import { resolveProviderConfig } from "./provider-config"
@@ -12,7 +13,6 @@ import { createShellCommandRunner } from "./shell-command-runner"
 import { doctor } from "./doctor"
 import { FileMeetingStore } from "../storage/file-meeting-store"
 import type { TuiModel } from "../tui/open-tui-app"
-import { createTuiModel } from "../tui/open-tui-app"
 import { renderMeetingText } from "../tui/render-meeting"
 import type { RecordingProvider } from "../recording/recording-provider"
 import { createFfmpegRecordingProvider } from "../recording/ffmpeg-recorder"
@@ -31,16 +31,29 @@ import type { LlmProvider } from "../extension-api/extension-registry"
 
 import { buildMeetingChatPrompt, buildMemoryChatPrompt } from "../pipeline/build-chat-prompt"
 import { deleteMeeting } from "../storage/delete-meeting"
+import { hybridMemorySearch } from "../memory/hybrid-search"
+import { runInteractiveOpenFromStdin } from "../tui/run-interactive-open"
+import { createInitialMeetingSession, createInitialMeetingsListSession } from "../tui/interactive-session"
+import { exportMeetingBundle } from "./export-meeting"
+import { buildOpenMediaCommand } from "./open-media"
+import { parseIcsMeetingMetadata } from "./import-ics"
+import { computeProcessingProgress, formatProcessingProgress } from "../pipeline/processing-progress"
+import { detectMeetingMedia } from "../storage/meeting-media"
 
-function loadBuiltInExtensions(registry: ReturnType<typeof createExtensionRegistry>, env: Record<string, string | undefined>) {
+async function loadAllExtensions(registry: ReturnType<typeof createExtensionRegistry>, env: Record<string, string | undefined>) {
   const providerConfig = resolveProviderConfig(env)
-  return loadExtensions(registry, createBuiltInExtensions({
+  await loadExtensions(registry, createBuiltInExtensions({
     interhumanApiKey: providerConfig.interhumanApiKey,
     openRouterApiKey: providerConfig.openRouterApiKey,
     openRouterModel: providerConfig.openRouterModel,
     mistralApiKey: providerConfig.mistralApiKey,
     mistralTranscriptionModel: providerConfig.mistralTranscriptionModel,
+    deepgramApiKey: providerConfig.deepgramApiKey,
   }))
+  const externalPaths = resolveExternalExtensionPaths(env)
+  if (externalPaths.length > 0) {
+    await loadExternalExtensions(registry, externalPaths)
+  }
 }
 
 export function buildDefaultRuntime(input: {
@@ -52,12 +65,13 @@ export function buildDefaultRuntime(input: {
   renderTui?: (model: TuiModel) => Promise<void> | void
   recordingProvider?: RecordingProvider
   llmProvider?: LlmProvider
+  readInteractiveLine?: () => Promise<string | null>
 }) {
   return buildCliRuntime({
     granaryHome: input.granaryHome,
     async runCli(args, options) {
       const registry = createExtensionRegistry()
-      await loadBuiltInExtensions(registry, input.env)
+      await loadAllExtensions(registry, input.env)
       
       const dbPath = join(input.granaryHome, "memory.db")
       const memoryStore = new SqliteMemoryStore(new Database(dbPath))
@@ -72,8 +86,11 @@ export function buildDefaultRuntime(input: {
       })
     },
     async doctor() {
+      const registry = createExtensionRegistry()
+      await loadAllExtensions(registry, input.env)
       const result = await doctor({
         env: input.env,
+        registry,
         async hasCommand(command) {
           return spawnSync("which", [command]).status === 0
         },
@@ -87,9 +104,69 @@ export function buildDefaultRuntime(input: {
       return { exitCode: result.ok ? 0 : 1 }
     },
     async open(args) {
-      const meetingId = args[1]
-      const screen = (args[2] as MeetingScreen | undefined) ?? "overview"
+      const interactive = args.includes("--interactive")
+      const positional = args.slice(1).filter((value) => !value.startsWith("--"))
+      const meetingId = positional[0]
+      const screen = (positional[1] as MeetingScreen | undefined) ?? "overview"
       const store = new FileMeetingStore(join(input.granaryHome, "meetings"), createFfprobeRunner())
+
+      const renderMeeting = async (state: import("../tui/interactive-session").InteractiveSessionState, chatHistory: import("../tui/meeting-app-model").ChatMessageLine[]) => {
+        if (state.mode === "meetings_list") {
+          const meetings = await store.listMeetings()
+          return createTuiModel({ meetings, selectedIndex: state.selectedMeetingIndex })
+        }
+        const meeting = await store.loadMeeting(state.meetingId!)
+        try {
+          const artifacts = await store.loadMeetingArtifacts(state.meetingId!)
+          return createMeetingAppModel({
+            meeting,
+            artifacts,
+            activeScreen: state.screen,
+            scrollOffset: state.scrollOffset,
+            chatDraft: state.chatDraft,
+            chatHistory,
+          })
+        } catch {
+          return createMeetingAppModel({ meeting, activeScreen: state.screen, chatDraft: state.chatDraft, chatHistory })
+        }
+      }
+
+      if (interactive) {
+        if (!meetingId) {
+          const meetings = await store.listMeetings()
+          return runInteractiveOpenFromStdin({
+            stdout: input.stdout,
+            initialState: createInitialMeetingsListSession(meetings.length),
+            render: renderMeeting,
+            readLine: input.readInteractiveLine ?? (async () => null),
+          })
+        }
+
+        const registry = createExtensionRegistry()
+        await loadAllExtensions(registry, input.env)
+        const llm = input.llmProvider ?? registry.llmProviders.get(resolveProviderConfig(input.env).llmProviderId) ?? registry.llmProviders.get("demo")
+        const meetingPath = join(input.granaryHome, "meetings", meetingId)
+        const chatPath = join(meetingPath, "chat.jsonl")
+
+        return runInteractiveOpenFromStdin({
+          stdout: input.stdout,
+          initialState: createInitialMeetingSession(meetingId, screen),
+          render: renderMeeting,
+          readLine: input.readInteractiveLine ?? (async () => null),
+          onChatSubmit: llm
+            ? async (text) => {
+                const meeting = await store.loadMeeting(meetingId)
+                const artifacts = await store.loadMeetingArtifacts(meetingId)
+                const prompt = buildMeetingChatPrompt({ meeting, timeline: artifacts.timeline, notes: artifacts.notes, query: text })
+                const response = await llm.complete({ prompt })
+                await appendFile(chatPath, `${JSON.stringify({ role: "user", content: text, timestamp: new Date().toISOString() })}\n`)
+                await appendFile(chatPath, `${JSON.stringify({ role: "assistant", content: response.text, timestamp: new Date().toISOString(), citations: [] })}\n`)
+                return { role: "assistant", content: response.text }
+              }
+            : undefined,
+        })
+      }
+
       if (!meetingId) {
         const model = createTuiModel({ meetings: await store.listMeetings() })
         if (input.renderTui) {
@@ -202,7 +279,7 @@ export function buildDefaultRuntime(input: {
           for (const m of meetings) titlesById.set(m.id, m.title)
         } catch {}
 
-        const results = await memoryStore.search({ query: args[2], limit: 10 })
+        const results = await hybridMemorySearch(memoryStore, { query: args[2], limit: 10 })
         
         if (results.length === 0) {
           input.stdout.write("No results found.\n")
@@ -281,7 +358,11 @@ export function buildDefaultRuntime(input: {
       }
       const logPath = join(input.granaryHome, "meetings", meetingId, "analysis", "processing-log.jsonl")
       try {
-        input.stdout.write(await Bun.file(logPath).text())
+        const logText = await Bun.file(logPath).text()
+        input.stdout.write(logText)
+        const entries = logText.trim().split("\n").filter(Boolean).map((line) => JSON.parse(line))
+        const progress = computeProcessingProgress(entries)
+        input.stdout.write(`\n${formatProcessingProgress(progress)}\n`)
       } catch {
         input.stdout.write(`No processing log for ${meetingId}\n`)
         return { exitCode: 1 }
@@ -302,7 +383,7 @@ export function buildDefaultRuntime(input: {
         const dbPath = join(input.granaryHome, "memory.db")
         const db = new Database(dbPath)
         const memoryStore = new SqliteMemoryStore(db)
-        const results = await memoryStore.search({ query, limit: 15 })
+        const results = await hybridMemorySearch(memoryStore, { query, limit: 15 })
 
         // Populate titles
         const stmt = db.prepare("SELECT title FROM meetings WHERE id = ?")
@@ -344,7 +425,7 @@ export function buildDefaultRuntime(input: {
       let provider = input.llmProvider
       if (!provider) {
         const registry = createExtensionRegistry()
-        await loadBuiltInExtensions(registry, input.env)
+        await loadAllExtensions(registry, input.env)
         provider = registry.llmProviders.get(resolveProviderConfig(input.env).llmProviderId) ?? registry.llmProviders.get("demo")
       }
 
@@ -367,6 +448,60 @@ export function buildDefaultRuntime(input: {
       }
 
       return { exitCode: 0 }
-    }
+    },
+    async exportMeeting(args) {
+      const meetingId = args[1]
+      const outputPath = args[2]
+      if (!meetingId || !outputPath) {
+        input.stdout.write("Usage: granary export <meeting-id> <output.md>\n")
+        return { exitCode: 1 }
+      }
+      await exportMeetingBundle({
+        meetingPath: join(input.granaryHome, "meetings", meetingId),
+        outputPath,
+      })
+      input.stdout.write(`Exported ${outputPath}\n`)
+      return { exitCode: 0 }
+    },
+    async openMedia(args) {
+      const meetingId = args[1]
+      if (!meetingId) {
+        input.stdout.write("Usage: granary open-media <meeting-id> [--at 00:13:42]\n")
+        return { exitCode: 1 }
+      }
+      const atArgIndex = args.indexOf("--at")
+      const atMs = atArgIndex >= 0 ? parseTimestampArg(args[atArgIndex + 1]) : 0
+      const meetingPath = join(input.granaryHome, "meetings", meetingId)
+      const media = await detectMeetingMedia(meetingPath)
+      const command = buildOpenMediaCommand({ meetingPath, media, atMs, platform: process.platform })
+      input.stdout.write(`${command.join(" ")}\n`)
+      if (input.runShellCommand) await input.runShellCommand(command)
+      return { exitCode: 0 }
+    },
+    async importIcs(args) {
+      const icsPath = args[1]
+      if (!icsPath) {
+        input.stdout.write("Usage: granary import-ics <file.ics> [media-path]\n")
+        return { exitCode: 1 }
+      }
+      const metadata = parseIcsMeetingMetadata(await Bun.file(icsPath).text())
+      const mediaPath = args[2]
+      if (!mediaPath) {
+        input.stdout.write(`${metadata.title}\nattendees: ${metadata.attendees.join(", ")}\n`)
+        return { exitCode: 0 }
+      }
+      const store = new FileMeetingStore(join(input.granaryHome, "meetings"), createFfprobeRunner())
+      const meeting = await store.importMedia(mediaPath, { id: crypto.randomUUID(), title: metadata.title })
+      input.stdout.write(`${meeting.id}\n`)
+      return { exitCode: 0 }
+    },
   })
+}
+
+function parseTimestampArg(value?: string): number {
+  if (!value) return 0
+  const parts = value.split(":").map(Number)
+  if (parts.length === 3) return ((parts[0] * 60 + parts[1]) * 60 + parts[2]) * 1000
+  if (parts.length === 2) return (parts[0] * 60 + parts[1]) * 1000
+  return Number(value) || 0
 }

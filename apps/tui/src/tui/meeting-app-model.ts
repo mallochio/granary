@@ -1,7 +1,11 @@
 import type { TuiModel } from "./open-tui-app"
 import type { MeetingIndex, MeetingArtifacts } from "../storage/file-meeting-store"
 import type { NoteTimelineEvent, SocialSignalTimelineEvent, TranscriptTimelineEvent } from "../domain/timeline"
+import type { NormalizedSocialSignal } from "../domain/social-signal"
 import { attachSignalsToTranscriptRows } from "../pipeline/attach-transcript-signals"
+import { formatSignalBadge, formatTranscriptLineWithSignals } from "./format-signal-badge"
+import { applyScrollWindow } from "./apply-scroll-window"
+import { ETHICS_PANEL_LINES } from "./ethics-panel"
 
 export type MeetingScreen = "overview" | "transcript" | "social" | "notes" | "chat" | "help"
 
@@ -12,13 +16,22 @@ export const MEETING_SHORTCUTS = [
   "? help  j/k move  p process  r rename speaker  q quit",
 ]
 
+export type ChatMessageLine = { role: "user" | "assistant"; content: string }
+
 export function createMeetingAppModel(input: {
   meeting: MeetingIndex
   artifacts?: MeetingArtifacts
   activeScreen?: MeetingScreen
+  scrollOffset?: number
+  chatDraft?: string
+  chatHistory?: ChatMessageLine[]
+  visibleLineCount?: number
 }): TuiModel {
   const screen = input.activeScreen ?? "overview"
+  const scrollOffset = input.scrollOffset ?? 0
+  const visibleLineCount = input.visibleLineCount ?? 40
   const panes: TuiModel["panes"] = []
+  const signalsById = buildSignalsById(input.artifacts)
 
   panes.push({
     title: `Screen: ${screen}`,
@@ -61,21 +74,32 @@ export function createMeetingAppModel(input: {
         signal: signal.signal,
       })),
     )
+    const transcriptLines = attached.map((row) =>
+      formatTranscriptLineWithSignals({
+        startMs: row.startMs,
+        speakerId: row.speakerId,
+        text: row.text,
+        linkedSignalIds: transcriptEvents.find((event) => event.id === row.id)?.linkedSignalIds ?? row.signalIds,
+        signalsById,
+      }),
+    )
     panes.push({
       title: "Transcript",
-      lines: attached.map((row) => {
-        const badges = row.signalLabels.map((signal) => `[${signal}]`).join(" ")
-        return `${formatTime(row.startMs)} ${row.speakerId}: ${row.text}${badges ? ` ${badges}` : ""}`
-      }),
+      lines: applyScrollWindow(transcriptLines, scrollOffset, visibleLineCount),
     })
   }
 
   if (screen === "overview" || screen === "social") {
+    const socialLines = socialEvents.length > 0
+      ? socialEvents.map((signal) => {
+          const normalized = signalsById.get(signal.id)
+          const badge = normalized ? formatSignalBadge(normalized) : signal.signal
+          return `${formatTime(signal.startMs)} ${signal.speakerId ?? "global"} [${badge}]${signal.rationale ? ` — ${signal.rationale}` : ""}`
+        })
+      : ["No social signals."]
     panes.push({
       title: "Social Signals",
-      lines: socialEvents.length > 0
-        ? socialEvents.map((signal) => `${formatTime(signal.startMs)} ${signal.speakerId ?? "global"} [${signal.signal}]`)
-        : ["No social signals."],
+      lines: applyScrollWindow(socialLines, scrollOffset, visibleLineCount),
     })
   }
 
@@ -89,17 +113,23 @@ export function createMeetingAppModel(input: {
   }
 
   if (screen === "chat") {
+    const historyLines = (input.chatHistory ?? []).flatMap((message) => [
+      `${message.role === "user" ? "You" : "Granary"}: ${message.content}`,
+    ])
+    const draft = input.chatDraft?.length ? `> ${input.chatDraft}_` : "> Type your question and press Enter"
     panes.push({
       title: "Chat",
       lines: [
-        "Use: granary chat <meeting-id> \"your question\"",
-        "Cross-meeting: granary chat --all \"question\"",
+        ...applyScrollWindow(historyLines, scrollOffset, visibleLineCount),
+        "",
+        draft,
       ],
     })
   }
 
   if (screen === "help") {
     panes.push({ title: "Shortcuts", lines: MEETING_SHORTCUTS })
+    panes.push({ title: "Social signal ethics", lines: ETHICS_PANEL_LINES })
   }
 
   return { title: input.meeting.title, panes }
@@ -120,4 +150,29 @@ function formatDuration(ms: number): string {
   const minutes = Math.floor(ms / 60_000)
   const seconds = Math.floor((ms % 60_000) / 1000)
   return `${minutes}:${seconds.toString().padStart(2, "0")}`
+}
+
+function buildSignalsById(artifacts?: MeetingArtifacts): Map<string, NormalizedSocialSignal> {
+  const map = new Map<string, NormalizedSocialSignal>()
+  for (const signal of artifacts?.social?.signals ?? []) {
+    map.set(signal.id, signal)
+  }
+  for (const event of artifacts?.timeline?.events ?? []) {
+    if (event.type !== "social_signal") continue
+    map.set(event.id, {
+      id: event.id,
+      sourceClipId: event.id,
+      signal: event.signal,
+      startMs: event.startMs,
+      endMs: event.endMs ?? event.startMs,
+      clipStartMs: event.startMs,
+      clipEndMs: event.endMs ?? event.startMs,
+      meetingStartMs: event.startMs,
+      meetingEndMs: event.endMs ?? event.startMs,
+      probability: event.probability ?? "medium",
+      speakerId: event.speakerId,
+      attribution: { type: "single_speaker_clip", confidence: 0.5 },
+    })
+  }
+  return map
 }

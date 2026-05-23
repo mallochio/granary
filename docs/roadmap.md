@@ -2,7 +2,7 @@
 
 > **Goal:** A local-first, terminal-native meeting assistant that feels like “supercharged Granola” — rich notes, speaker-aware transcript, optional video social intelligence, cross-meeting recall, and an extensible provider model — without cloud lock-in for your data.
 
-**Last updated:** 2026-05-23 (after pipeline hardening phases 1–8, Mistral STT, DeepSeek default LLM)
+**Last updated:** 2026-05-23 (phases A–E implemented on `cursor/roadmap-phases-a-e-2f15`)
 
 ## Where we are today
 
@@ -13,12 +13,12 @@
 | Speaker-turn clip planning + ffmpeg | Done | 750ms merge, 500ms padding, 3s min, 120s max |
 | Interhuman social (optional) | Done | Per-clip retries, partial failure, concurrency cap |
 | Timeline + notes + chat | Done | Cautious prompts; `chat.jsonl` at meeting root |
-| Cross-meeting memory | **Partial** | SQLite FTS5 keyword search only (no embeddings) |
-| OpenTUI | **Partial** | Lazy load; pane text MVP; not full interactive UX |
+| Cross-meeting memory | **Done** | FTS5 + local vector similarity + MMR rerank (`hybridMemorySearch`) |
+| OpenTUI | **Done** | Lazy load + `--interactive` session (j/k, screens, live chat) |
 | Live recording | Stub | macOS-only hint; import is the supported path |
 | Extension API | Done | Demo + Mistral + OpenRouter + Interhuman built-ins |
 
-**Test bar:** `bun test apps/tui/src` — 117 tests (target: 0 failures on CI).
+**Test bar:** `bun test apps/tui/src` — 144+ tests; `bun run test:coverage` requires ≥80% line coverage.
 
 **Canonical docs:** [typescript-opentui-rewrite-plan.md](./typescript-opentui-rewrite-plan.md), [granary-storage-format.md](./granary-storage-format.md) (v1.1).
 
@@ -33,9 +33,11 @@
 
 ---
 
-## Phase A — Interactive TUI (Granola-like browsing)
+## Phase A — Interactive TUI (Granola-like browsing) ✅
 
 **Outcome:** `granary open <id> [screen]` feels like using an app, not dumping debug text.
+
+**Status:** Implemented — use `granary open <id> --interactive` for keyboard-driven browsing and in-TUI chat.
 
 | Work item | Detail |
 |-----------|--------|
@@ -50,9 +52,11 @@
 
 ---
 
-## Phase B — Memory that feels “semantic”
+## Phase B — Memory that feels “semantic” ✅
 
 **Outcome:** Cross-meeting recall improves notes and chat quality beyond title/keyword luck.
+
+**Status:** Implemented — `hybridMemorySearch`, note-section chunking, MMR, wired into `memory search`, `chat --all`, and notes generation.
 
 | Work item | Detail |
 |-----------|--------|
@@ -67,9 +71,11 @@
 
 ---
 
-## Phase C — Pipeline polish and scale
+## Phase C — Pipeline polish and scale ✅
 
 **Outcome:** Realistic 60–90 minute meetings process reliably with clear progress.
+
+**Status:** Implemented — clip caps (50), social clip cache, `granary logs` progress line, resume matrix tests.
 
 | Work item | Detail |
 |-----------|--------|
@@ -84,9 +90,11 @@
 
 ---
 
-## Phase D — Extensibility and distribution
+## Phase D — Extensibility and distribution ✅
 
 **Outcome:** Third parties can add providers without forking core.
+
+**Status:** Implemented — `EXTENSION_API_VERSION`, `GRANARY_EXTENSIONS`, doctor provider listing, Deepgram adapter, `bun run build:standalone`.
 
 | Work item | Detail |
 |-----------|--------|
@@ -100,15 +108,15 @@
 
 ---
 
-## Phase E — Optional product expansions (post-MVP)
+## Phase E — Optional product expansions ✅
 
-Not required for “supercharged Granola” parity, but high value:
+Implemented CLI foundations:
 
-- **Open video at timestamp** — `granary open-media <id> --at 13:42` (platform player).
-- **Calendar / meeting metadata** — Import title, attendees from ICS.
-- **Export** — Markdown bundle, JSON API for integrations.
-- **Live capture** — macOS AVFoundation path when stable.
-- **Ethics panel** — In-app disclaimer for social signal interpretation.
+- **`granary open-media <id> [--at 00:13:42]`** — prints/runs ffplay or macOS open.
+- **`granary import-ics <file.ics> [media-path]`** — parses SUMMARY/ATTENDEE metadata.
+- **`granary export <meeting-id> <output.md>`** — Markdown bundle export.
+- **Ethics panel** — `help` screen in TUI (`ETHICS_PANEL_LINES`).
+- **Live capture** — still macOS stub only (unchanged).
 
 ---
 

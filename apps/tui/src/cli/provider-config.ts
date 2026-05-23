@@ -7,6 +7,7 @@ export type ProviderConfig = {
   openRouterModel?: string
   mistralApiKey?: string
   mistralTranscriptionModel?: string
+  deepgramApiKey?: string
 }
 
 export function resolveProviderConfig(env: Record<string, string | undefined>): ProviderConfig {
@@ -19,5 +20,6 @@ export function resolveProviderConfig(env: Record<string, string | undefined>): 
     openRouterModel: env.OPENROUTER_MODEL,
     mistralApiKey: env.MISTRAL_API_KEY,
     mistralTranscriptionModel: env.MISTRAL_TRANSCRIPTION_MODEL,
+    deepgramApiKey: env.DEEPGRAM_API_KEY,
   }
 }

@@ -1,5 +1,7 @@
 import type { ProviderConfig } from "./provider-config"
 import { resolveProviderConfig } from "./provider-config"
+import type { ExtensionRegistry } from "../extension-api/extension-registry"
+import { listRegisteredProviders } from "./doctor-providers"
 
 export type DoctorCheck = { name: string; ok: boolean; required?: boolean }
 
@@ -11,6 +13,7 @@ export type DoctorResult = {
 export async function doctor(input: {
   env: Record<string, string | undefined>
   hasCommand(command: string): Promise<boolean>
+  registry?: ExtensionRegistry
 }): Promise<DoctorResult> {
   const config = resolveProviderConfig(input.env)
   const checks: DoctorCheck[] = [
@@ -18,6 +21,20 @@ export async function doctor(input: {
     { name: "ffprobe", ok: await input.hasCommand("ffprobe"), required: true },
     ...providerChecks(config),
   ]
+
+  if (input.registry) {
+    const providers = listRegisteredProviders(input.registry)
+    checks.push({ name: `extension_api_v${providers.apiVersion}`, ok: true, required: false })
+    for (const id of providers.transcription) {
+      checks.push({ name: `transcription:${id}`, ok: true, required: false })
+    }
+    for (const id of providers.llm) {
+      checks.push({ name: `llm:${id}`, ok: true, required: false })
+    }
+    for (const id of providers.social) {
+      checks.push({ name: `social:${id}`, ok: true, required: false })
+    }
+  }
 
   const requiredFailed = checks.some((check) => check.required !== false && !check.ok)
   return { ok: !requiredFailed, checks }

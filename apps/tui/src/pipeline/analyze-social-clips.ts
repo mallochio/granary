@@ -5,6 +5,7 @@ import type { SocialAnalysisProvider } from "../extension-api/extension-registry
 import type { SpeakerVideoClipPlan } from "./segment-speaker-video"
 import { remapClipSignalsToMeeting } from "./remap-social-signals"
 import type { NormalizedSocialSignal } from "../domain/social-signal"
+import { analyzeClipWithCache } from "./social-clip-cache"
 
 const DEFAULT_MAX_BYTES = 100 * 1024 * 1024
 
@@ -18,6 +19,7 @@ export async function analyzeSocialClips(input: {
   buildSpeakerClipCommand: (clip: { inputPath: string; outputPath: string; startMs: number; endMs: number }) => string[]
   maxParallelUploads?: number
   maxClipBytes?: number
+  cacheDir?: string
   logStage(stage: string, status: "started" | "completed" | "failed", details?: Record<string, unknown>): Promise<void>
 }): Promise<{ signals: NormalizedSocialSignal[]; partial: boolean; failedClipIds: string[] }> {
   const signals: NormalizedSocialSignal[] = []
@@ -46,7 +48,13 @@ export async function analyzeSocialClips(input: {
           throw new Error(`clip exceeds max upload size (${clipStat.size} > ${maxBytes})`)
         }
 
-        const social = await analyzeClipWithRetry(input.socialProvider, outputPath)
+        const social = input.cacheDir
+          ? (await analyzeClipWithCache({
+              clipPath: outputPath,
+              cacheDir: input.cacheDir,
+              analyze: () => analyzeClipWithRetry(input.socialProvider, outputPath),
+            }))
+          : await analyzeClipWithRetry(input.socialProvider, outputPath)
         await appendFile(input.rawSocialPath, `${JSON.stringify({ clipId: clip.id, clipPath: outputPath, response: social })}\n`)
         signals.push(...remapClipSignalsToMeeting({
           clipId: clip.id,

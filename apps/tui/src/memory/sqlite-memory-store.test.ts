@@ -30,7 +30,8 @@ describe("SqliteMemoryStore", () => {
     expect(results[0].kind).toBe("action_item")
     expect(results[0].source).toBe("keyword")
     expect(results[0].score).toBeGreaterThan(0)
-    expect(results[0].metadata).toEqual({ priority: "high" })
+    expect(results[0].metadata.priority).toBe("high")
+    expect(typeof results[0].metadata.embedding).toBe("string")
   })
 
   test("returns empty array for empty or punctuation-only queries", async () => {

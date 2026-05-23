@@ -782,6 +782,10 @@ granary delete <meeting-id>
 granary memory search <query>
 granary chat [--all] <meeting-id-or-query> ...
 granary record [title]   # macOS-only stub; prefer import
+granary open <meeting-id> --interactive
+granary export <meeting-id> <output.md>
+granary open-media <meeting-id> [--at 00:13:42]
+granary import-ics <file.ics> [media-path]
 ```
 
 `granary doctor` verifies:
@@ -1057,7 +1061,7 @@ The rewrite MVP is done when:
 
 ## Current Implementation State for Fresh Autoresearch Agents
 
-The TypeScript/Bun rewrite under `apps/tui/src` is **functional for the recorded-meeting MVP**. Legacy Swift/OpenOats remains in `legacy/` (do not delete). **117 tests** in `apps/tui/src` (run `bun test apps/tui/src`).
+The TypeScript/Bun rewrite under `apps/tui/src` is **functional for the recorded-meeting MVP** including roadmap phases A–E. Legacy Swift/OpenOats remains in `legacy/` (do not delete). **144+ tests** in `apps/tui/src`; `bun run test:coverage` enforces ≥80% line coverage.
 
 ### Done (MVP pipeline + CLI)
 
@@ -1073,13 +1077,18 @@ The TypeScript/Bun rewrite under `apps/tui/src` is **functional for the recorded
 - **OpenTUI:** Lazy import for TTY `granary open`; `meeting-app-model` with screen routing (text panes in tests).
 - **Memory:** FTS5 keyword index over transcript, notes, and social text (not embedding-based semantic search yet).
 
-### Not done (see [roadmap.md](./roadmap.md))
+### Recently completed (roadmap phases A–E)
 
-- Fully interactive OpenTUI (keyboard nav, live chat input, signal badges).
-- Hybrid / semantic memory (embeddings + rerank).
-- Strong retrieval during **notes generation** (chat uses limited context today).
-- Clip upload caching and hard caps for very long meetings.
-- External extension loading from user paths.
+- Interactive TUI: `granary open <id> --interactive` (j/k, screen shortcuts, live chat).
+- Hybrid memory: FTS + local embeddings + MMR; used by `memory search`, `chat --all`, notes.
+- Pipeline scale: clip cap (50), social clip cache, progress in `granary logs`.
+- Extensions: `GRANARY_EXTENSIONS`, `EXTENSION_API_VERSION`, Deepgram adapter, `build:standalone`.
+- Export / open-media / import-ics / ethics help panel.
+
+### Remaining polish
+
+- Native OpenTUI key events (today interactive mode uses line-based stdin).
+- Provider embedding APIs (optional upgrade from local bag-of-words vectors).
 - Live recording (macOS stub only).
 
 ### Agent constraints

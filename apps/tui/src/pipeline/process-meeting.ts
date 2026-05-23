@@ -8,6 +8,7 @@ import { synthesizeTimeline } from "./synthesize-timeline"
 import { extractMemoryDocuments } from "../memory/index-meeting-memory"
 import type { MeetingMemoryStore, MemorySearchResult } from "../memory/memory-store"
 import { buildProductionNotesPrompt } from "./generate-notes"
+import { hybridMemorySearch } from "../memory/hybrid-search"
 import { parseStructuredNotes } from "./structured-notes"
 import type { SpeakerTranscript } from "../domain/transcript"
 import type { NormalizedSocialSignal, RawSocialSignal } from "../domain/social-signal"
@@ -120,6 +121,7 @@ export async function processMeeting(input: {
         runCommand: input.runCommand,
         buildSpeakerClipCommand: buildSpeakerClipCommand,
         maxParallelUploads: input.maxParallelSocialUploads,
+        cacheDir: join(analysisPath, "social-cache"),
         logStage,
       })
       signals = socialResult.signals
@@ -155,7 +157,10 @@ export async function processMeeting(input: {
 
       let memoryContext: MemorySearchResult[] = []
       if (input.memoryStore) {
-        memoryContext = await input.memoryStore.search({ query: meetingData.title, limit: 5 })
+        memoryContext = await hybridMemorySearch(input.memoryStore, {
+          query: `${meetingData.title} ${transcript.segments.slice(0, 3).map((segment) => segment.text).join(" ")}`,
+          limit: 5,
+        })
       }
 
       const prompt = buildProductionNotesPrompt({

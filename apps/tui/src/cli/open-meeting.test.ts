@@ -35,7 +35,7 @@ describe("open command", () => {
 
     expect(result.exitCode).toBe(0)
     expect(output).toContain("Planning")
-    expect(output).toContain("Hello [engaged]")
+    expect(output).toContain("Hello [engaged")
   })
 
   test("renders processed meeting through injected TUI renderer when provided", async () => {
@@ -70,7 +70,7 @@ describe("open command", () => {
     expect(result.exitCode).toBe(0)
     expect(capturedModel?.title).toBe("Planning")
     const transcriptPane = capturedModel?.panes.find((pane) => pane.title === "Transcript")
-    expect(transcriptPane?.lines.join("")).toContain("Hello [engaged]")
+    expect(transcriptPane?.lines.join("")).toContain("Hello [engaged")
     expect(output).toBe("") // should route through renderTui
   })
 })

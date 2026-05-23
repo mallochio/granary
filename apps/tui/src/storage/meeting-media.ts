@@ -21,3 +21,14 @@ function extensionOf(path: string): string {
   const match = path.match(/\.[^./\\]+$/)
   return match?.[0] ?? ""
 }
+
+export async function detectMeetingMedia(meetingPath: string): Promise<MeetingMedia> {
+  try {
+    const meeting = await Bun.file(`${meetingPath}/meeting.json`).json() as { media?: MeetingMedia; sourceMediaPath?: string }
+    if (meeting.media) return meeting.media
+    if (meeting.sourceMediaPath) return inferMeetingMedia(meeting.sourceMediaPath)
+  } catch {
+    // fall through
+  }
+  return { kind: "video", originalPath: "media/original.mp4" }
+}

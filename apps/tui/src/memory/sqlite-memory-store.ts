@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite"
 import type { MeetingMemoryRecord, MeetingMemoryStore, MemoryDocument, MemorySearchInput, MemorySearchResult } from "./memory-store"
+import { embedText, serializeEmbedding } from "./local-embedding"
 
 export class SqliteMemoryStore implements MeetingMemoryStore {
   constructor(private readonly db: Database) {
@@ -73,6 +74,10 @@ export class SqliteMemoryStore implements MeetingMemoryStore {
 
     this.db.transaction(() => {
       for (const doc of documents) {
+        const metadata = {
+          ...doc.metadata,
+          embedding: serializeEmbedding(embedText(doc.content)),
+        }
         insertDoc.run(
           doc.id,
           doc.meetingId,
@@ -81,7 +86,7 @@ export class SqliteMemoryStore implements MeetingMemoryStore {
           doc.startMs ?? null,
           doc.endMs ?? null,
           doc.content,
-          JSON.stringify(doc.metadata),
+          JSON.stringify(metadata),
           now
         )
 
