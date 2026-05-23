@@ -13,12 +13,12 @@
 
 **UX:** `granary` / `granary open` → full-screen OpenTUI with library list, tabbed meeting screens, styled transcript/notes/social/chat, contextual footer hints.
 
-## Phase 2 — Interaction polish
+## Phase 2 — Interaction polish ✅
 
-1. **Stable component tree** — Stop destroy/recreate on every keypress; update `ScrollBox` / `TabSelect` in place to preserve scroll and focus.
-2. **Focused chat input** — `InputRenderable` on chat tab with Enter → submit (delegate keys when focused).
-3. **Mouse** — Click tabs and list rows; scrollbar drag (partially enabled via `useMouse`).
-4. **Tab sync** — Left/right arrows on `TabSelect` when focused, or `1`–`6` jump keys.
+1. **Stable component tree** — `RichTuiShell` mounts once; updates subtitle, tabs, `Select`, `ScrollBox`, footer in place.
+2. **Focused chat input** — `InputRenderable` on chat tab; Enter submits; global keys deferred while typing.
+3. **Mouse** — `Select` for library (click + scroll); `TabSelect` for screens; `ScrollBox` scrollbars.
+4. **Tab sync** — Click tabs (`SELECTION_CHANGED`); `1`–`6` jump keys; letter shortcuts (`t`/`n`/…) unchanged.
 
 ## Phase 3 — Content richness
 

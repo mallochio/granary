@@ -10,9 +10,9 @@ import {
   type InteractiveSessionState,
 } from "./interactive-session"
 import type { ChatMessageLine } from "./meeting-app-model"
-import { clearRenderableChildren } from "./opentui-mount"
-import { mountRichTuiView } from "./rich-opentui-mount"
+import { RichTuiShell } from "./rich-opentui-shell"
 import type { RichTuiView } from "./rich-tui-view"
+import { screenAtTabIndex } from "./rich-tui-view"
 
 export type OpenTuiInteractiveDeps = {
   listMeetings: () => Promise<Array<{ id: string; title: string; status: string }>>
@@ -51,6 +51,27 @@ export async function applyInteractiveAction(
   return input.state
 }
 
+const GLOBAL_SHORTCUTS = new Set([
+  "q",
+  "b",
+  "j",
+  "k",
+  "tab",
+  "t",
+  "n",
+  "s",
+  "c",
+  "v",
+  "m",
+  "?",
+  "1",
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+])
+
 export async function runOpenTuiInteractive(deps: OpenTuiInteractiveDeps): Promise<number> {
   const meetings = await deps.listMeetings()
   let state = deps.initialMeetingId
@@ -68,6 +89,7 @@ export async function runOpenTuiInteractive(deps: OpenTuiInteractiveDeps): Promi
     exitOnCtrlC: true,
     enableMouseMovement: true,
     useMouse: true,
+    autoFocus: true,
     backgroundColor: GranaryTheme.bg,
     testing: deps.testing,
     onDestroy() {
@@ -75,27 +97,82 @@ export async function runOpenTuiInteractive(deps: OpenTuiInteractiveDeps): Promi
     },
   })
 
-  const paint = async () => {
-    clearRenderableChildren(renderer.root)
+  let shell!: RichTuiShell
+
+  const refresh = async () => {
     const view = await deps.render(state, chatHistory)
-    mountRichTuiView(renderer, renderer.root, {
-      ...view,
-      thinking: chatPending || view.thinking,
-    })
+    shell.update(
+      { ...view, thinking: chatPending || view.thinking },
+      { focusChat: state.mode === "meeting_detail" && state.screen === "chat" && !chatPending },
+    )
   }
 
-  await paint()
+  shell = new RichTuiShell(renderer, renderer.root, {
+    onScreenTab: (screen) => {
+      state = { ...state, screen, scrollOffset: 0, chatDraft: "" }
+      void refresh()
+    },
+    onMeetingIndexChange: (index) => {
+      state = { ...state, selectedMeetingIndex: index }
+    },
+    onMeetingOpen: (index) => {
+      void (async () => {
+        const refreshed = await deps.listMeetings()
+        const meeting = refreshed[index]
+        if (meeting) {
+          state = createInitialMeetingSession(meeting.id, "overview")
+          await refresh()
+        }
+      })()
+    },
+    onChatSubmit: (text) => {
+      void (async () => {
+        if (!deps.onChatSubmit || !state.meetingId || chatPending) return
+        chatHistory.push({ role: "user", content: text })
+        chatPending = true
+        await refresh()
+        chatHistory.push(await deps.onChatSubmit(state.meetingId, text))
+        chatPending = false
+        shell.clearChatInput()
+        await refresh()
+      })()
+    },
+  })
+
+  await refresh()
 
   const handleKey = async (event: KeyEvent) => {
     if (chatPending) return
+    if (shell.isChatInputFocused()) return
 
     const sessionKey = keyEventToSessionKey(event)
     if (!sessionKey) return
 
+    if (state.mode === "meetings_list" && (sessionKey === "j" || sessionKey === "k" || sessionKey === "enter")) {
+      return
+    }
+
+    if (
+      state.mode === "meeting_detail" &&
+      state.screen === "chat" &&
+      sessionKey.length === 1 &&
+      !GLOBAL_SHORTCUTS.has(sessionKey)
+    ) {
+      shell.focusChat()
+      return
+    }
+
     if (sessionKey === "b" && state.mode === "meeting_detail") {
       const refreshed = await deps.listMeetings()
       state = createInitialMeetingsListSession(refreshed.length)
-      await paint()
+      await refresh()
+      return
+    }
+
+    const digit = Number(sessionKey)
+    if (state.mode === "meeting_detail" && digit >= 1 && digit <= 6) {
+      state = { ...state, screen: screenAtTabIndex(digit - 1), scrollOffset: 0, chatDraft: "" }
+      await refresh()
       return
     }
 
@@ -107,13 +184,7 @@ export async function runOpenTuiInteractive(deps: OpenTuiInteractiveDeps): Promi
       return
     }
 
-    if (action.type === "submit_chat" && deps.onChatSubmit && state.meetingId) {
-      chatHistory.push({ role: "user", content: action.text })
-      chatPending = true
-      await paint()
-      chatHistory.push(await deps.onChatSubmit(state.meetingId, action.text))
-      chatPending = false
-      await paint()
+    if (action.type === "submit_chat") {
       return
     }
 
@@ -123,7 +194,13 @@ export async function runOpenTuiInteractive(deps: OpenTuiInteractiveDeps): Promi
       chatHistory,
     })
 
-    await paint()
+    if (action.type === "set_screen" && state.screen === "chat") {
+      await refresh()
+      shell.focusChat()
+      return
+    }
+
+    await refresh()
   }
 
   renderer.keyInput.on("keypress", (event) => {

@@ -24,6 +24,14 @@ describe("interactive session", () => {
     expect(state.screen).toBe("chat")
   })
 
+  test("number keys jump to tab screens", () => {
+    let state = createInitialMeetingSession("m1", "overview")
+    state = reduceInteractiveSession(state, "3").state
+    expect(state.screen).toBe("social")
+    state = reduceInteractiveSession(state, "5").state
+    expect(state.screen).toBe("chat")
+  })
+
   test("enter in chat mode submits draft", () => {
     let state: InteractiveSessionState = {
       ...createInitialMeetingSession("m1", "chat"),

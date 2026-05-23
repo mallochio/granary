@@ -1,5 +1,5 @@
 import type { MeetingScreen } from "./meeting-app-model"
-import { getNextMeetingScreen } from "./meeting-app-model"
+import { getNextMeetingScreen, MEETING_SCREEN_ORDER } from "./meeting-app-model"
 
 export type InteractiveAction =
   | { type: "none" }
@@ -78,6 +78,15 @@ export function reduceInteractiveSession(
       return { state, action: { type: "open_meeting", index: state.selectedMeetingIndex } }
     }
     return { state, action: { type: "none" } }
+  }
+
+  const digit = Number(normalized)
+  if (digit >= 1 && digit <= MEETING_SCREEN_ORDER.length) {
+    const screen = MEETING_SCREEN_ORDER[digit - 1]!
+    return {
+      state: { ...state, screen, scrollOffset: 0 },
+      action: { type: "set_screen", screen },
+    }
   }
 
   if (normalized === "j") {

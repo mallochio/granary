@@ -20,6 +20,12 @@ export type RichContentLine = { text: StyledText | string; kind?: "heading" | "b
 
 export type RichTab = { id: MeetingScreen | "meetings"; label: string; description: string }
 
+export type RichLibraryItem = {
+  name: string
+  description: string
+  value: number
+}
+
 export type RichTuiView = {
   kind: "meetings_list" | "meeting_detail"
   brandTitle: string
@@ -31,6 +37,9 @@ export type RichTuiView = {
   footer: string
   scrollOffset: number
   thinking?: boolean
+  /** Populated in library mode for SelectRenderable + keyboard sync */
+  libraryItems?: RichLibraryItem[]
+  librarySelectedIndex?: number
 }
 
 const SCREEN_TABS: RichTab[] = [
@@ -82,9 +91,24 @@ export function buildRichMeetingsListView(input: {
     tabs: [{ id: "meetings", label: "Library", description: "All meetings" }],
     activeTabIndex: 0,
     content,
-    footer: "↑↓ move  Enter open  q quit",
+    footer: "↑↓ or click  Enter open  q quit",
     scrollOffset: 0,
+    libraryItems: input.meetings.map((meeting, index) => ({
+      name: meeting.title,
+      description: statusLabel(meeting.status),
+      value: index,
+    })),
+    librarySelectedIndex: input.selectedIndex,
   }
+}
+
+export function tabIndexForScreen(screen: MeetingScreen): number {
+  const index = MEETING_SCREEN_ORDER.indexOf(screen)
+  return index >= 0 ? index : 0
+}
+
+export function screenAtTabIndex(index: number): MeetingScreen {
+  return MEETING_SCREEN_ORDER[index] ?? "overview"
 }
 
 export function buildRichMeetingDetailView(input: {
@@ -228,8 +252,8 @@ export function buildRichMeetingDetailView(input: {
     const draft = input.chatDraft?.length ? input.chatDraft : ""
     content.push({ text: "" })
     content.push({
-      kind: "body",
-      text: t`${fg(GranaryTheme.accent)("›")} ${draft}${draft ? "" : dim(" Type and press Enter…")}_`,
+      kind: "muted",
+      text: dim("Use the input bar below to ask Granary about this meeting."),
     })
   }
 
@@ -260,12 +284,12 @@ function finishDetailView(
   activeTabIndex: number,
 ): RichTuiView {
   const footers: Record<MeetingScreen, string> = {
-    overview: "t transcript  n notes  s social  c chat  Tab next  b back  q quit",
-    transcript: "j/k scroll  t/n/s/c screens  b back  q quit",
-    social: "j/k scroll  t/n/s/c screens  b back  q quit",
-    notes: "j/k scroll  t/n/s/c screens  b back  q quit",
-    chat: "Enter send  b back  q quit",
-    help: "? help  b back  q quit",
+    overview: "1-6 tabs  t/n/s/c jump  click tabs  b back  q quit",
+    transcript: "j/k scroll  1-6 tabs  b back  q quit",
+    social: "j/k scroll  1-6 tabs  b back  q quit",
+    notes: "j/k scroll  1-6 tabs  b back  q quit",
+    chat: "Enter send  1-6 tabs  b back  q quit",
+    help: "? help  1-6 tabs  b back  q quit",
   }
 
   return {
