@@ -27,6 +27,7 @@ import {
 import { analyzeSocialClips } from "./analyze-social-clips"
 import { mergeSpeakersFromTranscript, updateMeetingIndex } from "../storage/update-meeting-index"
 import type { ClipPlanningConfig } from "./clip-planning-config"
+import type { ExtensionHost } from "../extension-api/extension-host"
 
 export async function processMeeting(input: {
   meetingPath: string
@@ -35,6 +36,7 @@ export async function processMeeting(input: {
   socialAnalysisProvider: { analyzeClip(clipPath: string): Promise<{ signals: RawSocialSignal[] }> }
   llmProvider: { complete(input: LlmCompletionInput): Promise<LlmCompletionResult> }
   memoryStore?: MeetingMemoryStore
+  extensionHost?: ExtensionHost
   from?: ProcessFromStage
   clipPlanning?: ClipPlanningConfig
   maxParallelSocialUploads?: number
@@ -51,6 +53,17 @@ export async function processMeeting(input: {
   async function logStage(stage: string, status: "started" | "completed" | "failed", details?: Record<string, unknown>) {
     const entry = { stage, status, timestamp: new Date().toISOString(), ...details }
     await appendFile(logPath, `${JSON.stringify(entry)}\n`)
+    if (input.extensionHost) {
+      const meetingId = (await Bun.file(join(input.meetingPath, "meeting.json")).json() as { id: string }).id
+      await input.extensionHost.emit({
+        name: "meeting.processing.stage",
+        meetingId,
+        meetingPath: input.meetingPath,
+        stage,
+        status,
+        details,
+      })
+    }
   }
 
   try {
@@ -218,6 +231,17 @@ export async function processMeeting(input: {
 
     await logStage("processing", "completed", { socialPartial })
     await updateMeetingIndex(input.meetingPath, { status: "processed", clearLastError: true })
+
+    if (input.extensionHost) {
+      const meeting = await Bun.file(join(input.meetingPath, "meeting.json")).json() as import("../storage/file-meeting-store").MeetingIndex
+      await input.extensionHost.emit({
+        name: "meeting.processed",
+        meeting,
+        meetingPath: input.meetingPath,
+        notesPath: paths.notesPath,
+        timelinePath: paths.timelinePath,
+      })
+    }
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error)
     await logStage(currentStage, "failed", { error: errorMessage })
@@ -225,6 +249,16 @@ export async function processMeeting(input: {
       status: "failed",
       lastError: { message: errorMessage, stage: currentStage },
     })
+    if (input.extensionHost) {
+      const meetingId = (await Bun.file(join(input.meetingPath, "meeting.json")).json() as { id: string }).id
+      await input.extensionHost.emit({
+        name: "meeting.failed",
+        meetingId,
+        meetingPath: input.meetingPath,
+        stage: currentStage,
+        message: errorMessage,
+      })
+    }
     throw error
   }
 }

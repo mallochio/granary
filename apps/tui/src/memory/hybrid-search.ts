@@ -24,7 +24,8 @@ export async function hybridMemorySearch(
   )
 
   const byId = new Map(scored.map((item) => [item.id, item]))
-  return reranked
-    .map((item) => byId.get(item.id))
-    .filter((item): item is MemorySearchResult => Boolean(item))
+  return reranked.flatMap((item) => {
+    const match = byId.get(item.id)
+    return match ? [match] : []
+  })
 }

@@ -9,6 +9,7 @@ describe("listRegisteredProviders", () => {
     const registry = createExtensionRegistry()
     await registry.load(demoExtension)
     const providers = listRegisteredProviders(registry)
+    expect(providers.apiVersion).toBe(2)
     expect(providers.transcription).toContain("demo")
     expect(providers.llm).toContain("demo")
   })

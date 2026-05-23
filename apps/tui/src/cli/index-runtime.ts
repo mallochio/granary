@@ -15,9 +15,11 @@ export function buildCliRuntime(input: {
   exportMeeting?: (args: string[]) => Promise<{ exitCode: number }>
   openMedia?: (args: string[]) => Promise<{ exitCode: number }>
   importIcs?: (args: string[]) => Promise<{ exitCode: number }>
+  meet?: (args: string[]) => Promise<{ exitCode: number }>
 }) {
   return {
     async run(args: string[]): Promise<{ exitCode: number }> {
+      if (args[0] === "meet" && input.meet) return input.meet(args)
       if (args[0] === "process") return input.runCli(args, { granaryHome: input.granaryHome })
       if (args[0] === "doctor" && input.doctor) return input.doctor()
       if (args[0] === "open" && input.open) return input.open(args)

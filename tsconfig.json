@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": ["bun-types"],
+    "baseUrl": ".",
+    "paths": {}
+  },
+  "include": ["apps/tui/src/**/*.ts", "scripts/**/*.ts", "examples/**/*.ts"],
+  "exclude": ["**/*.test.ts", "legacy/**"]
+}

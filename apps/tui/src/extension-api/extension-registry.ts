@@ -1,5 +1,6 @@
 import type { SpeakerTranscript } from "../domain/transcript"
 import type { RawSocialSignal } from "../domain/social-signal"
+import type { MeetingEventHandler, MeetingEventName, MeetingExporter } from "./meeting-events"
 
 export type SocialAnalysisProvider = {
   analyzeClip(path: string): Promise<{ signals: RawSocialSignal[] }>
@@ -34,6 +35,9 @@ export type GranaryExtensionAPI = {
   registerTranscriptionProvider(id: string, provider: TranscriptionProvider): void
   registerLlmProvider(id: string, provider: LlmProvider): void
   registerCommand(id: string, command: GranaryCommand): void
+  on?(event: MeetingEventName, handler: MeetingEventHandler): void
+  registerExporter?(id: string, exporter: MeetingExporter): void
+  getApiVersion?: () => number
 }
 
 export type GranaryExtension = (granary: GranaryExtensionAPI) => void | Promise<void>

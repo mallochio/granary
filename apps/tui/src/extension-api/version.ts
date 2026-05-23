@@ -1,4 +1,4 @@
-export const EXTENSION_API_VERSION = 1
+export const EXTENSION_API_VERSION = 2
 
 export type ExtensionApiVersionInfo = {
   version: number

@@ -2,10 +2,8 @@ import { join } from "node:path"
 import { appendFile } from "node:fs/promises"
 import { spawnSync, spawn } from "node:child_process"
 
-import { createExtensionRegistry } from "../extension-api/extension-registry"
-import { loadExtensions } from "../extension-api/load-extensions"
-import { loadExternalExtensions, resolveExternalExtensionPaths } from "../extension-api/load-external-extensions"
-import { createBuiltInExtensions } from "../extensions/built-ins"
+import { loadExtensionHost } from "../extension-api/load-extension-host"
+import { runMeetCommand } from "./meet-commands"
 import { buildCliRuntime } from "./index-runtime"
 import { resolveProviderConfig } from "./provider-config"
 import { runCli } from "./run-cli"
@@ -40,22 +38,6 @@ import { parseIcsMeetingMetadata } from "./import-ics"
 import { computeProcessingProgress, formatProcessingProgress } from "../pipeline/processing-progress"
 import { detectMeetingMedia } from "../storage/meeting-media"
 
-async function loadAllExtensions(registry: ReturnType<typeof createExtensionRegistry>, env: Record<string, string | undefined>) {
-  const providerConfig = resolveProviderConfig(env)
-  await loadExtensions(registry, createBuiltInExtensions({
-    interhumanApiKey: providerConfig.interhumanApiKey,
-    openRouterApiKey: providerConfig.openRouterApiKey,
-    openRouterModel: providerConfig.openRouterModel,
-    mistralApiKey: providerConfig.mistralApiKey,
-    mistralTranscriptionModel: providerConfig.mistralTranscriptionModel,
-    deepgramApiKey: providerConfig.deepgramApiKey,
-  }))
-  const externalPaths = resolveExternalExtensionPaths(env)
-  if (externalPaths.length > 0) {
-    await loadExternalExtensions(registry, externalPaths)
-  }
-}
-
 export function buildDefaultRuntime(input: {
   granaryHome: string
   env: Record<string, string | undefined>
@@ -70,27 +52,25 @@ export function buildDefaultRuntime(input: {
   return buildCliRuntime({
     granaryHome: input.granaryHome,
     async runCli(args, options) {
-      const registry = createExtensionRegistry()
-      await loadAllExtensions(registry, input.env)
-      
+      const extensionHost = await loadExtensionHost(input.env, input.granaryHome)
       const dbPath = join(input.granaryHome, "memory.db")
       const memoryStore = new SqliteMemoryStore(new Database(dbPath))
 
       const parsed = parseProcessArgs(args)
       return (input.runCli ?? runCli)(args, {
         ...options,
-        registry,
+        registry: extensionHost.registry,
+        extensionHost,
         providerConfig: resolveProviderConfig(input.env),
         runCommand: input.runShellCommand ?? (parsed?.demo ? undefined : createShellCommandRunner()),
         memoryStore,
       })
     },
     async doctor() {
-      const registry = createExtensionRegistry()
-      await loadAllExtensions(registry, input.env)
+      const extensionHost = await loadExtensionHost(input.env, input.granaryHome)
       const result = await doctor({
         env: input.env,
-        registry,
+        registry: extensionHost.registry,
         async hasCommand(command) {
           return spawnSync("which", [command]).status === 0
         },
@@ -134,21 +114,21 @@ export function buildDefaultRuntime(input: {
       if (interactive) {
         if (!meetingId) {
           const meetings = await store.listMeetings()
-          return runInteractiveOpenFromStdin({
+          const exitCode = await runInteractiveOpenFromStdin({
             stdout: input.stdout,
             initialState: createInitialMeetingsListSession(meetings.length),
             render: renderMeeting,
             readLine: input.readInteractiveLine ?? (async () => null),
           })
+          return { exitCode }
         }
 
-        const registry = createExtensionRegistry()
-        await loadAllExtensions(registry, input.env)
-        const llm = input.llmProvider ?? registry.llmProviders.get(resolveProviderConfig(input.env).llmProviderId) ?? registry.llmProviders.get("demo")
+        const extensionHost = await loadExtensionHost(input.env, input.granaryHome)
+        const llm = input.llmProvider ?? extensionHost.registry.llmProviders.get(resolveProviderConfig(input.env).llmProviderId) ?? extensionHost.registry.llmProviders.get("demo")
         const meetingPath = join(input.granaryHome, "meetings", meetingId)
         const chatPath = join(meetingPath, "chat.jsonl")
 
-        return runInteractiveOpenFromStdin({
+        const exitCode = await runInteractiveOpenFromStdin({
           stdout: input.stdout,
           initialState: createInitialMeetingSession(meetingId, screen),
           render: renderMeeting,
@@ -165,6 +145,7 @@ export function buildDefaultRuntime(input: {
               }
             : undefined,
         })
+        return { exitCode }
       }
 
       if (!meetingId) {
@@ -213,8 +194,26 @@ export function buildDefaultRuntime(input: {
       if (!mediaPath) return { exitCode: 1 }
       const store = new FileMeetingStore(join(input.granaryHome, "meetings"), createFfprobeRunner())
       const meeting = await store.importMedia(mediaPath, { id: crypto.randomUUID(), title: args[2] ?? "Meeting" })
+      const extensionHost = await loadExtensionHost(input.env, input.granaryHome)
+      await extensionHost.emit({ name: "meeting.imported", meeting, meetingPath: meeting.localPath })
       input.stdout.write(`${meeting.id}\n`)
       return { exitCode: 0 }
+    },
+    async meet(args) {
+      const extensionHost = await loadExtensionHost(input.env, input.granaryHome)
+      const dbPath = join(input.granaryHome, "memory.db")
+      const memoryStore = new SqliteMemoryStore(new Database(dbPath))
+      return runMeetCommand({
+        granaryHome: input.granaryHome,
+        args,
+        stdout: input.stdout,
+        runCommand: input.runShellCommand ?? (async () => {}),
+        platform: process.platform,
+        extensionHost,
+        registry: extensionHost.registry,
+        providerConfig: resolveProviderConfig(input.env),
+        memoryStore,
+      })
     },
     async record(args) {
       if (process.platform !== "darwin") {
@@ -424,9 +423,8 @@ export function buildDefaultRuntime(input: {
 
       let provider = input.llmProvider
       if (!provider) {
-        const registry = createExtensionRegistry()
-        await loadAllExtensions(registry, input.env)
-        provider = registry.llmProviders.get(resolveProviderConfig(input.env).llmProviderId) ?? registry.llmProviders.get("demo")
+        const extensionHost = await loadExtensionHost(input.env, input.granaryHome)
+        provider = extensionHost.registry.llmProviders.get(resolveProviderConfig(input.env).llmProviderId) ?? extensionHost.registry.llmProviders.get("demo")
       }
 
       if (!provider) {

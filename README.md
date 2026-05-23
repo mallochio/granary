@@ -64,8 +64,26 @@ Chat with the LLM using retrieved context from all your meetings:
 granary chat --all "What decisions did we make about the dashboard?"
 ```
 
+## Meet / Teams workflow (macOS)
+
+Record a live call (mic + system audio; optional `--video` for screen capture), then auto-process:
+
+```bash
+granary meet watch ~/calendar.ics    # upcoming events from exported calendar
+granary meet start "Product sync"    # start capture
+granary meet stop                    # finalize + run pipeline
+```
+
+For cloud recordings, use `granary import` as before.
+
+## Desktop release (TypeScript)
+
+GitHub Releases publish **Granary-ts.dmg** (Bun-compiled CLI in `Granary.app`). See [CONTRIBUTING.md](CONTRIBUTING.md) and `bun run build:dmg` on macOS.
+
 ## Documentation
 
+- [Desktop product plan](docs/product-desktop-plan.md)
+- [Extensions (API v2)](docs/extensions.md)
 - [Roadmap](docs/roadmap.md)
 - [Provider Configuration](docs/provider-setup.md)
 - [Recording Guide](docs/recording.md)

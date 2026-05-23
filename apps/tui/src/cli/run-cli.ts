@@ -1,6 +1,7 @@
 import { join } from "node:path"
 
 import type { ExtensionRegistry } from "../extension-api/extension-registry"
+import type { ExtensionHost } from "../extension-api/extension-host"
 import { processMeeting } from "../pipeline/process-meeting"
 import { resolveProcessProviders } from "./process-providers"
 import type { ProviderConfig } from "./provider-config"
@@ -13,6 +14,7 @@ type RunCliOptions = {
   granaryHome: string
   runCommand?: (command: string[]) => Promise<void>
   registry?: ExtensionRegistry
+  extensionHost?: ExtensionHost
   providerConfig?: ProviderConfig
   memoryStore?: MeetingMemoryStore
 }
@@ -41,6 +43,7 @@ export async function runCli(args: string[], options: RunCliOptions): Promise<{ 
     maxParallelSocialUploads: fileConfig.interhuman?.maxParallelUploads ?? 2,
     runCommand: options.runCommand ?? (async () => {}),
     memoryStore: options.memoryStore,
+    extensionHost: options.extensionHost,
     ...providers,
   })
   return { exitCode: 0 }

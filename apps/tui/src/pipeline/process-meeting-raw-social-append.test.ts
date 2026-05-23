@@ -20,7 +20,12 @@ describe("processMeeting raw social JSONL append", () => {
 
     await processMeeting({
       meetingPath,
-      runCommand: async () => {},
+      runCommand: async (command) => {
+        const outputPath = command[command.length - 1]
+        if (typeof outputPath === "string" && outputPath.endsWith(".mp4")) {
+          await Bun.write(outputPath, "clip")
+        }
+      },
       transcriptionProvider: { async transcribe() { return { speakers: [], segments: [
         { id: "t1", speakerId: "speaker_a", startMs: 1000, endMs: 4000, text: "Hello" },
         { id: "t2", speakerId: "speaker_b", startMs: 7000, endMs: 10000, text: "Hi" },

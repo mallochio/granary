@@ -1,0 +1,45 @@
+name: Release Granary TS DMG
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version tag without v prefix, e.g. 0.2.0
+        required: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v1
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Test
+        run: bun run test:coverage
+
+      - name: Build binaries
+        run: |
+          chmod +x scripts/build-granary-binary.sh scripts/build-granary-app.sh scripts/make-granary-dmg.sh
+          ./scripts/build-granary-binary.sh dist
+          ./scripts/build-granary-app.sh arm64
+          ./scripts/make-granary-dmg.sh
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Granary-ts-dmg
+          path: dist/Granary-ts.dmg
+
+      - name: Attach to release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/Granary-ts.dmg --clobber
