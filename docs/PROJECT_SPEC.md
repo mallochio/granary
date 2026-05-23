@@ -38,6 +38,7 @@ Product metaphor: “supercharged Granola” — calendar-aware capture, timelin
 | Background daemon + menubar | Done (v0.2) | `src/daemon/`, `macos/GranaryMenubar/`, `granary daemon` |
 | Chat-only OpenTUI on demand | Done | `src/tui/chat-opentui.ts`, `granary chat --tui` |
 | Per-meeting Record/Skip (daemon stays up) | Done | IPC `skip` / menubar; `daemon-state.json` |
+| Per-event snooze (default 10m) | Done | IPC `snooze` / menubar; daemon checks `snoozeUntil` |
 | Legacy full meeting TUI | Done | `granary browse` / `granary open` |
 | CLI: import, process, list, delete, doctor, memory search, rename-speaker | Done | `src/cli/granary-runtime.ts` |
 | CLI: **chat**, **chat --all**, **logs**, **export** | Done (M1) | Same runtime; routed in `src/cli/index-runtime.ts` |
@@ -217,6 +218,7 @@ granary chat --tui         # On-demand chat REPL
 | `granary record [title]` | Start ad-hoc recording via daemon IPC |
 | `granary stop` | Stop active recording via daemon IPC |
 | `granary skip <event-id>` | Skip a calendar event (daemon will not record it) |
+| `granary snooze <event-id> [minutes]` | Snooze calendar event (default 10m; daemon re-prompts after snooze) |
 | `granary chat --tui` | OpenTUI chat-only REPL (per-meeting or `/all` cross-meeting) |
 | `granary chat <id> <query>` | Per-meeting LLM Q&A (one-shot) |
 | `granary chat --all <query>` | Cross-meeting LLM Q&A via memory retrieval |
@@ -293,7 +295,7 @@ The background daemon (`src/daemon/run-daemon.ts`) polls a Google Calendar priva
 | `on` | Daemon auto-starts recording when a conference event enters the lead window |
 | `off` | Daemon polls calendar only; no capture or prompts |
 
-**GranaryMenubar.app** (`macos/GranaryMenubar/main.swift`): Minimal macOS menubar that polls daemon IPC every 30s for agenda. Shows upcoming meetings with Record/Skip per event, Stop, Ad hoc record, Open chat (launches `granary chat --tui` in Terminal), and Quit (sends `shutdown` IPC, terminates app). Build via `bun run build:menubar`.
+**GranaryMenubar.app** (`macos/GranaryMenubar/main.swift`): Minimal macOS menubar that polls daemon IPC every 30s for agenda. Shows upcoming meetings with Record/Skip/Snooze per event, Stop, Ad hoc record, Open chat (launches `granary chat --tui` in Terminal), and Quit (sends `shutdown` IPC, terminates app). Build via `bun run build:menubar`.
 
 **Capture lifecycle:** `startMeetingCapture` creates meeting directory, starts ffmpeg recording session, writes `active-capture.json`. `stopMeetingCapture` stops recording, finalizes media, auto-runs pipeline. Daemon auto-stops capture when event end time is reached.
 
@@ -398,7 +400,7 @@ bun run build:standalone    # compile dist/granary
 
 **Stack:** Bun 1.x, TypeScript 5.x, `@opentui/core`, Biome linter, ffmpeg/ffprobe on PATH for real media.
 
-**CI:** `.github/workflows/ci.yml`, `test.yml`, `release.yml` — all use `src/` paths.
+**CI:** `.github/workflows/ci.yml` (lint, test, coverage, menubar compile check on macOS), `.github/workflows/release.yml` (tag `v*` → binaries + menubar).
 
 ---
 
@@ -427,7 +429,7 @@ No automatic cloud backup of `memory.db` or meeting folders.
 
 ## 12. Open questions and assumptions
 
-- **“Feature complete”** for v0.1 means: recorded-meeting MVP with default CLI parity for chat/logs/export and stable TUI — not full meet-agent or desktop distribution polish.
+- **“Feature complete”** for v0.2 means: daemon + menubar + chat TUI + snooze with default CLI parity — not full meet-agent or desktop distribution polish.
 - **Flaky test:** `process-meeting-raw-social-append` may flake under parallel `bun test`; marked `test.serial` where needed.
 - **Memory delete:** `deleteMeeting` removes FTS rows and `memory_documents` for the meeting id.
 - **Linux OpenTUI:** optional platform-specific `@opentui/core-linux-x64` for CI smoke renders.
@@ -517,6 +519,8 @@ No automatic cloud backup of `memory.db` or meeting folders.
 | `granary chat --tui`: on-demand OpenTUI chat REPL | Done |
 | `granary status` (default), `record`, `stop`, `skip` CLI commands | Done |
 | Conference-link detection in calendar ICS | Done |
+| Per-event snooze: IPC op, menubar item, daemon tick check, `granary snooze` CLI | Done |
+| Daemon/IPC integration tests, chat-opentui tests (189 total) | Done |
 
 **Files:** `src/daemon/`, `macos/GranaryMenubar/main.swift`, `src/tui/chat-opentui.ts`, `src/cli/daemon-commands.ts`, `src/cli/daemon-client.ts`, `src/meet-agent/calendar-source.ts`, `src/meet-agent/conference-link.ts`.
 
@@ -532,6 +536,7 @@ No automatic cloud backup of `memory.db` or meeting folders.
 | `src/cli/daemon-commands.ts` | daemon install/run/stop/status CLI |
 | `src/daemon/run-daemon.ts` | Main daemon loop, calendar tick |
 | `src/daemon/ipc-server.ts` | Unix socket IPC server |
+| `src/daemon/ipc-protocol.ts` | IPC request/response types and parsing |
 | `src/daemon/capture-control.ts` | Start/stop capture + auto-process |
 | `src/daemon/agenda.ts` | Build agenda for menubar |
 | `src/daemon/daemon-state.ts` | Persisted daemon state |

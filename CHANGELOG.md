@@ -9,14 +9,17 @@ All notable changes are documented here. Version numbers follow [package.json](p
 ### Added
 
 - Background **`granary daemon`** with Unix socket IPC, calendar ICS polling, per-event skip/record state
-- **`GranaryMenubar.app`** (macOS): upcoming meetings, Record / Don't record, Stop, Open chat, Quit
+- **`GranaryMenubar.app`** (macOS): upcoming meetings, Record / Don't record / Snooze, Stop, Open chat, Quit
 - **`granary chat --tui`**: on-demand OpenTUI chat-only interface
-- **`granary status`**, **`granary stop`**, **`granary skip`**, **`granary record`** (daemon IPC)
+- **`granary status`**, **`granary stop`**, **`granary skip`**, **`granary snooze`**, **`granary record`** (daemon IPC)
+- Per-event snooze: daemon respects `snoozeUntil`, re-prompts after snooze expires (default 10m)
 - Conference-link detection in calendar ICS (`meet.google.com`, Zoom, Teams, …)
 - `active-capture.json` + `daemon-state.json` under `GRANARY_HOME`
 - Default `granary` (no args) shows status; legacy meeting browser via `granary browse`
 - Menubar included in release artifacts (`GranaryMenubar-macos.tar.gz`)
 - Menubar compile check in CI (macOS job)
+- Daemon/IPC integration tests, chat-opentui tests (189 total, up from 170)
+- Deprecation notice for legacy `granary browse` TUI
 
 ## [0.1.0] - 2026-05-23
 

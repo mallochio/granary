@@ -61,7 +61,7 @@ Configure providers: copy `.env.example` → `~/.granary/.env`. Full reference: 
 | `granary` / `granary status` | Daemon + recording status, upcoming meetings |
 | `granary chat --tui` | OpenTUI chat (per-meeting or `/all`) |
 | `granary chat` / `chat --all` | One-shot Q&A |
-| `granary daemon run\|install\|stop` | Background calendar + capture agent |
+| `granary daemon run\|install\|uninstall\|stop` | Background calendar + capture agent |
 | `granary record` / `granary stop` / `granary skip <event-id>` | IPC to daemon |
 | `granary snooze <event-id> [minutes]` | Snooze calendar event (default 10m) |
 | `granary import` / `process` / `list` / `delete` | Meeting library |
