@@ -25,16 +25,9 @@ granary doctor
 
 Copy the `.env.example` file to your `GRANARY_HOME` (default: `~/.granary/`) as `.env` and fill in your keys. See [Provider Setup](docs/provider-setup.md) for more details.
 
-### 3. Record or Import
+### 3. Import a meeting
 
-*(Note: Live recording is experimental. We recommend importing existing meeting recordings for the best experience).*
-
-Start recording your microphone locally using FFMPEG:
-```bash
-granary record "Product Sync"
-```
-
-Or import an existing meeting video/audio file (recommended MVP path):
+Import an existing meeting video or audio file:
 ```bash
 granary import /path/to/meeting.mp4 "Product Sync"
 ```
@@ -47,38 +40,25 @@ granary process <meeting-id>
 ```
 *(Append `--demo` to run a mocked pipeline without hitting real APIs)*
 
-### 5. Explore in Terminal
+### 5. Explore in the terminal UI
 
-Open the interactive OpenTUI dashboard:
+Launch the OpenTUI browser (meeting list, transcript, notes, social signals, and in-meeting chat):
 ```bash
+granary
+# or
 granary open
 ```
 
-Query across all your past meetings using local SQLite FTS memory:
+Use `granary open <meeting-id> --print` for a plain-text snapshot (scripts and CI).
+
+Search indexed memory:
 ```bash
 granary memory search "Q3 roadmap"
 ```
 
-Chat with the LLM using retrieved context from all your meetings:
-```bash
-granary chat --all "What decisions did we make about the dashboard?"
-```
-
-## Meet / Teams workflow (macOS)
-
-Record a live call (mic + system audio; optional `--video` for screen capture), then auto-process:
-
-```bash
-granary meet watch ~/calendar.ics    # upcoming events from exported calendar
-granary meet start "Product sync"    # start capture
-granary meet stop                    # finalize + run pipeline
-```
-
-For cloud recordings, use `granary import` as before.
-
 ## Desktop release (TypeScript)
 
-GitHub Releases publish **Granary-ts.dmg** (Bun-compiled CLI in `Granary.app`). See [CONTRIBUTING.md](CONTRIBUTING.md) and `bun run build:dmg` on macOS.
+GitHub Releases publish standalone Bun-compiled binaries (optional `Granary.app` / DMG on macOS). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Documentation
 

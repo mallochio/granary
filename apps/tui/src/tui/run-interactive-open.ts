@@ -1,6 +1,7 @@
 import type { TuiModel } from "./open-tui-app"
 import { renderTuiModelText } from "./open-tui-renderer"
 import {
+  createInitialMeetingSession,
   reduceInteractiveSession,
   type InteractiveSessionState,
 } from "./interactive-session"
@@ -12,6 +13,7 @@ export async function runInteractiveOpen(input: {
   initialState: InteractiveSessionState
   render(state: InteractiveSessionState, chatHistory: ChatMessageLine[]): Promise<TuiModel>
   onChatSubmit?: (text: string) => Promise<ChatMessageLine>
+  listMeetings?: () => Promise<Array<{ id: string; title: string; status: string }>>
 }): Promise<number> {
   let state = input.initialState
   const chatHistory: ChatMessageLine[] = []
