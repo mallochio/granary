@@ -1,8 +1,13 @@
+import { findConferenceUrl, isConferenceEvent } from "./conference-link"
+
 export type CalendarEvent = {
   id: string
   title: string
   startAt: Date
   endAt: Date
+  location?: string
+  description?: string
+  conferenceUrl?: string
 }
 
 export function parseCalendarEvents(icsText: string): CalendarEvent[] {
@@ -10,28 +15,54 @@ export function parseCalendarEvents(icsText: string): CalendarEvent[] {
   const blocks = icsText.split("BEGIN:VEVENT")
 
   for (const block of blocks.slice(1)) {
-    const summary = block.match(/^SUMMARY:(.+)$/m)?.[1]?.trim()
+    const summary = unescapeIcs(block.match(/^SUMMARY:(.+)$/m)?.[1]?.trim() ?? "")
     const uid = block.match(/^UID:(.+)$/m)?.[1]?.trim() ?? crypto.randomUUID()
     const start = block.match(/^DTSTART[^:]*:(.+)$/m)?.[1]?.trim()
     const end = block.match(/^DTEND[^:]*:(.+)$/m)?.[1]?.trim()
+    const location = unescapeIcs(block.match(/^LOCATION:(.+)$/m)?.[1]?.trim() ?? "")
+    const description = unescapeIcs(foldIcsField(block, "DESCRIPTION"))
     if (!summary || !start || !end) continue
+    if (!isConferenceEvent({ summary, location, description })) continue
 
+    const blob = `${summary}\n${location}\n${description}`
     events.push({
       id: uid,
       title: summary,
       startAt: parseIcsDate(start),
       endAt: parseIcsDate(end),
+      location: location || undefined,
+      description: description || undefined,
+      conferenceUrl: findConferenceUrl(blob),
     })
   }
 
   return events
 }
 
-export function upcomingMeetings(events: CalendarEvent[], now: Date, withinMs = 60 * 60_000): CalendarEvent[] {
+export function upcomingMeetings(events: CalendarEvent[], now: Date, withinMs = 24 * 60 * 60_000): CalendarEvent[] {
   const horizon = now.getTime() + withinMs
   return events
-    .filter((event) => event.startAt.getTime() >= now.getTime() && event.startAt.getTime() <= horizon)
+    .filter((event) => event.endAt.getTime() > now.getTime() && event.startAt.getTime() <= horizon)
     .sort((left, right) => left.startAt.getTime() - right.startAt.getTime())
+}
+
+function foldIcsField(block: string, name: string): string {
+  const lines = block.split("\n")
+  const parts: string[] = []
+  for (const line of lines) {
+    if (line.startsWith(`${name}:`)) {
+      parts.push(line.slice(name.length + 1))
+      continue
+    }
+    if (parts.length > 0 && (line.startsWith(" ") || line.startsWith("\t"))) {
+      parts[parts.length - 1] += line.slice(1)
+    }
+  }
+  return parts.join("").trim()
+}
+
+function unescapeIcs(value: string): string {
+  return value.replace(/\\n/g, "\n").replace(/\\,/g, ",").replace(/\\;/g, ";")
 }
 
 function parseIcsDate(value: string): Date {
@@ -45,4 +76,10 @@ function parseIcsDate(value: string): Date {
     return new Date(Date.UTC(year, month, day, hour, minute, second))
   }
   return new Date(value)
+}
+
+export async function fetchCalendarIcs(url: string, fetchImpl: typeof fetch = fetch): Promise<string> {
+  const response = await fetchImpl(url)
+  if (!response.ok) throw new Error(`Calendar fetch failed: ${response.status}`)
+  return response.text()
 }

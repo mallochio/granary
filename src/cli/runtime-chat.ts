@@ -20,10 +20,26 @@ export async function execChat(input: {
   env: Record<string, string | undefined>
   store: FileMeetingStore
   write: (text: string) => void
+  isTTY?: boolean
+  runChatTui?: () => Promise<number>
 }): Promise<{ exitCode: number }> {
-  const query = input.args.slice(2).join(" ")
+  if (input.args.includes("--tui")) {
+    if (!input.runChatTui) {
+      input.write("Chat TUI is unavailable.\n")
+      return { exitCode: 1 }
+    }
+    const isTTY = input.isTTY ?? false
+    if (!isTTY) {
+      input.write("granary chat --tui requires a TTY.\n")
+      return { exitCode: 1 }
+    }
+    return { exitCode: await input.runChatTui() }
+  }
+
+  const filtered = input.args.filter((value) => value !== "--tui")
+  const query = filtered.slice(2).join(" ")
   if (!query) {
-    input.write("Usage: granary chat <meeting-id> <query> | granary chat --all <query>\n")
+    input.write("Usage: granary chat [--tui] <meeting-id> <query> | granary chat [--tui] --all <query>\n")
     return { exitCode: 1 }
   }
   const llm = await resolveLlm(input.env, input.granaryHome)
@@ -31,8 +47,8 @@ export async function execChat(input: {
     input.write("Error: No LLM provider configured.\n")
     return { exitCode: 1 }
   }
-  const scope: ChatScope = input.args[1] === "--all" ? "all" : "meeting"
-  const meetingId = scope === "meeting" ? input.args[1] : undefined
+  const scope: ChatScope = filtered[1] === "--all" ? "all" : "meeting"
+  const meetingId = scope === "meeting" ? filtered[1] : undefined
   input.write("Thinking...\n")
   try {
     writeChatResult(input.write, await runChat({

@@ -21,6 +21,14 @@ export type GranaryConfig = {
     provider?: string
     model?: string
   }
+  daemon?: {
+    calendarIcsUrl?: string
+    leadMinutes?: number
+    autoRecord?: "off" | "prompt" | "on"
+    captureVideo?: boolean
+    pollIntervalMs?: number
+    agendaHorizonHours?: number
+  }
 }
 
 export function defaultGranaryConfig(granaryHome: string): Required<GranaryConfig> {

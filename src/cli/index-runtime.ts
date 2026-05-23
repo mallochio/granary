@@ -3,6 +3,11 @@ export function buildCliRuntime(input: {
   runCli(args: string[], options: { granaryHome: string }): Promise<{ exitCode: number }>
   doctor?: () => Promise<{ exitCode: number }>
   runTui?: (args: string[]) => Promise<{ exitCode: number }>
+  browse?: (args: string[]) => Promise<{ exitCode: number }>
+  status?: () => Promise<{ exitCode: number }>
+  daemon?: (args: string[]) => Promise<{ exitCode: number }>
+  skip?: (args: string[]) => Promise<{ exitCode: number }>
+  stop?: () => Promise<{ exitCode: number }>
   open?: (args: string[]) => Promise<{ exitCode: number }>
   importMedia?: (args: string[]) => Promise<{ exitCode: number }>
   memory?: (args: string[]) => Promise<{ exitCode: number }>
@@ -21,8 +26,13 @@ export function buildCliRuntime(input: {
 }) {
   return {
     async run(args: string[]): Promise<{ exitCode: number }> {
-      if (args.length === 0 && input.runTui) return input.runTui([])
+      if (args.length === 0 && input.status) return input.status()
       if (args[0] === "version" && input.version) return input.version()
+      if (args[0] === "daemon" && input.daemon) return input.daemon(args)
+      if (args[0] === "status" && input.status) return input.status()
+      if (args[0] === "skip" && input.skip) return input.skip(args)
+      if (args[0] === "stop" && input.stop) return input.stop()
+      if (args[0] === "browse" && input.browse) return input.browse(args)
       if (args[0] === "process") return input.runCli(args, { granaryHome: input.granaryHome })
       if (args[0] === "doctor" && input.doctor) return input.doctor()
       if (args[0] === "meet" && input.meet) return input.meet(args)
@@ -31,7 +41,8 @@ export function buildCliRuntime(input: {
       if (args[0] === "import-ics" && input.importIcs) return input.importIcs(args)
       if (args[0] === "open-media" && input.openMedia) return input.openMedia(args)
       if (args[0] === "open") {
-        if (input.runTui && !args.includes("--print")) return input.runTui(args)
+        const browse = input.browse ?? input.runTui
+        if (browse && !args.includes("--print")) return browse(args)
         if (input.open) return input.open(args)
       }
       if (args[0] === "import" && input.importMedia) return input.importMedia(args)

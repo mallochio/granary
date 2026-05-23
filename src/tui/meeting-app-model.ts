@@ -1,11 +1,11 @@
-import type { NormalizedSocialSignal } from "../domain/social-signal"
+import type { TuiModel } from "./open-tui-app"
+import type { MeetingIndex, MeetingArtifacts } from "../storage/file-meeting-store"
 import type { NoteTimelineEvent, SocialSignalTimelineEvent, TranscriptTimelineEvent } from "../domain/timeline"
+import type { NormalizedSocialSignal } from "../domain/social-signal"
 import { attachSignalsToTranscriptRows } from "../pipeline/attach-transcript-signals"
-import type { MeetingArtifacts, MeetingIndex } from "../storage/file-meeting-store"
+import { formatSignalBadge, formatTranscriptLineWithSignals } from "./format-signal-badge"
 import { applyScrollWindow } from "./apply-scroll-window"
 import { ETHICS_PANEL_LINES } from "./ethics-panel"
-import { formatSignalBadge, formatTranscriptLineWithSignals } from "./format-signal-badge"
-import type { TuiModel } from "./open-tui-app"
 
 export type MeetingScreen = "overview" | "transcript" | "social" | "notes" | "chat" | "help"
 

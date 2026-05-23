@@ -15,10 +15,18 @@ import { createTuiModel } from "../tui/open-tui-app"
 import { renderTuiModelText } from "../tui/open-tui-renderer"
 import { runOpenTuiInteractive } from "../tui/opentui-interactive"
 import { buildRichTuiViewFromSession } from "../tui/rich-tui-view"
+import { runChatOpenTui } from "../tui/chat-opentui"
 import { createFfprobeRunner } from "../utils/ffprobe-runner"
+import {
+  runDaemonCommand,
+  runDaemonRecordCommand,
+  runSkipCommand,
+  runStatusCommand,
+  runStopCommand,
+} from "./daemon-commands"
 import { doctor } from "./doctor"
 import { exportMeetingBundle } from "./export-meeting"
-import { type CmdCtx, runConfig, runImportIcs, runMeet, runOpenMedia, runRecord } from "./granary-extended-commands"
+import { type CmdCtx, runConfig, runImportIcs, runMeet, runOpenMedia } from "./granary-extended-commands"
 import { buildCliRuntime } from "./index-runtime"
 import { parseProcessArgs } from "./parse-process-args"
 import { resolveProviderConfig } from "./provider-config"
@@ -112,6 +120,11 @@ export function buildGranaryRuntime(input: {
 
   return buildCliRuntime({
     granaryHome: input.granaryHome,
+    status: () => runStatusCommand({ granaryHome: input.granaryHome, stdout: input.stdout }),
+    daemon: (args) => runDaemonCommand({ granaryHome: input.granaryHome, env: input.env, args, stdout: input.stdout }),
+    skip: (args) => runSkipCommand({ granaryHome: input.granaryHome, args, stdout: input.stdout }),
+    stop: () => runStopCommand({ granaryHome: input.granaryHome, stdout: input.stdout }),
+    browse: runInteractiveTui,
     runTui: runInteractiveTui,
     open: openText,
     async runCli(args, options) {
@@ -180,7 +193,43 @@ export function buildGranaryRuntime(input: {
       return { exitCode: 0 }
     },
     chat(args) {
-      return execChat({ args, granaryHome: input.granaryHome, env: input.env, store: store(), write: input.stdout.write.bind(input.stdout) })
+      const isTTY = "isTTY" in input.stdout ? Boolean(input.stdout.isTTY) : Boolean(processStdout.isTTY)
+      return execChat({
+        args,
+        granaryHome: input.granaryHome,
+        env: input.env,
+        store: store(),
+        write: input.stdout.write.bind(input.stdout),
+        isTTY,
+        runChatTui: async () => {
+          const llm = await resolveLlm(input.env, input.granaryHome)
+          if (!llm) {
+            input.stdout.write("Error: No LLM provider configured.\n")
+            return 1
+          }
+          const positional = args.filter((value) => !value.startsWith("--"))
+          const meetingId = positional[1] !== "--all" ? positional[1] : undefined
+          return runChatOpenTui({
+            granaryHome: input.granaryHome,
+            meetingId,
+            initialScope: positional[1] === "--all" ? "all" : meetingId ? "meeting" : "all",
+            listMeetings: async () => store().listMeetings(),
+            onSubmit: async (submit) => {
+              const result = await import("./run-granary-chat").then(({ runChat }) =>
+                runChat({
+                  granaryHome: input.granaryHome,
+                  store: store(),
+                  llm,
+                  scope: submit.scope,
+                  meetingId: submit.meetingId,
+                  query: submit.text,
+                }),
+              )
+              return { role: "assistant" as const, content: result.text, sources: result.sources }
+            },
+          })
+        },
+      })
     },
     async logs(args) {
       const meetingId = args[1]
@@ -239,7 +288,7 @@ export function buildGranaryRuntime(input: {
       return { exitCode: 0 }
     },
     meet: (args) => runMeet(cmdCtx(), args),
-    record: (args) => runRecord(cmdCtx(), args),
+    record: (args) => runDaemonRecordCommand({ granaryHome: input.granaryHome, args, stdout: input.stdout }),
     config: (args) => runConfig(cmdCtx(), args),
     importIcs: (args) => runImportIcs(cmdCtx(), args),
     openMedia: (args) => runOpenMedia(cmdCtx(), args),

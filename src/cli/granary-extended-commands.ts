@@ -34,7 +34,7 @@ export async function runMeet(ctx: CmdCtx, args: string[]) {
     registry: host.registry,
     providerConfig: resolveProviderConfig(ctx.env),
     memoryStore: new SqliteMemoryStore(new Database(join(ctx.granaryHome, "memory.db"))),
-    runCli: ctx.runCli ?? runCli,
+    env: ctx.env,
   })
 }
 

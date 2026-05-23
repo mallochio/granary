@@ -1,6 +1,6 @@
 # Granary — Project specification
 
-**Version:** 0.1.0 (spec revision 2026-05-23)  
+**Version:** 0.2.0 (spec revision 2026-05-23)  
 **Canonical doc:** This file is the only document under `docs/`. It is written for a context-wiped LLM or a new human contributor.
 
 ---
@@ -9,17 +9,17 @@
 
 ### Goal
 
-**Granary** is a **local-first, terminal-native meeting assistant**: import recordings, process them with pluggable AI providers (transcription, optional social video analysis, LLM notes), browse results in an **OpenTUI** interface, search across meetings offline, and ask questions per meeting or across the corpus.
+**Granary** is a **local-first meeting assistant**: a background **daemon** watches calendar ICS feeds, a minimal **macOS menubar** prompts Record/Skip per meeting, capture uses the **system mic indicator**, the pipeline produces transcript/notes/memory, and **`granary chat --tui`** opens OpenTUI chat on demand.
 
-Product metaphor: “supercharged Granola” — timeline-first notes, speaker-aware transcript, honest social-signal attribution, cross-meeting memory — without cloud lock-in for stored files.
+Product metaphor: “supercharged Granola” — calendar-aware capture, timeline-first notes, cross-meeting memory — without cloud lock-in for stored files.
 
 ### Non-goals (current)
 
 - Hosted SaaS or multi-user sync
-- Full desktop app as the primary UX (macOS `.app` / DMG exist as optional distribution; CLI + TUI are canonical)
-- Real-time live meeting capture in the **default** CLI (meet-agent code exists under `src/meet-agent/` but is wired only in `build-runtime.ts` for tests/advanced use)
+- Full desktop meeting browser as the **default** UX (`granary browse` remains optional)
+- Auto-joining Meet/Zoom as a bot
 - Replacing or deleting `legacy/` Swift/OpenOats code
-- Perfect parity with commercial meeting bots (calendar auto-join, cloud recording, etc.)
+- Detecting ad-hoc Meet tabs without a calendar entry (use menubar ad hoc record or `granary record`)
 
 ---
 
@@ -35,22 +35,21 @@ Product metaphor: “supercharged Granola” — timeline-first notes, speaker-a
 | Interhuman social (optional, partial failure tolerated) | Done | `src/extensions/interhuman/` |
 | OpenRouter / demo LLM for notes + chat | Done | `src/providers/llm/` |
 | Hybrid memory (FTS5 + local embeddings + MMR) | Done | `src/memory/hybrid-search.ts` |
-| OpenTUI library + meeting screens + in-meeting chat | Done | `src/tui/rich-opentui-shell.ts`, `src/tui/opentui-interactive.ts` |
-| TUI cross-meeting chat (`/all`, `a` scope toggle, sources) | Done (M2) | `src/cli/run-granary-chat.ts`, Chat tab in `rich-tui-view.ts` |
+| Background daemon + menubar | Done (v0.2) | `src/daemon/`, `macos/GranaryMenubar/`, `granary daemon` |
+| Chat-only OpenTUI on demand | Done | `src/tui/chat-opentui.ts`, `granary chat --tui` |
+| Per-meeting Record/Skip (daemon stays up) | Done | IPC `skip` / menubar; `daemon-state.json` |
+| Legacy full meeting TUI | Done | `granary browse` / `granary open` |
 | CLI: import, process, list, delete, doctor, memory search, rename-speaker | Done | `src/cli/granary-runtime.ts` |
 | CLI: **chat**, **chat --all**, **logs**, **export** | Done (M1) | Same runtime; routed in `src/cli/index-runtime.ts` |
 | Extension API v2 + built-ins + `examples/` | Done | `src/extension-api/` |
 | Tests + ≥80% line coverage gate | Done | `bun test src`, `bun run test:coverage` |
 
-### Planned / not in default CLI
+### Deferred
 
-| Feature | Milestone | Notes |
-|---------|-----------|--------|
-| TUI cross-meeting ask (`--all` in Chat tab) | Done (M2) | Same pipeline as `granary chat --all`; see §6.2 |
-| Release binaries / DMG CI polish | Done (M3) | `release.yml`, `CHANGELOG.md`, `granary version` |
-| `granary meet`, `record`, `config`, `import-ics`, `open-media` in default runtime | Done (M4) | `granary-extended-commands.ts`; `record` gated / delegates to `meet` on macOS |
-| TUI polish: notes Markdown, signal styling, partial-social banner | Done | `render-notes-markdown.ts`, `rich-tui-view.ts` |
-| Live macOS recording UX | M4+ | `src/recording/`, meet-agent stubs |
+| Feature | Notes |
+|---------|--------|
+| Meet tab detection without calendar | Tier 3+ heuristics |
+| Linux menubar | Daemon + CLI work; menubar macOS-only |
 
 ---
 
@@ -66,7 +65,8 @@ Product metaphor: “supercharged Granola” — timeline-first notes, speaker-a
     memory/               # SQLite FTS + hybrid search
     extension-api/      # Extension host, registry, v2 events
     extensions/           # Built-in providers (demo, mistral, openrouter, interhuman)
-    meet-agent/           # Capture/calendar (not default CLI)
+  macos/GranaryMenubar/   # Minimal Swift menubar (calendar prompts)
+    daemon/                 # Background agent, IPC, capture control
     domain/               # Shared types (timeline, transcript, notes)
     providers/            # HTTP clients for external APIs
     config/               # granary-config.json helpers

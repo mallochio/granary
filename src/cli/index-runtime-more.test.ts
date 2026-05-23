@@ -12,8 +12,12 @@ describe("buildCliRuntime", () => {
         calls.push("doctor")
         return { exitCode: 0 }
       },
-      runTui: async () => {
-        calls.push("tui")
+      status: async () => {
+        calls.push("status")
+        return { exitCode: 0 }
+      },
+      browse: async () => {
+        calls.push("browse")
         return { exitCode: 0 }
       },
       open: async () => {
@@ -31,6 +35,6 @@ describe("buildCliRuntime", () => {
     expect(await runtime.run(["open"])).toEqual({ exitCode: 0 })
     expect(await runtime.run(["open", "--print"])).toEqual({ exitCode: 0 })
     expect(await runtime.run(["import", "meeting.mp4"])).toEqual({ exitCode: 0 })
-    expect(calls).toEqual(["tui", "doctor", "tui", "open", "import"])
+    expect(calls).toEqual(["status", "doctor", "browse", "open", "import"])
   })
 })

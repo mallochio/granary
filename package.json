@@ -1,6 +1,6 @@
 {
   "name": "granary",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "private": true,
   "bin": {
@@ -15,7 +15,8 @@
     "open": "bun src/cli/index.ts open",
     "build:standalone": "bun build src/cli/index.ts --compile --outfile dist/granary",
     "build:dmg": "bash scripts/build-granary-binary.sh && bash scripts/build-granary-app.sh arm64 && bash scripts/make-granary-dmg.sh",
-    "smoke:binary": "bash scripts/smoke-release-binary.sh"
+    "smoke:binary": "bash scripts/smoke-release-binary.sh",
+    "build:menubar": "bash scripts/build-granary-menubar.sh"
   },
   "dependencies": {
     "@opentui/core": "^0.2.12"

@@ -1,13 +1,13 @@
-import { Database } from "bun:sqlite"
 import { describe, expect, test } from "bun:test"
 import { mkdir, mkdtemp } from "node:fs/promises"
-import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { tmpdir } from "node:os"
+import { Database } from "bun:sqlite"
 
+import { formatChatSources, runChat } from "./run-granary-chat"
 import type { LlmProvider } from "../extension-api/extension-registry"
 import { SqliteMemoryStore } from "../memory/sqlite-memory-store"
 import { FileMeetingStore } from "../storage/file-meeting-store"
-import { formatChatSources, runChat } from "./run-granary-chat"
 
 const demoLlm: LlmProvider = {
   async complete() {

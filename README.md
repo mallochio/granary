@@ -1,6 +1,6 @@
 # Granary
 
-Terminal-first meeting intelligence: import recordings, process with AI (transcript, notes, optional social signals), browse in **OpenTUI**, search across meetings locally.
+Local-first meeting intelligence: a **background daemon** watches your calendar, **GranaryMenubar** prompts per-meeting Record/Skip, capture uses the **macOS mic indicator**, and **`granary chat --tui`** opens OpenTUI chat on demand.
 
 Built with Bun, TypeScript, SQLite, and OpenTUI. Data stays under `GRANARY_HOME` (default `~/.granary`).
 
@@ -9,7 +9,6 @@ Built with Bun, TypeScript, SQLite, and OpenTUI. Data stays under `GRANARY_HOME`
 **From a release** (no Bun required): download the archive for your platform from [GitHub Releases](https://github.com/mallochio/granary/releases), extract, and put `granary` on your `PATH`:
 
 ```bash
-# Example: macOS arm64
 tar -xzf granary-macos-arm64.tar.gz
 chmod +x granary-macos-arm64
 sudo mv granary-macos-arm64 /usr/local/bin/granary
@@ -24,54 +23,49 @@ bun install && bun link
 granary version
 ```
 
-**macOS app bundle** (optional): `bun run build:dmg` — builds `dist/Granary.app` and `dist/Granary-ts.dmg` via `scripts/build-granary-binary.sh`, `scripts/build-granary-app.sh`, `scripts/make-granary-dmg.sh`.
-
-Tagged pushes matching `v*` run [`.github/workflows/release.yml`](.github/workflows/release.yml) (tests, coverage gate, compiled binaries + checksums).
-
-Local release smoke: `bun run smoke:binary` (compile + `version` + `doctor`).
-
-## Quick start
+**macOS menubar + daemon:**
 
 ```bash
-granary doctor                   # ffmpeg + API keys
-granary import ./meeting.mp4 "Sync"
-granary process <meeting-id> --demo
-granary open <meeting-id>
+granary config set daemon.calendar_ics_url "<your-google-calendar-private-ics-url>"
+granary daemon install          # launchd background agent
+bash scripts/build-granary-menubar.sh   # GranaryMenubar.app → dist/
+open dist/GranaryMenubar.app
 ```
 
-Configure providers: copy `.env.example` → `~/.granary/.env`. Full setup, CLI reference, storage format, and roadmap are in **[docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md)**.
+While recording, use the **system microphone indicator**. Stop from the menubar or `granary stop`.
+
+## Quick start (imported media)
+
+```bash
+granary doctor
+granary import ./meeting.mp4 "Sync"
+granary process <meeting-id> --demo
+granary chat --tui
+```
+
+Configure providers: copy `.env.example` → `~/.granary/.env`. Full reference: **[docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md)**.
 
 ## Commands
 
 | Command | Description |
 |---------|-------------|
-| `granary` / `granary open` | Interactive TUI |
-| `granary import` | Add a meeting from media |
-| `granary process` | Transcribe, analyze, index |
-| `granary memory search` | Search all meetings |
-| `granary chat` / `chat --all` | Per-meeting or cross-meeting Q&A |
-| `granary logs` / `export` | Processing log and markdown export |
-| `granary list` / `delete` / `doctor` | Manage meetings and setup |
-| `granary meet` / `config` / `import-ics` / `open-media` | Capture, config, calendar import, media playback |
-
-**macOS capture:** `granary meet start` needs microphone access (prompted via `Granary.app` or Terminal). Use `granary meet stop` then `granary process <id>`.
-| `granary version` | Print installed version |
-
-## Repository layout
-
-```
-src/          Application code (CLI, TUI, pipeline, storage)
-examples/     Sample extensions
-scripts/      Build and coverage tooling
-docs/         PROJECT_SPEC.md (canonical documentation)
-legacy/       Historical Swift reference (do not delete)
-```
+| `granary` / `granary status` | Daemon + recording status, upcoming meetings |
+| `granary chat --tui` | OpenTUI chat (per-meeting or `/all`) |
+| `granary chat` / `chat --all` | One-shot Q&A |
+| `granary daemon run\|install\|stop` | Background calendar + capture agent |
+| `granary record` / `granary stop` / `granary skip <event-id>` | IPC to daemon |
+| `granary import` / `process` / `list` / `delete` | Meeting library |
+| `granary memory search` | Hybrid FTS + embedding search |
+| `granary logs` / `export` / `doctor` / `version` | Ops + setup |
+| `granary browse` / `granary open` | Legacy full meeting TUI |
+| `granary meet` / `config` / `import-ics` / `open-media` | Capture + config helpers |
 
 ## Develop
 
 ```bash
 bun test src
 bun run test:coverage
+bun run lint
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).

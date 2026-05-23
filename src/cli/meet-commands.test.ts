@@ -18,6 +18,7 @@ describe("meet commands", () => {
 
     const start = await runMeetCommand({
       granaryHome: tempDir,
+      env: {},
       args: ["meet", "start", "Standup"],
       stdout: { write: (text) => { writes.push(text) } },
       runCommand: async (command) => {
@@ -32,6 +33,7 @@ describe("meet commands", () => {
 
     const stop = await runMeetCommand({
       granaryHome: tempDir,
+      env: {},
       args: ["meet", "stop"],
       stdout: { write: (text) => { writes.push(text) } },
       runCommand: async () => {},

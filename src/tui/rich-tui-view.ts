@@ -1,12 +1,12 @@
-import { bold, dim, fg, t } from "@opentui/core"
+import { t, bold, dim, fg } from "@opentui/core"
 
-import type { MeetingArtifacts, MeetingIndex } from "../storage/file-meeting-store"
+import type { MeetingIndex, MeetingArtifacts } from "../storage/file-meeting-store"
 import { GranaryTheme, statusColor, statusLabel } from "./granary-tui-theme"
-import type { InteractiveSessionState } from "./interactive-session"
 import { ledgerRule } from "./ledger-decoration"
+import { buildRichMeetingDetailView } from "./rich-meeting-detail"
 import type { ChatMessageLine, MeetingScreen } from "./meeting-app-model"
 import { MEETING_SCREEN_ORDER } from "./meeting-app-model"
-import { buildRichMeetingDetailView } from "./rich-meeting-detail"
+import type { InteractiveSessionState } from "./interactive-session"
 import type { RichLine, RichTuiView } from "./rich-tui-types"
 
 export type { RichLine, RichTab, RichLibraryItem, RichTuiView } from "./rich-tui-types"
