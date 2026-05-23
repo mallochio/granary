@@ -1,5 +1,5 @@
-import { DEFAULT_CLIP_PLANNING_CONFIG, type ClipPlanningConfig } from "./clip-planning-config"
 import { capSpeakerClips } from "./cap-speaker-clips"
+import { type ClipPlanningConfig, DEFAULT_CLIP_PLANNING_CONFIG } from "./clip-planning-config"
 
 export type SpeakerTurn = {
   speakerId: string

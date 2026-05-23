@@ -19,7 +19,7 @@ export class InterhumanClient {
     private readonly options: {
       apiKey: string
       fetch: typeof fetch
-      readFile(path: string): Promise<any>
+      readFile(path: string): Promise<Blob>
       endpoint?: string
     },
   ) {}
@@ -41,11 +41,23 @@ export class InterhumanClient {
       throw new Error(`Interhuman API error: ${response.status} ${await response.text()}`)
     }
 
-    const raw = await response.json()
-    
+    const raw = (await response.json()) as {
+      signals?: Array<{
+        signal?: string
+        timestamp_start_ms?: number
+        timestamp_end_ms?: number
+        start?: number
+        end?: number
+        probability?: NormalizedInterhumanResult["signals"][number]["probability"]
+        rationale?: string
+        modality?: NormalizedInterhumanResult["signals"][number]["modality"]
+      }>
+      quality?: NormalizedInterhumanResult["quality"]
+    }
+
     // Map upload-analysis social signals to our normalized timeline format.
     return {
-      signals: (raw.signals ?? []).flatMap((signal: any) => {
+      signals: (raw.signals ?? []).flatMap((signal) => {
         const startMs = signal.timestamp_start_ms ?? (typeof signal.start === "number" ? signal.start * 1000 : undefined)
         const endMs = signal.timestamp_end_ms ?? (typeof signal.end === "number" ? signal.end * 1000 : undefined)
         if (typeof startMs !== "number" || typeof endMs !== "number" || !signal.signal) return []

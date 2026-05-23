@@ -1,5 +1,5 @@
-import type { MeetingMemoryStore, MemorySearchInput, MemorySearchResult } from "./memory-store"
 import { cosineSimilarity, deserializeEmbedding, embedText } from "./local-embedding"
+import type { MeetingMemoryStore, MemorySearchInput, MemorySearchResult } from "./memory-store"
 import { mmrRerank } from "./mmr-rerank"
 
 export async function hybridMemorySearch(

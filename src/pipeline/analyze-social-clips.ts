@@ -1,10 +1,10 @@
 import { appendFile, stat } from "node:fs/promises"
 import { join } from "node:path"
 
-import type { SocialAnalysisProvider } from "../extension-api/extension-registry"
-import type { SpeakerVideoClipPlan } from "./segment-speaker-video"
-import { remapClipSignalsToMeeting } from "./remap-social-signals"
 import type { NormalizedSocialSignal } from "../domain/social-signal"
+import type { SocialAnalysisProvider } from "../extension-api/extension-registry"
+import { remapClipSignalsToMeeting } from "./remap-social-signals"
+import type { SpeakerVideoClipPlan } from "./segment-speaker-video"
 import { analyzeClipWithCache } from "./social-clip-cache"
 
 const DEFAULT_MAX_BYTES = 100 * 1024 * 1024

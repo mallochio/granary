@@ -1,42 +1,40 @@
-import { join } from "node:path"
+import { spawn, spawnSync } from "node:child_process"
 import { appendFile } from "node:fs/promises"
-import { spawnSync, spawn } from "node:child_process"
+import { join } from "node:path"
 
 import { loadExtensionHost } from "../extension-api/load-extension-host"
-import { runMeetCommand } from "./meet-commands"
+import { createFfmpegRecordingProvider } from "../recording/ffmpeg-recorder"
+import type { RecordingProvider } from "../recording/recording-provider"
+import { FileMeetingStore } from "../storage/file-meeting-store"
+import type { TuiModel } from "../tui/open-tui-app"
+import { doctor } from "./doctor"
 import { buildCliRuntime } from "./index-runtime"
+import { runMeetCommand } from "./meet-commands"
 import { resolveProviderConfig } from "./provider-config"
 import { runCli } from "./run-cli"
 import { createShellCommandRunner } from "./shell-command-runner"
-import { doctor } from "./doctor"
-import { FileMeetingStore } from "../storage/file-meeting-store"
-import type { TuiModel } from "../tui/open-tui-app"
-import { renderMeetingText } from "../tui/render-meeting"
-import type { RecordingProvider } from "../recording/recording-provider"
-import { createFfmpegRecordingProvider } from "../recording/ffmpeg-recorder"
 
-import { renderTuiModelText } from "../tui/open-tui-renderer"
-import { createTuiModel } from "../tui/open-tui-app"
-import { createMeetingAppModel, type MeetingScreen } from "../tui/meeting-app-model"
-import { createFfprobeRunner } from "../utils/ffprobe-runner"
-import { renameSpeakerAcrossArtifacts } from "../storage/rename-speaker-artifacts"
-import { getConfigValue, loadGranaryConfig, saveGranaryConfig, setConfigValue } from "../config/granary-config"
-import { parseProcessArgs } from "./parse-process-args"
-import { basename } from "node:path"
 import { Database } from "bun:sqlite"
-import { SqliteMemoryStore } from "../memory/sqlite-memory-store"
+import { getConfigValue, loadGranaryConfig, saveGranaryConfig, setConfigValue } from "../config/granary-config"
 import type { LlmProvider } from "../extension-api/extension-registry"
+import { SqliteMemoryStore } from "../memory/sqlite-memory-store"
+import { renameSpeakerAcrossArtifacts } from "../storage/rename-speaker-artifacts"
+import { type MeetingScreen, createMeetingAppModel } from "../tui/meeting-app-model"
+import { createTuiModel } from "../tui/open-tui-app"
+import { renderTuiModelText } from "../tui/open-tui-renderer"
+import { createFfprobeRunner } from "../utils/ffprobe-runner"
+import { parseProcessArgs } from "./parse-process-args"
 
-import { buildMeetingChatPrompt, buildMemoryChatPrompt } from "../pipeline/build-chat-prompt"
-import { deleteMeeting } from "../storage/delete-meeting"
 import { hybridMemorySearch } from "../memory/hybrid-search"
-import { runInteractiveOpenFromStdin } from "../tui/run-interactive-open"
-import { createInitialMeetingSession, createInitialMeetingsListSession } from "../tui/interactive-session"
-import { exportMeetingBundle } from "./export-meeting"
-import { buildOpenMediaCommand } from "./open-media"
-import { parseIcsMeetingMetadata } from "./import-ics"
+import { buildMeetingChatPrompt, buildMemoryChatPrompt } from "../pipeline/build-chat-prompt"
 import { computeProcessingProgress, formatProcessingProgress } from "../pipeline/processing-progress"
+import { deleteMeeting } from "../storage/delete-meeting"
 import { detectMeetingMedia } from "../storage/meeting-media"
+import { createInitialMeetingSession, createInitialMeetingsListSession } from "../tui/interactive-session"
+import { runInteractiveOpenFromStdin } from "../tui/run-interactive-open"
+import { exportMeetingBundle } from "./export-meeting"
+import { parseIcsMeetingMetadata } from "./import-ics"
+import { buildOpenMediaCommand } from "./open-media"
 
 export function buildDefaultRuntime(input: {
   granaryHome: string
@@ -95,9 +93,14 @@ export function buildDefaultRuntime(input: {
           const meetings = await store.listMeetings()
           return createTuiModel({ meetings, selectedIndex: state.selectedMeetingIndex })
         }
-        const meeting = await store.loadMeeting(state.meetingId!)
+        const detailMeetingId = state.meetingId
+        if (!detailMeetingId) {
+          const meetings = await store.listMeetings()
+          return createTuiModel({ meetings, selectedIndex: state.selectedMeetingIndex })
+        }
+        const meeting = await store.loadMeeting(detailMeetingId)
         try {
-          const artifacts = await store.loadMeetingArtifacts(state.meetingId!)
+          const artifacts = await store.loadMeetingArtifacts(detailMeetingId)
           return createMeetingAppModel({
             meeting,
             artifacts,
@@ -153,7 +156,7 @@ export function buildDefaultRuntime(input: {
         if (input.renderTui) {
           await input.renderTui(model)
         } else {
-          input.stdout.write(renderTuiModelText(model) + "\n")
+          input.stdout.write(`${renderTuiModelText(model)}\n`)
         }
         return { exitCode: 0 }
       }
@@ -164,7 +167,7 @@ export function buildDefaultRuntime(input: {
         if (input.renderTui) {
           await input.renderTui(model)
         } else {
-          input.stdout.write(renderTuiModelText(model) + "\n")
+          input.stdout.write(`${renderTuiModelText(model)}\n`)
         }
       } catch {
         const model = createMeetingAppModel({ meeting, activeScreen: "overview" })
@@ -252,7 +255,7 @@ export function buildDefaultRuntime(input: {
 
       input.stdout.write(`Recording ${title}...\n`)
 
-      const { wait } = await provider.startRecording({
+      await provider.startRecording({
         meetingId,
         meetingPath: meeting.localPath,
         title,
@@ -271,7 +274,7 @@ export function buildDefaultRuntime(input: {
         
         // Quick load of meetings to map titles
         // We use raw SQLite if the user didn't hit import on this machine
-        let titlesById = new Map<string, string>()
+        const titlesById = new Map<string, string>()
         try {
           const store = new FileMeetingStore(join(input.granaryHome, "meetings"))
           const meetings = await store.listMeetings()
@@ -289,8 +292,8 @@ export function buildDefaultRuntime(input: {
             let title = titlesById.get(res.meetingId)
             if (!title) {
               try {
-                const rows = stmt.all(res.meetingId) as any[]
-                if (rows.length > 0) title = rows[0].title
+                const rows = stmt.all(res.meetingId) as { title: string }[]
+                if (rows.length > 0) title = rows[0]?.title
               } catch {}
             }
             
@@ -388,15 +391,15 @@ export function buildDefaultRuntime(input: {
         const stmt = db.prepare("SELECT title FROM meetings WHERE id = ?")
         for (const res of results) {
           try {
-            const rows = stmt.all(res.meetingId) as any[]
-            if (rows.length > 0) res.meetingId = rows[0].title
+            const rows = stmt.all(res.meetingId) as { title: string }[]
+            if (rows.length > 0) res.meetingId = rows[0]?.title ?? res.meetingId
           } catch {}
         }
         prompt = buildMemoryChatPrompt({ query, memory: results })
       } else {
         const meetingId = args[1]
         const store = new FileMeetingStore(join(input.granaryHome, "meetings"))
-        let meeting
+        let meeting: Awaited<ReturnType<FileMeetingStore["loadMeeting"]>>
         try {
           meeting = await store.loadMeeting(meetingId)
         } catch {
@@ -404,7 +407,7 @@ export function buildDefaultRuntime(input: {
           return { exitCode: 1 }
         }
 
-        let artifacts
+        let artifacts: Awaited<ReturnType<FileMeetingStore["loadMeetingArtifacts"]>>
         try {
           artifacts = await store.loadMeetingArtifacts(meetingId)
         } catch {
@@ -432,7 +435,7 @@ export function buildDefaultRuntime(input: {
         return { exitCode: 1 }
       }
 
-      input.stdout.write(`Thinking...\n`)
+      input.stdout.write("Thinking...\n")
       try {
         const response = await provider.complete({ prompt })
         input.stdout.write(`\n${response.text}\n`)
@@ -440,8 +443,9 @@ export function buildDefaultRuntime(input: {
           await appendFile(meetingChatPath, `${JSON.stringify({ role: "user", content: query, timestamp: new Date().toISOString() })}\n`)
           await appendFile(meetingChatPath, `${JSON.stringify({ role: "assistant", content: response.text, timestamp: new Date().toISOString(), citations: [] })}\n`)
         }
-      } catch (err: any) {
-        input.stdout.write(`Error: ${err.message}\n`)
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : String(err)
+        input.stdout.write(`Error: ${message}\n`)
         return { exitCode: 1 }
       }
 

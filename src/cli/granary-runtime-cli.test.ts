@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { mkdir, mkdtemp, rm } from "node:fs/promises"
-import { join } from "node:path"
 import { tmpdir } from "node:os"
+import { join } from "node:path"
 
-import { buildGranaryRuntime } from "./granary-runtime"
 import { FileMeetingStore } from "../storage/file-meeting-store"
+import { buildGranaryRuntime } from "./granary-runtime"
 
 describe("buildGranaryRuntime CLI", () => {
   let tempDir = ""

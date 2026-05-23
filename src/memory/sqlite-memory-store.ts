@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite"
-import type { MeetingMemoryRecord, MeetingMemoryStore, MemoryDocument, MemorySearchInput, MemorySearchResult } from "./memory-store"
 import { embedText, serializeEmbedding } from "./local-embedding"
+import type { MeetingMemoryRecord, MeetingMemoryStore, MemoryDocument, MemorySearchInput, MemorySearchResult } from "./memory-store"
 
 export class SqliteMemoryStore implements MeetingMemoryStore {
   constructor(private readonly db: Database) {
@@ -122,18 +122,28 @@ export class SqliteMemoryStore implements MeetingMemoryStore {
       JOIN memory_documents d ON d.id = f.document_id
       WHERE memory_fts MATCH ?
     `
-    const args: any[] = [sanitizedQuery]
+    const args: (string | number)[] = [sanitizedQuery]
 
     if (input.meetingId) {
-      sql += ` AND d.meeting_id = ?`
+      sql += " AND d.meeting_id = ?"
       args.push(input.meetingId)
     }
 
-    sql += ` ORDER BY score DESC LIMIT ?`
+    sql += " ORDER BY score DESC LIMIT ?"
     args.push(limit)
 
     const stmt = this.db.prepare(sql)
-    const rows = stmt.all(...args) as any[]
+    const rows = stmt.all(...args) as Array<{
+      id: string
+      meeting_id: string
+      kind: string
+      speaker_id: string | null
+      start_ms: number | null
+      end_ms: number | null
+      content: string
+      metadata_json: string
+      score: number
+    }>
 
     return rows.map(row => ({
       id: row.id,

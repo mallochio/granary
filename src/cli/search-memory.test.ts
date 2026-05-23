@@ -1,11 +1,11 @@
-import { afterEach, describe, expect, test } from "bun:test"
-import { mkdtemp, rm, mkdir } from "node:fs/promises"
-import { join } from "node:path"
-import { tmpdir } from "node:os"
 import { Database } from "bun:sqlite"
+import { afterEach, describe, expect, test } from "bun:test"
+import { mkdir, mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 
-import { buildDefaultRuntime } from "./build-runtime"
 import { SqliteMemoryStore } from "../memory/sqlite-memory-store"
+import { buildDefaultRuntime } from "./build-runtime"
 
 describe("memory search command", () => {
   let tempDir = ""

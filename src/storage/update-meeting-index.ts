@@ -14,7 +14,7 @@ export async function updateMeetingIndex(
     ...rest,
     updatedAt: new Date().toISOString(),
   }
-  if (clearLastError) delete update.lastError
+  if (clearLastError) update.lastError = undefined
   await Bun.write(meetingPath, JSON.stringify(update, null, 2))
 }
 

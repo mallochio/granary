@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test"
 
 import {
-  createMistralVoxtralTranscriptionProvider,
   DEFAULT_MISTRAL_TRANSCRIPTIONS_URL,
   DEFAULT_VOXTRAL_MODEL,
+  createMistralVoxtralTranscriptionProvider,
 } from "./mistral-voxtral-transcription-provider"
 
 describe("Mistral Voxtral transcription provider", () => {

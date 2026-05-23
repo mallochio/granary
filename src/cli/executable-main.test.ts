@@ -18,7 +18,7 @@ describe("createExecutableMain", () => {
   })
 
   test("injects OpenTUI renderer when stdout is a TTY", async () => {
-    let capturedRenderTui: any
+    let capturedRenderTui: unknown
     const main = createExecutableMain({
       env: { GRANARY_HOME: "/tmp/granary" },
       stdout: { write() {}, isTTY: true },

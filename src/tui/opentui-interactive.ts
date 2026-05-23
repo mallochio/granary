@@ -1,15 +1,15 @@
 import { createCliRenderer } from "@opentui/core"
 import type { KeyEvent } from "@opentui/core/lib/KeyHandler.js"
 
+import type { ChatScope } from "../chat-scope"
 import { GranaryTheme } from "./granary-tui-theme"
 import {
+  type InteractiveAction,
+  type InteractiveSessionState,
   createInitialMeetingSession,
   createInitialMeetingsListSession,
   reduceInteractiveSession,
-  type InteractiveAction,
-  type InteractiveSessionState,
 } from "./interactive-session"
-import type { ChatScope } from "../chat-scope"
 import type { ChatMessageLine } from "./meeting-app-model"
 import { parseChatSubmit } from "./parse-chat-submit"
 import { RichTuiShell } from "./rich-opentui-shell"
@@ -100,13 +100,11 @@ export async function runOpenTuiInteractive(deps: OpenTuiInteractiveDeps): Promi
     backgroundColor: GranaryTheme.bg,
     testing: deps.testing,
     onDestroy() {
-      resolveClose!()
+      resolveClose?.()
     },
   })
 
-  let shell!: RichTuiShell
-
-  const refresh = async () => {
+  const refresh = async (shell: RichTuiShell) => {
     const view = await deps.render(state, chatHistory)
     shell.update(
       { ...view, thinking: chatPending || view.thinking },
@@ -114,10 +112,10 @@ export async function runOpenTuiInteractive(deps: OpenTuiInteractiveDeps): Promi
     )
   }
 
-  shell = new RichTuiShell(renderer, renderer.root, {
+  const shell = new RichTuiShell(renderer, renderer.root, {
     onScreenTab: (screen) => {
       state = { ...state, screen, scrollOffset: 0, chatDraft: "" }
-      void refresh()
+      void refresh(shell)
     },
     onMeetingIndexChange: (index) => {
       state = { ...state, selectedMeetingIndex: index }
@@ -128,7 +126,7 @@ export async function runOpenTuiInteractive(deps: OpenTuiInteractiveDeps): Promi
         const meeting = refreshed[index]
         if (meeting) {
           state = createInitialMeetingSession(meeting.id, "overview")
-          await refresh()
+          await refresh(shell)
         }
       })()
     },
@@ -139,18 +137,18 @@ export async function runOpenTuiInteractive(deps: OpenTuiInteractiveDeps): Promi
         if (!query.trim()) return
         chatHistory.push({ role: "user", content: text })
         chatPending = true
-        await refresh()
+        await refresh(shell)
         chatHistory.push(
           await deps.onChatSubmit({ meetingId: state.meetingId, text: query, scope }),
         )
         chatPending = false
         shell.clearChatInput()
-        await refresh()
+        await refresh(shell)
       })()
     },
   })
 
-  await refresh()
+  await refresh(shell)
 
   const handleKey = async (event: KeyEvent) => {
     if (chatPending) return
@@ -176,14 +174,14 @@ export async function runOpenTuiInteractive(deps: OpenTuiInteractiveDeps): Promi
     if (sessionKey === "b" && state.mode === "meeting_detail") {
       const refreshed = await deps.listMeetings()
       state = createInitialMeetingsListSession(refreshed.length)
-      await refresh()
+      await refresh(shell)
       return
     }
 
     const digit = Number(sessionKey)
     if (state.mode === "meeting_detail" && digit >= 1 && digit <= 6) {
       state = { ...state, screen: screenAtTabIndex(digit - 1), scrollOffset: 0, chatDraft: "" }
-      await refresh()
+      await refresh(shell)
       return
     }
 
@@ -206,12 +204,12 @@ export async function runOpenTuiInteractive(deps: OpenTuiInteractiveDeps): Promi
     })
 
     if (action.type === "set_screen" && state.screen === "chat") {
-      await refresh()
+      await refresh(shell)
       shell.focusChat()
       return
     }
 
-    await refresh()
+    await refresh(shell)
   }
 
   renderer.keyInput.on("keypress", (event) => {

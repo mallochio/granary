@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
-import { resolveProcessProviders } from "./process-providers"
 import { createExtensionRegistry } from "../extension-api/extension-registry"
+import { resolveProcessProviders } from "./process-providers"
 
 describe("resolveProcessProviders", () => {
   test("selects process providers from the extension registry", async () => {

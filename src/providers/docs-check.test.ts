@@ -1,4 +1,4 @@
-import { describe, test, expect } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import { verifyDocs } from "./docs-check"
 
 describe("project docs", () => {

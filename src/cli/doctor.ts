@@ -1,7 +1,7 @@
-import type { ProviderConfig } from "./provider-config"
-import { resolveProviderConfig } from "./provider-config"
 import type { ExtensionRegistry } from "../extension-api/extension-registry"
 import { listRegisteredProviders } from "./doctor-providers"
+import type { ProviderConfig } from "./provider-config"
+import { resolveProviderConfig } from "./provider-config"
 
 export type DoctorCheck = { name: string; ok: boolean; required?: boolean }
 

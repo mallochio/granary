@@ -22,16 +22,8 @@ jobs:
       - name: Build CLI
         run: bun build --target=bun src/cli/index.ts --outdir /tmp/granary-build
 
-      - name: Lint (changed modules)
-        run: >-
-          bunx @biomejs/biome check
-          src/chat-scope.ts
-          src/cli/run-granary-chat.ts src/cli/runtime-chat.ts src/cli/granary-extended-commands.ts
-          src/cli/version.ts src/tui/ledger-decoration.ts src/tui/render-notes-markdown.ts
-          src/tui/rich-meeting-detail.ts src/tui/rich-tui-types.ts src/tui/rich-line.ts src/tui/parse-chat-submit.ts
-          src/meet-agent src/extension-api/extension-host.ts src/extension-api/meeting-events.ts
-          src/extension-api/discover-extensions.ts src/extension-api/load-extension-host.ts
-          src/cli/meet-commands.ts scripts/check-coverage.ts
+      - name: Lint
+        run: bun run lint
 
       - name: Test with coverage gate
         run: bun run test:coverage

@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, test } from "bun:test"
 import { Database } from "bun:sqlite"
+import { describe, expect, test } from "bun:test"
 import { SqliteMemoryStore } from "./sqlite-memory-store"
 
 describe("SqliteMemoryStore", () => {

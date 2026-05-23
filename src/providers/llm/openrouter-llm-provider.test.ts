@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test"
 
 import {
-  createOpenRouterLlmProvider,
   DEFAULT_OPENROUTER_MODEL,
+  createOpenRouterLlmProvider,
 } from "./openrouter-llm-provider"
 
 describe("openrouter LLM provider", () => {

@@ -1,5 +1,5 @@
-import type { SpeakerTranscript } from "../domain/transcript"
 import type { RawSocialSignal } from "../domain/social-signal"
+import type { SpeakerTranscript } from "../domain/transcript"
 import type { MeetingEventHandler, MeetingEventName, MeetingExporter } from "./meeting-events"
 
 export type SocialAnalysisProvider = {

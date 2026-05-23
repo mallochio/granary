@@ -1,20 +1,21 @@
 import { appendFile, mkdir, rm } from "node:fs/promises"
 import { join } from "node:path"
 
-import { buildExtractAudioCommand, buildSpeakerClipCommand } from "../utils/ffmpeg"
-import { planSpeakerVideoClips } from "./segment-speaker-video"
-import { DEFAULT_CLIP_PLANNING_CONFIG } from "./clip-planning-config"
-import { synthesizeTimeline } from "./synthesize-timeline"
+import type { ProcessFromStage } from "../cli/parse-process-args"
+import type { NormalizedSocialSignal, RawSocialSignal } from "../domain/social-signal"
+import type { SpeakerTranscript } from "../domain/transcript"
+import type { ExtensionHost } from "../extension-api/extension-host"
+import type { LlmCompletionInput, LlmCompletionResult } from "../extension-api/extension-registry"
+import { hybridMemorySearch } from "../memory/hybrid-search"
 import { extractMemoryDocuments } from "../memory/index-meeting-memory"
 import type { MeetingMemoryStore, MemorySearchResult } from "../memory/memory-store"
-import { buildProductionNotesPrompt } from "./generate-notes"
-import { hybridMemorySearch } from "../memory/hybrid-search"
-import { parseStructuredNotes } from "./structured-notes"
-import type { SpeakerTranscript } from "../domain/transcript"
-import type { NormalizedSocialSignal, RawSocialSignal } from "../domain/social-signal"
-import type { LlmCompletionInput, LlmCompletionResult } from "../extension-api/extension-registry"
 import type { MeetingMedia } from "../storage/meeting-media"
-import type { ProcessFromStage } from "../cli/parse-process-args"
+import { mergeSpeakersFromTranscript, updateMeetingIndex } from "../storage/update-meeting-index"
+import { buildExtractAudioCommand, buildSpeakerClipCommand } from "../utils/ffmpeg"
+import { analyzeSocialClips } from "./analyze-social-clips"
+import { DEFAULT_CLIP_PLANNING_CONFIG } from "./clip-planning-config"
+import type { ClipPlanningConfig } from "./clip-planning-config"
+import { buildProductionNotesPrompt } from "./generate-notes"
 import {
   artifactPaths,
   fileExists,
@@ -24,10 +25,9 @@ import {
   shouldRunTimeline,
   shouldRunTranscribe,
 } from "./process-stage-artifacts"
-import { analyzeSocialClips } from "./analyze-social-clips"
-import { mergeSpeakersFromTranscript, updateMeetingIndex } from "../storage/update-meeting-index"
-import type { ClipPlanningConfig } from "./clip-planning-config"
-import type { ExtensionHost } from "../extension-api/extension-host"
+import { planSpeakerVideoClips } from "./segment-speaker-video"
+import { parseStructuredNotes } from "./structured-notes"
+import { synthesizeTimeline } from "./synthesize-timeline"
 
 export async function processMeeting(input: {
   meetingPath: string

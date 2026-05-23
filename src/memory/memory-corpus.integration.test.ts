@@ -1,8 +1,8 @@
-import { describe, expect, test } from "bun:test"
 import { Database } from "bun:sqlite"
+import { describe, expect, test } from "bun:test"
 
-import { SqliteMemoryStore } from "./sqlite-memory-store"
 import { hybridMemorySearch } from "./hybrid-search"
+import { SqliteMemoryStore } from "./sqlite-memory-store"
 
 describe("memory corpus integration", () => {
   test("surfaces roadmap meeting over unrelated facilities meeting", async () => {

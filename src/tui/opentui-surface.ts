@@ -17,7 +17,7 @@ export function createOpenTuiRenderer(options?: {
       enableMouseMovement: false,
       testing: options?.testing,
       onDestroy() {
-        resolveClose!()
+        resolveClose?.()
       },
     })
 

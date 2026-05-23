@@ -1,11 +1,11 @@
-import type { TuiModel } from "./open-tui-app"
-import { renderTuiModelText } from "./open-tui-renderer"
 import {
+  type InteractiveSessionState,
   createInitialMeetingSession,
   reduceInteractiveSession,
-  type InteractiveSessionState,
 } from "./interactive-session"
 import type { ChatMessageLine } from "./meeting-app-model"
+import type { TuiModel } from "./open-tui-app"
+import { renderTuiModelText } from "./open-tui-renderer"
 
 export async function runInteractiveOpen(input: {
   keys: string[]
@@ -22,7 +22,7 @@ export async function runInteractiveOpen(input: {
   const paint = async () => {
     const model = await input.render(state, chatHistory)
     input.stdout.write("\u001b[2J\u001b[H")
-    input.stdout.write(renderTuiModelText(model) + "\n")
+    input.stdout.write(`${renderTuiModelText(model)}\n`)
   }
 
   await paint()
@@ -65,7 +65,7 @@ export async function runInteractiveOpenFromStdin(input: {
   const paint = async () => {
     const model = await input.render(state, chatHistory)
     input.stdout.write("\u001b[2J\u001b[H")
-    input.stdout.write(renderTuiModelText(model) + "\n")
+    input.stdout.write(`${renderTuiModelText(model)}\n`)
   }
 
   await paint()

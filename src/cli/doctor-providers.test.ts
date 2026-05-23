@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test"
 
 import { createExtensionRegistry } from "../extension-api/extension-registry"
-import { listRegisteredProviders } from "./doctor-providers"
 import demoExtension from "../extensions/demo"
+import { listRegisteredProviders } from "./doctor-providers"
 
 describe("listRegisteredProviders", () => {
   test("lists registered provider ids", async () => {

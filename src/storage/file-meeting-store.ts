@@ -1,10 +1,10 @@
 import { copyFile, mkdir, readdir } from "node:fs/promises"
 import { basename, join } from "node:path"
 
-import type { MeetingTimeline } from "../domain/timeline"
 import type { NormalizedSocialSignal } from "../domain/social-signal"
-import { inferMeetingMedia, type MeetingMedia } from "./meeting-media"
+import type { MeetingTimeline } from "../domain/timeline"
 import type { FfprobeRunner } from "../utils/ffprobe-runner"
+import { type MeetingMedia, inferMeetingMedia } from "./meeting-media"
 
 export type MeetingIndex = {
   id: string
@@ -43,12 +43,12 @@ export class FileMeetingStore {
     await copyFile(sourceMediaPath, originalPath)
 
     let durationMs: number | undefined
-    let formatName: string | undefined
+    let _formatName: string | undefined
     if (this.probeMedia) {
       try {
         const probe = await this.probeMedia(originalPath)
         durationMs = probe.durationMs
-        formatName = probe.formatName
+        _formatName = probe.formatName
       } catch {
         // ffprobe optional at import time
       }

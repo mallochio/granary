@@ -21,7 +21,7 @@ export function mmrRerank(
 
   while (selected.length < options.limit && remaining.length > 0) {
     let bestIndex = 0
-    let bestScore = -Infinity
+    let bestScore = Number.NEGATIVE_INFINITY
 
     for (let index = 0; index < remaining.length; index++) {
       const item = remaining[index]

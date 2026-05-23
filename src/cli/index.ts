@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
-import { buildGranaryRuntime } from "./granary-runtime"
 import { createExecutableMain } from "./executable-main"
+import { buildGranaryRuntime } from "./granary-runtime"
 
 const main = createExecutableMain({
   env: process.env,

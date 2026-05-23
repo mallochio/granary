@@ -1,6 +1,6 @@
-import type { SpeakerTranscript } from "../domain/transcript"
 import type { NormalizedSocialSignal } from "../domain/social-signal"
 import type { MeetingTimeline, MeetingTimelineEvent } from "../domain/timeline"
+import type { SpeakerTranscript } from "../domain/transcript"
 import { attachSignalsToTranscriptRows } from "./attach-transcript-signals"
 
 export function synthesizeTimeline(input: {

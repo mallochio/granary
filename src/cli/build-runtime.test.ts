@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { mkdtemp, rm } from "node:fs/promises"
-import { join } from "node:path"
 import { tmpdir } from "node:os"
+import { join } from "node:path"
 
-import { buildDefaultRuntime } from "./build-runtime"
 import { FileMeetingStore } from "../storage/file-meeting-store"
+import { buildDefaultRuntime } from "./build-runtime"
 
 describe("buildDefaultRuntime", () => {
   let tempDir = ""

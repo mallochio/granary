@@ -8,7 +8,7 @@ export async function chatWithMeeting(input: {
   question: string
   llmProvider: { complete(prompt: string): Promise<{ text: string }> }
 }): Promise<string> {
-  const meeting = await Bun.file(join(input.meetingPath, "meeting.json")).json()
+  const _meeting = await Bun.file(join(input.meetingPath, "meeting.json")).json()
   const transcript = await Bun.file(join(input.meetingPath, "analysis", "transcript.normalized.json")).json()
   const timeline = await Bun.file(join(input.meetingPath, "analysis", "timeline.json")).json()
 

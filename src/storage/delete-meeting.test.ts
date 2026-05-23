@@ -1,11 +1,11 @@
-import { afterEach, describe, expect, test } from "bun:test"
 import { Database } from "bun:sqlite"
+import { afterEach, describe, expect, test } from "bun:test"
 import { mkdir, mkdtemp, rm } from "node:fs/promises"
-import { join } from "node:path"
 import { tmpdir } from "node:os"
+import { join } from "node:path"
 
-import { deleteMeeting } from "./delete-meeting"
 import { SqliteMemoryStore } from "../memory/sqlite-memory-store"
+import { deleteMeeting } from "./delete-meeting"
 
 describe("deleteMeeting", () => {
   let tempDir = ""

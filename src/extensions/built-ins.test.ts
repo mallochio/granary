@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test"
 
-import { builtInExtensions } from "./built-ins"
 import { createExtensionRegistry } from "../extension-api/extension-registry"
 import { loadExtensions } from "../extension-api/load-extensions"
+import { builtInExtensions } from "./built-ins"
 
 describe("builtInExtensions", () => {
   test("includes demo and interhuman extensions", async () => {

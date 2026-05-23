@@ -1,5 +1,5 @@
-import { join } from "node:path"
 import { mkdir } from "node:fs/promises"
+import { join } from "node:path"
 import type { RecordingDevice, RecordingProvider, StartRecordingInput } from "./recording-provider"
 
 export function createFfmpegRecordingProvider(input: {

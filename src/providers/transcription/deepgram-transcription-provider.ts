@@ -1,5 +1,5 @@
-import type { TranscriptionProvider } from "../../extension-api/extension-registry"
 import type { SpeakerTranscript } from "../../domain/transcript"
+import type { TranscriptionProvider } from "../../extension-api/extension-registry"
 
 export function createDeepgramTranscriptionProvider(input: {
   apiKey: string

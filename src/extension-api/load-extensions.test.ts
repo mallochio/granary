@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
-import { loadExtensions } from "./load-extensions"
 import { createExtensionRegistry } from "./extension-registry"
+import { loadExtensions } from "./load-extensions"
 
 describe("loadExtensions", () => {
   test("loads built-in extensions into the registry in order", async () => {

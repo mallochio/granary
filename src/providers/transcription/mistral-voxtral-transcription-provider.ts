@@ -1,10 +1,10 @@
-import { basename } from "node:path"
 import { readFile } from "node:fs/promises"
+import { basename } from "node:path"
 
 import type { TranscriptionProvider } from "../../extension-api/extension-registry"
 import {
-  mapMistralTranscriptionToSpeakerTranscript,
   type MistralTranscriptionResponse,
+  mapMistralTranscriptionToSpeakerTranscript,
 } from "./map-mistral-transcript"
 
 export const DEFAULT_VOXTRAL_MODEL = "voxtral-mini-latest"

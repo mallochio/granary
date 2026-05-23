@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { mkdtemp, rm } from "node:fs/promises"
-import { join } from "node:path"
 import { tmpdir } from "node:os"
+import { join } from "node:path"
 
+import type { MeetingTimelineEvent } from "../domain/timeline"
+import type { MemoryDocument } from "../memory/memory-store"
 import { processMeeting } from "./process-meeting"
 
 describe("processMeeting", () => {
@@ -15,7 +17,7 @@ describe("processMeeting", () => {
     await Bun.write(join(meetingPath, "media", "original.mp4"), "video")
     await Bun.write(join(meetingPath, "meeting.json"), JSON.stringify({ id: "m1", title: "Planning", localPath: meetingPath, speakers: [] }))
 
-    let storedDocs: any[] = []
+    let storedDocs: MemoryDocument[] = []
 
     await processMeeting({
       meetingPath,
@@ -35,7 +37,7 @@ describe("processMeeting", () => {
     const structuredNotes = await Bun.file(join(meetingPath, "analysis", "notes.structured.json")).json()
     expect(structuredNotes.sections[0].kind).toBe("summary")
     const timeline = await Bun.file(join(meetingPath, "analysis", "timeline.json")).json()
-    expect(timeline.events.some((event: any) => event.type === "note" && event.section === "summary")).toBe(true)
+    expect(timeline.events.some((event: MeetingTimelineEvent) => event.type === "note" && event.section === "summary")).toBe(true)
     expect(storedDocs.length).toBeGreaterThan(0)
     expect(storedDocs[0].kind).toBe("transcript_segment")
   })

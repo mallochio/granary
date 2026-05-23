@@ -1,14 +1,14 @@
 import { join } from "node:path"
 
-import type { ExtensionRegistry } from "../extension-api/extension-registry"
+import { loadGranaryConfig } from "../config/granary-config"
 import type { ExtensionHost } from "../extension-api/extension-host"
+import type { ExtensionRegistry } from "../extension-api/extension-registry"
+import type { MeetingMemoryStore } from "../memory/memory-store"
+import { DEFAULT_CLIP_PLANNING_CONFIG } from "../pipeline/clip-planning-config"
 import { processMeeting } from "../pipeline/process-meeting"
+import { parseProcessArgs } from "./parse-process-args"
 import { resolveProcessProviders } from "./process-providers"
 import type { ProviderConfig } from "./provider-config"
-import type { MeetingMemoryStore } from "../memory/memory-store"
-import { parseProcessArgs } from "./parse-process-args"
-import { loadGranaryConfig } from "../config/granary-config"
-import { DEFAULT_CLIP_PLANNING_CONFIG } from "../pipeline/clip-planning-config"
 
 type RunCliOptions = {
   granaryHome: string

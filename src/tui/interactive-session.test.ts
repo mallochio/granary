@@ -1,15 +1,15 @@
 import { describe, expect, test } from "bun:test"
 
 import {
+  type InteractiveSessionState,
   createInitialMeetingSession,
   createInitialMeetingsListSession,
   reduceInteractiveSession,
-  type InteractiveSessionState,
 } from "./interactive-session"
 
 describe("interactive session", () => {
   test("j/k scroll transcript lines", () => {
-    let state = createInitialMeetingSession("m1", "transcript")
+    const state = createInitialMeetingSession("m1", "transcript")
     const down = reduceInteractiveSession(state, "j")
     expect(down.state.scrollOffset).toBe(1)
     const up = reduceInteractiveSession(down.state, "k")
@@ -42,7 +42,7 @@ describe("interactive session", () => {
   })
 
   test("enter in chat mode submits draft", () => {
-    let state: InteractiveSessionState = {
+    const state: InteractiveSessionState = {
       ...createInitialMeetingSession("m1", "chat"),
       chatDraft: "What was decided?",
     }

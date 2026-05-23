@@ -1,5 +1,5 @@
-import { runMain } from "./main"
 import { createExecutableRuntimeConfig } from "./executable-runtime"
+import { runMain } from "./main"
 
 export function createExecutableMain(input: {
   env: Record<string, string | undefined>

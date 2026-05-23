@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
+import type { MeetingArtifacts, MeetingIndex } from "../storage/file-meeting-store"
 import { createProcessedMeetingTuiModel } from "./processed-meeting-tui-model"
-import type { MeetingIndex, MeetingArtifacts } from "../storage/file-meeting-store"
 
 describe("createProcessedMeetingTuiModel", () => {
   test("renders transcript rows with social badges and notes", () => {

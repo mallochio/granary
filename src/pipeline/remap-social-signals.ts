@@ -1,4 +1,4 @@
-import type { RawSocialSignal, NormalizedSocialSignal } from "../domain/social-signal"
+import type { NormalizedSocialSignal, RawSocialSignal } from "../domain/social-signal"
 
 export function remapClipSignalsToMeeting(input: {
   clipId: string

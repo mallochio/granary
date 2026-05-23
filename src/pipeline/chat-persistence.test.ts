@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { mkdir, mkdtemp, rm } from "node:fs/promises"
-import { join } from "node:path"
 import { tmpdir } from "node:os"
+import { join } from "node:path"
 
 import { chatWithMeeting } from "./chat-persistence"
 
@@ -34,7 +34,7 @@ describe("chat persistence", () => {
     ]))
 
     const llmProvider = {
-      async complete(prompt: string) {
+      async complete(_prompt: string) {
         return { text: "The team discussed the launch window at 00:01." }
       },
     }

@@ -1,6 +1,6 @@
 import { BoxRenderable, TextRenderable } from "@opentui/core"
-import type { CliRenderer } from "@opentui/core/renderer.js"
 import type { Renderable } from "@opentui/core/Renderable.js"
+import type { CliRenderer } from "@opentui/core/renderer.js"
 import type { TuiModel } from "./open-tui-app"
 
 export function clearRenderableChildren(parent: Renderable): void {

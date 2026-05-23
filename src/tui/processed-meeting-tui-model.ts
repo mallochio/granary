@@ -1,6 +1,6 @@
-import type { TuiModel } from "./open-tui-app"
-import type { MeetingIndex, MeetingArtifacts } from "../storage/file-meeting-store"
 import type { NoteTimelineEvent, SocialSignalTimelineEvent, TranscriptTimelineEvent } from "../domain/timeline"
+import type { MeetingArtifacts, MeetingIndex } from "../storage/file-meeting-store"
+import type { TuiModel } from "./open-tui-app"
 
 export function createProcessedMeetingTuiModel(input: {
   meeting: MeetingIndex

@@ -6,8 +6,8 @@ import {
   TextRenderable,
 } from "@opentui/core"
 import { dim, fg, t } from "@opentui/core"
-import type { CliRenderer } from "@opentui/core/renderer.js"
 import type { Renderable } from "@opentui/core/Renderable.js"
+import type { CliRenderer } from "@opentui/core/renderer.js"
 
 import { GranaryTheme } from "./granary-tui-theme"
 import type { RichTuiView } from "./rich-tui-view"

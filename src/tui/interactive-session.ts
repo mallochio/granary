@@ -1,6 +1,6 @@
 import type { ChatScope } from "../chat-scope"
 import type { MeetingScreen } from "./meeting-app-model"
-import { getNextMeetingScreen, MEETING_SCREEN_ORDER } from "./meeting-app-model"
+import { MEETING_SCREEN_ORDER, getNextMeetingScreen } from "./meeting-app-model"
 
 export type InteractiveAction =
   | { type: "none" }
@@ -86,7 +86,8 @@ export function reduceInteractiveSession(
 
   const digit = Number(normalized)
   if (digit >= 1 && digit <= MEETING_SCREEN_ORDER.length) {
-    const screen = MEETING_SCREEN_ORDER[digit - 1]!
+    const screen = MEETING_SCREEN_ORDER[digit - 1]
+    if (!screen) return { state, action: { type: "none" } }
     return {
       state: { ...state, screen, scrollOffset: 0 },
       action: { type: "set_screen", screen },

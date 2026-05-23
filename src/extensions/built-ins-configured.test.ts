@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test"
 
-import { createBuiltInExtensions } from "./built-ins"
 import { createExtensionRegistry } from "../extension-api/extension-registry"
 import { loadExtensions } from "../extension-api/load-extensions"
+import { createBuiltInExtensions } from "./built-ins"
 
 describe("createBuiltInExtensions", () => {
   test("uses real Interhuman provider when API key and dependencies are supplied", async () => {
-    const requests: any[] = []
+    const requests: { url: string; init: RequestInit }[] = []
     const registry = createExtensionRegistry()
 
     await loadExtensions(registry, createBuiltInExtensions({
@@ -20,11 +20,11 @@ describe("createBuiltInExtensions", () => {
 
     await registry.socialAnalysisProviders.get("interhuman")?.analyzeClip("clip.mp4")
 
-    expect(requests[0].init.headers["Authorization"]).toBe("Bearer key")
+    expect(requests[0].init.headers.Authorization).toBe("Bearer key")
   })
 
   test("uses real OpenRouter provider when API key is supplied", async () => {
-    const requests: any[] = []
+    const requests: { url: string; init: RequestInit }[] = []
     const registry = createExtensionRegistry()
 
     await loadExtensions(registry, createBuiltInExtensions({
@@ -38,9 +38,9 @@ describe("createBuiltInExtensions", () => {
 
     const provider = registry.llmProviders.get("openrouter")
     expect(provider).toBeDefined()
-    await provider!.complete({ prompt: "hello" })
+    await provider?.complete({ prompt: "hello" })
 
-    expect(requests[0].init.headers["Authorization"]).toBe("Bearer or-key")
+    expect(requests[0].init.headers.Authorization).toBe("Bearer or-key")
     expect(JSON.parse(requests[0].init.body).model).toBe("custom-model")
   })
 
@@ -62,7 +62,7 @@ describe("createBuiltInExtensions", () => {
     const provider = registry.transcriptionProviders.get("mistral")
     expect(provider).toBeDefined()
 
-    const result = await provider!.transcribe("audio.wav")
+    const result = await provider?.transcribe("audio.wav")
     expect(requests).toBe(1)
     expect(result.segments[0].text).toBe("Hello")
   })

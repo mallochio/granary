@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { shouldRunExtractAudio, shouldRunTranscribe, shouldRunSocial, shouldRunNotes, shouldRunTimeline } from "./process-stage-artifacts"
+import { shouldRunExtractAudio, shouldRunNotes, shouldRunSocial, shouldRunTimeline, shouldRunTranscribe } from "./process-stage-artifacts"
 
 describe("process resume matrix", () => {
   test("from transcribing skips audio extract", () => {

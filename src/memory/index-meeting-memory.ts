@@ -1,6 +1,6 @@
-import type { MemoryDocument } from "./memory-store"
-import type { SpeakerTranscript } from "../domain/transcript"
 import type { NormalizedSocialSignal } from "../domain/social-signal"
+import type { SpeakerTranscript } from "../domain/transcript"
+import type { MemoryDocument } from "./memory-store"
 
 export function extractMemoryDocuments(input: {
   meetingId: string

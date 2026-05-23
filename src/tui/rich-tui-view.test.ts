@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { createInitialMeetingSession, createInitialMeetingsListSession } from "./interactive-session"
+import { createInitialMeetingsListSession } from "./interactive-session"
 import { buildRichMeetingDetailView, buildRichMeetingsListView, buildRichTuiViewFromSession } from "./rich-tui-view"
 
 describe("rich-tui-view", () => {

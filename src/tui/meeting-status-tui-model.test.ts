@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
-import { createMeetingStatusTuiModel } from "./meeting-status-tui-model"
 import type { MeetingIndex } from "../storage/file-meeting-store"
+import { createMeetingStatusTuiModel } from "./meeting-status-tui-model"
 
 describe("createMeetingStatusTuiModel", () => {
   test("renders imported meeting state", () => {

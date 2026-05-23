@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
-import { applyInteractiveAction, keyEventToSessionKey } from "./opentui-interactive"
 import { createInitialMeetingsListSession } from "./interactive-session"
+import { applyInteractiveAction, keyEventToSessionKey } from "./opentui-interactive"
 
 describe("keyEventToSessionKey", () => {
   test("maps navigation and letter keys", () => {

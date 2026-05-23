@@ -1,5 +1,5 @@
-import type { TuiModel } from "./open-tui-app"
 import type { MeetingIndex } from "../storage/file-meeting-store"
+import type { TuiModel } from "./open-tui-app"
 
 export function createMeetingStatusTuiModel(input: {
   meeting: MeetingIndex

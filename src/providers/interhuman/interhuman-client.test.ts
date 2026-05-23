@@ -4,7 +4,7 @@ import { InterhumanClient } from "./interhuman-client"
 
 describe("InterhumanClient", () => {
   test("uploads a clip with bearer authentication and normalizes signals", async () => {
-    const requests: any[] = []
+    const requests: { url: string; init: RequestInit }[] = []
     const client = new InterhumanClient({
       apiKey: "test-key",
       fetch: async (url, init) => {
@@ -26,7 +26,7 @@ describe("InterhumanClient", () => {
 
     const result = await client.analyzeClip("clip.mp4")
 
-    expect(requests[0].init.headers["Authorization"]).toBe("Bearer test-key")
+    expect(requests[0].init.headers.Authorization).toBe("Bearer test-key")
     expect(result.signals).toEqual([{ 
       signal: "hesitation", 
       startMs: 1000, 

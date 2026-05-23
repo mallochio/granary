@@ -1,4 +1,4 @@
-import type { SocialSignalProbability, SocialSignalModality } from "./social-signal"
+import type { SocialSignalModality, SocialSignalProbability } from "./social-signal"
 
 export type TimelineEventBase = {
   id: string

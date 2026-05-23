@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test"
 
-import { createInterhumanExtension } from "./index"
 import { createExtensionRegistry } from "../../extension-api/extension-registry"
+import { createInterhumanExtension } from "./index"
 
 describe("createInterhumanExtension", () => {
   test("registers an Interhuman-backed provider when given client dependencies", async () => {
-    const requests: any[] = []
+    const requests: { url: string; init: RequestInit }[] = []
     const registry = createExtensionRegistry()
 
     await registry.load(createInterhumanExtension({
@@ -19,7 +19,7 @@ describe("createInterhumanExtension", () => {
 
     const result = await registry.socialAnalysisProviders.get("interhuman")?.analyzeClip("clip.mp4")
 
-    expect(requests[0].init.headers["Authorization"]).toBe("Bearer test-key")
+    expect(requests[0].init.headers.Authorization).toBe("Bearer test-key")
     expect(result?.signals).toEqual([{ signal: "hesitation", startMs: 1000, endMs: 2000, probability: "high", rationale: undefined, modality: undefined }])
   })
 })

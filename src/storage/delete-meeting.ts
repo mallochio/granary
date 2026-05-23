@@ -1,6 +1,6 @@
+import { Database } from "bun:sqlite"
 import { rm } from "node:fs/promises"
 import { join } from "node:path"
-import { Database } from "bun:sqlite"
 
 export async function deleteMeeting(input: { granaryHome: string; meetingId: string }): Promise<void> {
   const dbPath = join(input.granaryHome, "memory.db")
