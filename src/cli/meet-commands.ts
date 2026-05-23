@@ -1,11 +1,10 @@
-import { Database } from "bun:sqlite"
-import { join } from "node:path"
 
+
+import { startMeetingCapture, stopMeetingCapture } from "../daemon/capture-control"
 import type { ExtensionHost } from "../extension-api/extension-host"
 import type { ExtensionRegistry } from "../extension-api/extension-registry"
 import { getActiveMeetSession } from "../meet-agent/active-meet-store"
 import { parseCalendarEvents, upcomingMeetings } from "../meet-agent/calendar-source"
-import { startMeetingCapture, stopMeetingCapture } from "../daemon/capture-control"
 import type { MeetingMemoryStore } from "../memory/memory-store"
 import type { ProviderConfig } from "./provider-config"
 

@@ -2,15 +2,15 @@ import { Database } from "bun:sqlite"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 
+import { resolveProviderConfig } from "../cli/provider-config"
+import { runCli } from "../cli/run-cli"
+import { createShellCommandRunner } from "../cli/shell-command-runner"
 import { loadExtensionHost } from "../extension-api/load-extension-host"
 import { clearActiveMeetSession, getActiveMeetSession, setActiveMeetSession } from "../meet-agent/active-meet-store"
 import { createCaptureSession, startCaptureSession, stopCaptureSession } from "../meet-agent/capture-session"
 import { finalizeCapturedMeeting } from "../meet-agent/finish-capture"
 import { SqliteMemoryStore } from "../memory/sqlite-memory-store"
 import { updateMeetingIndex } from "../storage/update-meeting-index"
-import { resolveProviderConfig } from "../cli/provider-config"
-import { runCli } from "../cli/run-cli"
-import { createShellCommandRunner } from "../cli/shell-command-runner"
 import { clearActiveCapture, writeActiveCapture } from "./active-capture-file"
 
 export async function startMeetingCapture(input: {

@@ -1,4 +1,4 @@
-import { dim, fg, t, type StyledText } from "@opentui/core"
+import { type StyledText, dim, fg, t } from "@opentui/core"
 
 import { GranaryTheme } from "./granary-tui-theme"
 

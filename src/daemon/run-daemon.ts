@@ -1,6 +1,6 @@
 import { loadGranaryConfig } from "../config/granary-config"
-import { loadConferenceEvents } from "./agenda"
 import { readActiveCapture } from "./active-capture-file"
+import { loadConferenceEvents } from "./agenda"
 import { stopMeetingCapture } from "./capture-control"
 import { daemonPidPath, readDaemonState, writeDaemonState } from "./daemon-state"
 import { startIpcServer, stopIpcServer } from "./ipc-server"

@@ -3,8 +3,8 @@ import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import type { MemoryDocument } from "../memory/memory-store"
 import type { MeetingTimelineEvent } from "../domain/timeline"
+import type { MemoryDocument } from "../memory/memory-store"
 import { processMeeting } from "./process-meeting"
 
 describe("processMeeting", () => {

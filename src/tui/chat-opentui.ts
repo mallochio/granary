@@ -9,8 +9,8 @@ import { createCliRenderer } from "@opentui/core"
 import { dim, fg, t } from "@opentui/core"
 
 import type { ChatScope } from "../chat-scope"
-import type { ChatMessageLine } from "./meeting-app-model"
 import { GranaryTheme } from "./granary-tui-theme"
+import type { ChatMessageLine } from "./meeting-app-model"
 import { clearRenderableChildren } from "./opentui-mount"
 import { parseChatSubmit } from "./parse-chat-submit"
 

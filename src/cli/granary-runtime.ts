@@ -10,12 +10,12 @@ import { computeProcessingProgress, formatProcessingProgress } from "../pipeline
 import { deleteMeeting } from "../storage/delete-meeting"
 import { FileMeetingStore } from "../storage/file-meeting-store"
 import { renameSpeakerAcrossArtifacts } from "../storage/rename-speaker-artifacts"
+import { runChatOpenTui } from "../tui/chat-opentui"
 import { type MeetingScreen, createMeetingAppModel } from "../tui/meeting-app-model"
 import { createTuiModel } from "../tui/open-tui-app"
 import { renderTuiModelText } from "../tui/open-tui-renderer"
 import { runOpenTuiInteractive } from "../tui/opentui-interactive"
 import { buildRichTuiViewFromSession } from "../tui/rich-tui-view"
-import { runChatOpenTui } from "../tui/chat-opentui"
 import { createFfprobeRunner } from "../utils/ffprobe-runner"
 import {
   runDaemonCommand,

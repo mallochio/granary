@@ -1,6 +1,6 @@
-import { join } from "node:path"
-import { appendFile } from "node:fs/promises"
 import { Database } from "bun:sqlite"
+import { appendFile } from "node:fs/promises"
+import { join } from "node:path"
 
 import type { ChatScope } from "../chat-scope"
 import type { LlmProvider } from "../extension-api/extension-registry"
