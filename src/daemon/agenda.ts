@@ -12,6 +12,7 @@ export type AgendaEvent = {
   startsInMs: number
   status: EventDecision
   conferenceUrl?: string
+  snoozeUntil?: string
 }
 
 export type AgendaResponse = {
@@ -40,15 +41,19 @@ export async function buildAgenda(input: {
     }
   }
 
-  const events: AgendaEvent[] = calendarEvents.slice(0, 8).map((event) => ({
-    id: event.id,
-    title: event.title,
-    startAt: event.startAt.toISOString(),
-    endAt: event.endAt.toISOString(),
-    startsInMs: event.startAt.getTime() - now.getTime(),
-    status: state.events[event.id]?.status ?? "pending",
-    conferenceUrl: event.conferenceUrl,
-  }))
+  const events: AgendaEvent[] = calendarEvents.slice(0, 8).map((event) => {
+    const eventState = state.events[event.id]
+    return {
+      id: event.id,
+      title: event.title,
+      startAt: event.startAt.toISOString(),
+      endAt: event.endAt.toISOString(),
+      startsInMs: event.startAt.getTime() - now.getTime(),
+      status: eventState?.status ?? "pending",
+      conferenceUrl: event.conferenceUrl,
+      snoozeUntil: eventState?.snoozeUntil,
+    }
+  })
 
   return {
     recording: input.recording,

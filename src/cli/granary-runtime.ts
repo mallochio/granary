@@ -21,6 +21,7 @@ import {
   runDaemonCommand,
   runDaemonRecordCommand,
   runSkipCommand,
+  runSnoozeCommand,
   runStatusCommand,
   runStopCommand,
 } from "./daemon-commands"
@@ -123,8 +124,12 @@ export function buildGranaryRuntime(input: {
     status: () => runStatusCommand({ granaryHome: input.granaryHome, stdout: input.stdout }),
     daemon: (args) => runDaemonCommand({ granaryHome: input.granaryHome, env: input.env, args, stdout: input.stdout }),
     skip: (args) => runSkipCommand({ granaryHome: input.granaryHome, args, stdout: input.stdout }),
+    snooze: (args) => runSnoozeCommand({ granaryHome: input.granaryHome, args, stdout: input.stdout }),
     stop: () => runStopCommand({ granaryHome: input.granaryHome, stdout: input.stdout }),
-    browse: runInteractiveTui,
+    browse: async (args) => {
+      input.stdout.write("Note: granary browse is the legacy meeting TUI. Use granary chat --tui for chat.\n")
+      return runInteractiveTui(args)
+    },
     runTui: runInteractiveTui,
     open: openText,
     async runCli(args, options) {

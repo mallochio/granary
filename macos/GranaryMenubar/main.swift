@@ -4,11 +4,13 @@ struct IpcRequest: Codable {
     let op: String
     let eventId: String?
     let title: String?
+    let minutes: Int?
 
-    init(op: String, eventId: String? = nil, title: String? = nil) {
+    init(op: String, eventId: String? = nil, title: String? = nil, minutes: Int? = nil) {
         self.op = op
         self.eventId = eventId
         self.title = title
+        self.minutes = minutes
     }
 }
 
@@ -74,14 +76,19 @@ func daemonRequest(_ request: IpcRequest) -> IpcResponse? {
         _ = Darwin.write(socket, raw.baseAddress!, writeData.count)
     }
 
-    var buffer = [UInt8](repeating: 0, count: 4096)
-    let bytesRead = Darwin.read(socket, &buffer, buffer.count)
-    if bytesRead > 0 {
-        readBuffer.append(buffer, count: bytesRead)
-        if let line = String(data: readBuffer, encoding: .utf8)?.split(separator: "\n").first,
-           let json = line.data(using: .utf8) {
-            result = try? JSONDecoder().decode(IpcResponse.self, from: json)
+    var foundNewline = false
+    while !foundNewline {
+        var chunk = [UInt8](repeating: 0, count: 4096)
+        let bytesRead = Darwin.read(socket, &chunk, chunk.count)
+        if bytesRead <= 0 { break }
+        readBuffer.append(chunk, count: bytesRead)
+        if readBuffer.contains(UInt8(ascii: "\n")) {
+            foundNewline = true
         }
+    }
+    if let line = String(data: readBuffer, encoding: .utf8)?.split(separator: "\n").first,
+       let json = line.data(using: .utf8) {
+        result = try? JSONDecoder().decode(IpcResponse.self, from: json)
     }
     return result
 }
@@ -145,6 +152,10 @@ final class MenubarController: NSObject {
                     skip.representedObject = event.id
                     skip.target = self
                     menu.addItem(skip)
+                    let snooze = NSMenuItem(title: "  Snooze 10m", action: #selector(snoozeEvent(_:)), keyEquivalent: "")
+                    snooze.representedObject = event.id
+                    snooze.target = self
+                    menu.addItem(snooze)
                 }
             }
             menu.addItem(NSMenuItem.separator())
@@ -174,6 +185,12 @@ final class MenubarController: NSObject {
     @objc private func skipEvent(_ sender: NSMenuItem) {
         guard let eventId = sender.representedObject as? String else { return }
         _ = daemonRequest(IpcRequest(op: "skip", eventId: eventId))
+        rebuildMenu()
+    }
+
+    @objc private func snoozeEvent(_ sender: NSMenuItem) {
+        guard let eventId = sender.representedObject as? String else { return }
+        _ = daemonRequest(IpcRequest(op: "snooze", eventId: eventId, minutes: 10))
         rebuildMenu()
     }
 

@@ -42,6 +42,14 @@ export function defaultGranaryConfig(granaryHome: string): Required<GranaryConfi
       maxClipDurationMs: DEFAULT_CLIP_PLANNING_CONFIG.maxClipDurationMs,
     },
     llm: { provider: "openrouter", model: DEFAULT_OPENROUTER_MODEL },
+    daemon: {
+      calendarIcsUrl: "",
+      leadMinutes: 2,
+      autoRecord: "prompt" as const,
+      captureVideo: false,
+      pollIntervalMs: 60_000,
+      agendaHorizonHours: 24,
+    },
   }
 }
 

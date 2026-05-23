@@ -75,6 +75,21 @@ function parseIcsDate(value: string): Date {
     const second = Number(value.slice(13, 15))
     return new Date(Date.UTC(year, month, day, hour, minute, second))
   }
+  if (value.length === 15 && value.includes("T")) {
+    const year = Number(value.slice(0, 4))
+    const month = Number(value.slice(4, 6)) - 1
+    const day = Number(value.slice(6, 8))
+    const hour = Number(value.slice(9, 11))
+    const minute = Number(value.slice(11, 13))
+    const second = Number(value.slice(13, 15))
+    return new Date(year, month, day, hour, minute, second)
+  }
+  if (value.length === 8) {
+    const year = Number(value.slice(0, 4))
+    const month = Number(value.slice(4, 6)) - 1
+    const day = Number(value.slice(6, 8))
+    return new Date(year, month, day)
+  }
   return new Date(value)
 }
 

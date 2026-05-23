@@ -1,3 +1,15 @@
+/**
+ * Legacy full runtime for test compatibility.
+ *
+ * This duplicates many handlers from granary-runtime.ts.
+ * Prefer using buildGranaryRuntime for all production paths.
+ * This file exists only to support legacy test harnesses that
+ * need stdin-interactive open and other pre-v0.2 features.
+ *
+ * TODO (M5): Extract shared helpers into a common module and
+ * reduce this file to thin wrappers over buildGranaryRuntime.
+ */
+
 import { spawn, spawnSync } from "node:child_process"
 import { appendFile } from "node:fs/promises"
 import { join } from "node:path"

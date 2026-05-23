@@ -7,6 +7,7 @@ export function buildCliRuntime(input: {
   status?: () => Promise<{ exitCode: number }>
   daemon?: (args: string[]) => Promise<{ exitCode: number }>
   skip?: (args: string[]) => Promise<{ exitCode: number }>
+  snooze?: (args: string[]) => Promise<{ exitCode: number }>
   stop?: () => Promise<{ exitCode: number }>
   open?: (args: string[]) => Promise<{ exitCode: number }>
   importMedia?: (args: string[]) => Promise<{ exitCode: number }>
@@ -31,6 +32,7 @@ export function buildCliRuntime(input: {
       if (args[0] === "daemon" && input.daemon) return input.daemon(args)
       if (args[0] === "status" && input.status) return input.status()
       if (args[0] === "skip" && input.skip) return input.skip(args)
+      if (args[0] === "snooze" && input.snooze) return input.snooze(args)
       if (args[0] === "stop" && input.stop) return input.stop()
       if (args[0] === "browse" && input.browse) return input.browse(args)
       if (args[0] === "process") return input.runCli(args, { granaryHome: input.granaryHome })

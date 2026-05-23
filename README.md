@@ -26,13 +26,22 @@ granary version
 **macOS menubar + daemon:**
 
 ```bash
-granary config set daemon.calendar_ics_url "<your-google-calendar-private-ics-url>"
+granary config set daemon.calendarIcsUrl "<your-google-calendar-private-ics-url>"
 granary daemon install          # launchd background agent
+                                # set GRANARY_BINARY=/path/to/granary for compiled binary installs
 bash scripts/build-granary-menubar.sh   # GranaryMenubar.app → dist/
 open dist/GranaryMenubar.app
 ```
 
 While recording, use the **system microphone indicator**. Stop from the menubar or `granary stop`.
+
+**Daemon auto-record modes** (`daemon.autoRecord` in config):
+
+| Mode | Behavior |
+|------|----------|
+| `prompt` (default) | Daemon polls calendar but does not auto-record; use the menubar to Record or Skip per event |
+| `on` | Daemon auto-starts recording when a conference event begins |
+| `off` | Daemon polls calendar only; no capture or prompts |
 
 ## Quick start (imported media)
 
@@ -54,6 +63,7 @@ Configure providers: copy `.env.example` → `~/.granary/.env`. Full reference: 
 | `granary chat` / `chat --all` | One-shot Q&A |
 | `granary daemon run\|install\|stop` | Background calendar + capture agent |
 | `granary record` / `granary stop` / `granary skip <event-id>` | IPC to daemon |
+| `granary snooze <event-id> [minutes]` | Snooze calendar event (default 10m) |
 | `granary import` / `process` / `list` / `delete` | Meeting library |
 | `granary memory search` | Hybrid FTS + embedding search |
 | `granary logs` / `export` / `doctor` / `version` | Ops + setup |

@@ -82,8 +82,22 @@ async function dispatch(host: DaemonHost, request: IpcRequest) {
       return { ok: true as const, meetingId: result.meetingId, agenda: await currentAgenda(host) }
     }
     if (request.op === "skip") {
+      if (!request.eventId) {
+        return { ok: false as const, error: "missing eventId" }
+      }
       const state = await readDaemonState(host.granaryHome)
       state.events[request.eventId] = { status: "skipped" }
+      await writeDaemonState(host.granaryHome, state)
+      return { ok: true as const, agenda: await currentAgenda(host) }
+    }
+    if (request.op === "snooze") {
+      if (!request.eventId) {
+        return { ok: false as const, error: "missing eventId" }
+      }
+      const minutes = request.minutes ?? 10
+      const snoozeUntil = new Date(Date.now() + minutes * 60_000).toISOString()
+      const state = await readDaemonState(host.granaryHome)
+      state.events[request.eventId] = { status: "pending", snoozeUntil }
       await writeDaemonState(host.granaryHome, state)
       return { ok: true as const, agenda: await currentAgenda(host) }
     }

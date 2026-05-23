@@ -115,9 +115,15 @@ export async function runChatOpenTui(deps: ChatTuiDeps): Promise<number> {
   chatHistory.push({ role: "user", content: text })
     chatPending = true
     await refresh()
-    chatHistory.push(await deps.onSubmit({ meetingId: scope === "meeting" ? meetingId : undefined, text: query, scope }))
-    chatPending = false
-    await refresh()
+    try {
+      chatHistory.push(await deps.onSubmit({ meetingId: scope === "meeting" ? meetingId : undefined, text: query, scope }))
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      chatHistory.push({ role: "assistant", content: `Error: ${msg}` })
+    } finally {
+      chatPending = false
+      await refresh()
+    }
   })
 
   await refresh()

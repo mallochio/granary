@@ -41,3 +41,5 @@ jobs:
       - uses: oven-sh/setup-bun@v1
       - run: bun install --frozen-lockfile
       - run: bun test src
+      - name: Build menubar (compile check)
+        run: bash scripts/build-granary-menubar.sh

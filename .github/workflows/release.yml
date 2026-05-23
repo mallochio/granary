@@ -30,11 +30,17 @@ jobs:
           bun build --compile --minify --target=bun-darwin-arm64 src/cli/index.ts --outfile dist/granary-macos-arm64
           bun build --compile --minify --target=bun-darwin-x64 src/cli/index.ts --outfile dist/granary-macos-x64
           bun build --compile --minify --target=bun-linux-x64 src/cli/index.ts --outfile dist/granary-linux-x64
-          
+
+      - name: Build Menubar
+        run: bash scripts/build-granary-menubar.sh
+
+      - name: Package artifacts
+        run: |
           cd dist
           tar -czvf granary-macos-arm64.tar.gz granary-macos-arm64
           tar -czvf granary-macos-x64.tar.gz granary-macos-x64
           tar -czvf granary-linux-x64.tar.gz granary-linux-x64
+          tar -czvf GranaryMenubar-macos.tar.gz GranaryMenubar.app
           shasum -a 256 *.tar.gz > checksums.txt
 
       - name: Create GitHub Release
@@ -44,6 +50,7 @@ jobs:
             dist/granary-macos-arm64.tar.gz
             dist/granary-macos-x64.tar.gz
             dist/granary-linux-x64.tar.gz
+            dist/GranaryMenubar-macos.tar.gz
             dist/checksums.txt
           generate_release_notes: true
         env:

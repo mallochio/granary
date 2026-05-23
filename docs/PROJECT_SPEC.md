@@ -1,6 +1,6 @@
 # Granary — Project specification
 
-**Version:** 0.2.0 (spec revision 2026-05-23)  
+**Version:** 0.2.0 (spec revision 2026-05-23)
 **Canonical doc:** This file is the only document under `docs/`. It is written for a context-wiped LLM or a new human contributor.
 
 ---
@@ -57,24 +57,27 @@ Product metaphor: “supercharged Granola” — calendar-aware capture, timelin
 
 ```
 /
-  src/                    # All application TypeScript (CLI, TUI, pipeline, storage, …)
-    cli/                  # Entry: index.ts → buildGranaryRuntime
-    tui/                  # OpenTUI shells and view models
+  src/
+    cli/                  # Entry: index.ts → buildGranaryRuntime; daemon, meet, config commands
+    tui/                  # OpenTUI shells, chat-opentui, view models
     pipeline/             # process-meeting and stages
     storage/              # FileMeetingStore, artifacts
     memory/               # SQLite FTS + hybrid search
-    extension-api/      # Extension host, registry, v2 events
+    extension-api/        # Extension host, registry, v2 events
     extensions/           # Built-in providers (demo, mistral, openrouter, interhuman)
-  macos/GranaryMenubar/   # Minimal Swift menubar (calendar prompts)
-    daemon/                 # Background agent, IPC, capture control
+    daemon/               # Background agent, IPC server, capture control, agenda, state
     domain/               # Shared types (timeline, transcript, notes)
-    providers/            # HTTP clients for external APIs
-    config/               # granary-config.json helpers
+    providers/            # HTTP clients for external APIs (LLM, transcription, interhuman)
+    config/               # granary-config.ts helpers
+    meet-agent/           # Calendar source, capture session, conference-link detection
+    recording/            # ffmpeg recording provider
+    utils/                # ffprobe runner, shared utilities
+  macos/GranaryMenubar/   # Minimal Swift menubar app (calendar prompts, IPC client)
   examples/               # Sample extensions (noop-stt, notion)
-  scripts/                # Coverage gate, DMG/binary build
+  scripts/                # Coverage gate, DMG/binary/menubar build
   docs/                   # PROJECT_SPEC.md only
   legacy/                 # Historical Swift app (read-only reference)
-  .github/workflows/      # ci.yml, test.yml, release.yml
+  .github/workflows/      # ci.yml, release.yml
 ```
 
 **Entry point:** `src/cli/index.ts` (`package.json` → `bin.granary`).
@@ -93,13 +96,44 @@ flowchart TB
     index[index.ts]
     granaryRt[granary-runtime.ts]
     router[index-runtime.ts]
+    daemonCmd[daemon-commands.ts]
     index --> granaryRt --> router
+    index --> daemonCmd
+  end
+
+  subgraph daemon [Daemon layer]
+    runDaemon[run-daemon.ts]
+    ipcServer[ipc-server.ts]
+    captureCtrl[capture-control.ts]
+    agenda[agenda.ts]
+    daemonState[daemon-state.ts]
+    daemonCmd --> runDaemon
+    daemonCmd --> ipcServer
+    runDaemon --> agenda
+    runDaemon --> captureCtrl
+    ipcServer --> captureCtrl
+    ipcServer --> agenda
+    agenda --> daemonState
+  end
+
+  subgraph menubar [macOS menubar]
+    swift[GranaryMenubar/main.swift]
+    swift -->|Unix socket| ipcServer
+  end
+
+  subgraph calendar [Calendar]
+    calSource[calendar-source.ts]
+    confLink[conference-link.ts]
+    agenda --> calSource
+    calSource --> confLink
   end
 
   subgraph ui [TUI layer]
     opentui[opentui-interactive.ts]
     richShell[rich-opentui-shell.ts]
+    chatTui[chat-opentui.ts]
     granaryRt --> opentui --> richShell
+    router --> chatTui
   end
 
   subgraph core [Core]
@@ -113,6 +147,7 @@ flowchart TB
   router --> pipeline
   router --> memory
   router --> extHost
+  captureCtrl --> pipeline
   pipeline --> store
   pipeline --> extHost
   pipeline --> memory
@@ -122,13 +157,16 @@ flowchart TB
 
 | Module | Responsibility |
 |--------|----------------|
-| `src/cli/` | Argument routing, doctor, export, shell commands for ffmpeg |
-| `src/tui/` | OpenTUI rendering, keyboard model, chat input in meeting view |
+| `src/cli/` | Argument routing, daemon/meet/config commands, doctor, export |
+| `src/daemon/` | Background loop, IPC server, capture control, agenda, daemon state |
+| `src/tui/` | OpenTUI rendering, chat-opentui REPL, keyboard model |
 | `src/pipeline/` | Staged processing, progress log, timeline synthesis, notes |
 | `src/storage/` | `GRANARY_HOME/meetings/<id>/` layout, import, artifact I/O |
 | `src/memory/` | Index chunks into `memory.db`, hybrid retrieval |
 | `src/extension-api/` | Load built-ins + `~/.granary/extensions`, provider registry |
-| `src/meet-agent/` | Calendar + capture session (optional / full runtime) |
+| `src/meet-agent/` | Calendar ICS parse, capture session, conference-link detection |
+| `src/config/` | `config.json` load/save, typed config schema |
+| `macos/GranaryMenubar/` | macOS menubar app, Unix socket IPC client to daemon |
 
 ---
 
@@ -141,7 +179,8 @@ bun install && bun link
 export GRANARY_HOME=/tmp/granary-demo
 granary import ./sample.mp4 "Demo"
 granary process <id> --demo
-granary open <id>          # TTY → OpenTUI; else plain text
+granary open <id>          # Legacy TTY → OpenTUI; else plain text
+granary chat --tui         # On-demand chat REPL
 ```
 
 ### Flow B — Production processing
@@ -169,30 +208,39 @@ granary open <id>          # TTY → OpenTUI; else plain text
 
 | Command | Purpose |
 |---------|---------|
-| `granary` | Open TUI (meeting library) |
-| `granary open [id] [screen]` | TUI; optional meeting + screen (`overview`, `transcript`, `social`, `notes`, `chat`, `help`) |
-| `granary open <id> --print` | Plain-text snapshot (no TUI) |
+| `granary` | Show daemon status, recording state, upcoming meetings (default) |
+| `granary status` | Same as `granary` (explicit) |
+| `granary daemon run` | Run daemon in foreground (calendar polling, IPC, capture) |
+| `granary daemon install` | Install launchd plist for background daemon (macOS) |
+| `granary daemon uninstall` | Remove launchd plist |
+| `granary daemon stop` | Gracefully stop running daemon via IPC |
+| `granary record [title]` | Start ad-hoc recording via daemon IPC |
+| `granary stop` | Stop active recording via daemon IPC |
+| `granary skip <event-id>` | Skip a calendar event (daemon will not record it) |
+| `granary chat --tui` | OpenTUI chat-only REPL (per-meeting or `/all` cross-meeting) |
+| `granary chat <id> <query>` | Per-meeting LLM Q&A (one-shot) |
+| `granary chat --all <query>` | Cross-meeting LLM Q&A via memory retrieval |
 | `granary import <path> [title]` | Import media; prints meeting id |
 | `granary process <id> [--demo] [--from <stage>]` | Run pipeline |
 | `granary list` | List meetings (id, status, title) |
 | `granary delete <id>` | Remove meeting directory + related data |
 | `granary doctor` | Check env, ffmpeg, providers |
 | `granary memory search <query>` | Hybrid FTS + embedding search |
-| `granary chat <id> <query>` | Per-meeting LLM Q&A |
-| `granary chat --all <query>` | Cross-meeting LLM Q&A via memory retrieval |
 | `granary logs <id>` | Print processing log + progress line |
 | `granary export <id> <output.md>` | Export markdown bundle |
 | `granary rename-speaker <id> <speaker-id> <label>` | Relabel speaker in artifacts |
 | `granary version` | Print package version |
-| `granary meet watch <ics>` / `meet start` / `meet stop` | Calendar watch and macOS capture (see `meet-commands.ts`) |
-| `granary record [title]` | Gated; on macOS delegates to `meet start` |
 | `granary config get\|set <key> [value]` | Read/write `~/.granary/config.json` |
+| `granary meet watch <ics>` / `meet start` / `meet stop` | Calendar watch and macOS capture |
 | `granary import-ics <file.ics> [media]` | Parse calendar event; optional import |
 | `granary open-media <id> [--at HH:MM:SS]` | Play meeting media (ffplay / open) |
+| `granary browse` / `granary open [id]` | Legacy full meeting TUI (optional) |
 
-**Full runtime (tests only):** `buildDefaultRuntime` in `build-runtime.ts` — stdin interactive open and other legacy paths.
+**Legacy runtime (tests):** `buildDefaultRuntime` in `build-runtime.ts` — stdin interactive open and other legacy paths.
 
-### 6.2 TUI (OpenTUI, requires TTY)
+### 6.2 TUI
+
+#### Legacy meeting browser (OpenTUI, requires TTY)
 
 Theme: warm “grain ledger” (`src/tui/granary-tui-theme.ts`). Shell: `RichTuiShell` (`src/tui/rich-opentui-shell.ts`).
 
@@ -218,7 +266,38 @@ Theme: warm “grain ledger” (`src/tui/granary-tui-theme.ts`). Shell: `RichTui
 
 Shared logic: `src/cli/run-granary-chat.ts`.
 
-### 6.3 Extension API (summary)
+#### Chat-only TUI (`granary chat --tui`)
+
+On-demand OpenTUI chat REPL, launched independently of the meeting browser. Scope defaults to "all meetings" when no meeting ID is given, or "meeting" when one is. Supports `a` scope toggle, `/all` prefix, and `q` to quit. Source: `src/tui/chat-opentui.ts`.
+
+### 6.3 Daemon and menubar
+
+The background daemon (`src/daemon/run-daemon.ts`) polls a Google Calendar private ICS URL on a configurable interval (default 60s). It exposes a Unix socket IPC at `$GRANARY_HOME/granary.sock`.
+
+**IPC operations** (JSON-line protocol, `src/daemon/ipc-protocol.ts`):
+
+| Op | Request | Response |
+|----|---------|----------|
+| `agenda` | `{}` | `{ ok, agenda: { recording?, events[] } }` |
+| `record` | `{ eventId?, title? }` | `{ ok, meetingId, agenda }` |
+| `skip` | `{ eventId }` | `{ ok, agenda }` |
+| `snooze` | `{ eventId, minutes? }` | `{ ok, agenda }` |
+| `stop` | `{}` | `{ ok, meetingId, agenda }` |
+| `shutdown` | `{}` | `{ ok }` |
+
+**Auto-record modes** (`daemon.autoRecord` in config.json):
+
+| Mode | Behavior |
+|------|----------|
+| `prompt` (default) | Daemon polls calendar but does not auto-start capture; menubar prompts per event |
+| `on` | Daemon auto-starts recording when a conference event enters the lead window |
+| `off` | Daemon polls calendar only; no capture or prompts |
+
+**GranaryMenubar.app** (`macos/GranaryMenubar/main.swift`): Minimal macOS menubar that polls daemon IPC every 30s for agenda. Shows upcoming meetings with Record/Skip per event, Stop, Ad hoc record, Open chat (launches `granary chat --tui` in Terminal), and Quit (sends `shutdown` IPC, terminates app). Build via `bun run build:menubar`.
+
+**Capture lifecycle:** `startMeetingCapture` creates meeting directory, starts ffmpeg recording session, writes `active-capture.json`. `stopMeetingCapture` stops recording, finalizes media, auto-runs pipeline. Daemon auto-stops capture when event end time is reached.
+
+### 6.4 Extension API (summary)
 
 - Version: `EXTENSION_API_VERSION = 2` (`src/extension-api/version.ts`)
 - Built-ins: demo STT/LLM, Mistral, OpenRouter, Interhuman (`src/extensions/built-ins.ts`)
@@ -236,6 +315,10 @@ Shared logic: `src/cli/run-granary-chat.ts`.
 ~/.granary/
   config.json              # Optional non-secret settings
   memory.db                # SQLite FTS5 + embeddings tables
+  daemon-state.json        # Per-event skip/record/done state, lastPollAt
+  active-capture.json      # Current recording session metadata (while recording)
+  daemon.pid               # PID of running daemon
+  granary.sock              # Unix socket for daemon IPC
   meetings/<meeting-id>/
     meeting.json
     media/original.*, audio.wav
@@ -421,15 +504,41 @@ No automatic cloud backup of `memory.db` or meeting folders.
 
 ---
 
+### Milestone v0.2 — Daemon, menubar, and chat TUI ✅ **DONE**
+
+**Definition:** Background daemon watches calendar, menubar prompts per meeting, `granary chat --tui` provides on-demand chat REPL.
+
+| Task | Status |
+|------|--------|
+| Daemon module: calendar polling, auto-stop at event end | Done |
+| IPC server: agenda, record, skip, stop, shutdown ops | Done |
+| Capture control: start/stop ffmpeg + auto-process | Done |
+| GranaryMenubar.app: NSStatusItem menu, Unix socket IPC client | Done |
+| `granary chat --tui`: on-demand OpenTUI chat REPL | Done |
+| `granary status` (default), `record`, `stop`, `skip` CLI commands | Done |
+| Conference-link detection in calendar ICS | Done |
+
+**Files:** `src/daemon/`, `macos/GranaryMenubar/main.swift`, `src/tui/chat-opentui.ts`, `src/cli/daemon-commands.ts`, `src/cli/daemon-client.ts`, `src/meet-agent/calendar-source.ts`, `src/meet-agent/conference-link.ts`.
+
+---
+
 ## 14. Quick reference — important paths
 
 | Path | Role |
 |------|------|
 | `src/cli/index.ts` | CLI entry |
 | `src/cli/granary-runtime.ts` | Default command implementations |
-| `src/cli/build-runtime.ts` | Full runtime (tests) |
+| `src/cli/build-runtime.ts` | Legacy full runtime (tests) |
+| `src/cli/daemon-commands.ts` | daemon install/run/stop/status CLI |
+| `src/daemon/run-daemon.ts` | Main daemon loop, calendar tick |
+| `src/daemon/ipc-server.ts` | Unix socket IPC server |
+| `src/daemon/capture-control.ts` | Start/stop capture + auto-process |
+| `src/daemon/agenda.ts` | Build agenda for menubar |
+| `src/daemon/daemon-state.ts` | Persisted daemon state |
+| `src/tui/chat-opentui.ts` | Chat-only OpenTUI REPL |
+| `macos/GranaryMenubar/main.swift` | macOS menubar app |
 | `src/pipeline/process-meeting.ts` | Pipeline orchestration |
-| `src/tui/rich-opentui-shell.ts` | OpenTUI shell |
+| `src/tui/rich-opentui-shell.ts` | Legacy OpenTUI shell |
 | `src/storage/file-meeting-store.ts` | Persistence |
 | `src/memory/hybrid-search.ts` | Cross-meeting retrieval |
 | `src/extension-api/load-extension-host.ts` | Extension loading |

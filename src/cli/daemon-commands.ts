@@ -30,7 +30,7 @@ export async function runDaemonCommand(input: {
   return { exitCode: 1 }
 }
 
-function installDaemon(input: { granaryHome: string; stdout: { write(text: string): void } }) {
+async function installDaemon(input: { granaryHome: string; stdout: { write(text: string): void } }) {
   if (process.platform !== "darwin") {
     input.stdout.write("launchd install is macOS-only. Run: granary daemon run\n")
     return { exitCode: 1 }
@@ -38,10 +38,11 @@ function installDaemon(input: { granaryHome: string; stdout: { write(text: strin
   const home = homedir()
   const label = "ai.granary.daemon"
   const plistPath = join(home, "Library", "LaunchAgents", `${label}.plist`)
-  const granaryBin = process.execPath.includes("bun")
-    ? join(process.cwd(), "src", "cli", "index.ts")
-    : process.argv[1] ?? "granary"
-  const programArgs = process.execPath.includes("bun")
+  const isBun = process.execPath.includes("bun")
+  const granaryBin = isBun
+    ? (process.env.GRANARY_BINARY || join(process.cwd(), "src", "cli", "index.ts"))
+    : (process.argv[1] ?? "granary")
+  const programArgs = isBun
     ? [process.execPath, granaryBin, "daemon", "run"]
     : [granaryBin, "daemon", "run"]
 
@@ -54,7 +55,7 @@ function installDaemon(input: { granaryHome: string; stdout: { write(text: strin
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
 </dict></plist>`
-  Bun.write(plistPath, plist)
+  await Bun.write(plistPath, plist)
   spawnSync("launchctl", ["load", "-w", plistPath])
   input.stdout.write(`Installed daemon plist at ${plistPath}\n`)
   return { exitCode: 0 }
@@ -134,6 +135,34 @@ export async function runStopCommand(input: {
   } catch (err) {
     if (isDaemonConnectionError(err)) {
       input.stdout.write("Granary daemon is not running.\n")
+      return { exitCode: 1 }
+    }
+    throw err
+  }
+}
+
+export async function runSnoozeCommand(input: {
+  granaryHome: string
+  args: string[]
+  stdout: { write(text: string): void }
+}): Promise<{ exitCode: number }> {
+  const eventId = input.args[1]
+  if (!eventId) {
+    input.stdout.write("Usage: granary snooze <calendar-event-id> [minutes]\n")
+    return { exitCode: 1 }
+  }
+  const minutes = Number(input.args[2]) || 10
+  try {
+    const response = await daemonRequest(input.granaryHome, { op: "snooze", eventId, minutes })
+    if (!response.ok) {
+      input.stdout.write(`${response.error}\n`)
+      return { exitCode: 1 }
+    }
+    input.stdout.write(`Snoozed ${eventId} for ${minutes}m\n`)
+    return { exitCode: 0 }
+  } catch (err) {
+    if (isDaemonConnectionError(err)) {
+      input.stdout.write("Granary daemon is not running. Start with: granary daemon run\n")
       return { exitCode: 1 }
     }
     throw err

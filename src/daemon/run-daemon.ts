@@ -24,7 +24,11 @@ export async function runGranaryDaemon(input: {
   const pollMs = Number(config.daemon?.pollIntervalMs) || 60_000
 
   while (running) {
-    await tickCalendar(input)
+    try {
+      await tickCalendar(input)
+    } catch (err) {
+      console.error("[daemon] tick error:", err)
+    }
     await sleep(pollMs)
   }
 
@@ -54,9 +58,10 @@ async function tickCalendar(input: { granaryHome: string; env: Record<string, st
     if (event && now.getTime() >= event.endAt.getTime()) {
       await stopMeetingCapture({ granaryHome: input.granaryHome, env: input.env })
       if (capture.eventId) {
-        state.events[capture.eventId] = { status: "done" }
-        state.recordingEventId = undefined
-        await writeDaemonState(input.granaryHome, state)
+        const freshState = await readDaemonState(input.granaryHome)
+        freshState.events[capture.eventId] = { status: "done" }
+        freshState.recordingEventId = undefined
+        await writeDaemonState(input.granaryHome, freshState)
       }
     }
     return
@@ -64,8 +69,10 @@ async function tickCalendar(input: { granaryHome: string; env: Record<string, st
 
   const leadMs = (Number(config.daemon?.leadMinutes) || 2) * 60_000
   for (const event of events) {
-    const decision = state.events[event.id]?.status ?? "pending"
+    const eventState = state.events[event.id]
+    const decision = eventState?.status ?? "pending"
     if (decision !== "pending") continue
+    if (eventState?.snoozeUntil && now.getTime() < new Date(eventState.snoozeUntil).getTime()) continue
     const startsIn = event.startAt.getTime() - now.getTime()
     if (startsIn > leadMs || startsIn < -5 * 60_000) continue
     if (autoRecord !== "on") continue

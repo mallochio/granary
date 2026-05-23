@@ -4,6 +4,7 @@ export type IpcRequest =
   | { op: "agenda" }
   | { op: "record"; eventId?: string; title?: string }
   | { op: "skip"; eventId: string }
+  | { op: "snooze"; eventId: string; minutes?: number }
   | { op: "stop" }
   | { op: "shutdown" }
 
