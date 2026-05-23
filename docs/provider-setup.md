@@ -7,11 +7,11 @@ Copy `.env.example` to `.env` in your `GRANARY_HOME` (default `~/.granary/`) or 
 ## Required Environment Variables
 
 ### 1. LLM Provider: OpenRouter
-Granary uses OpenRouter to access Claude, GPT-4, and other models for generating notes and chatting.
+Granary uses OpenRouter for meeting notes and chat. The default model is **[DeepSeek V4 Flash](https://openrouter.ai/deepseek/deepseek-v4-flash)** (`deepseek/deepseek-v4-flash`) for fast, cost-efficient completions.
 
 - **`GRANARY_LLM_PROVIDER=openrouter`**
 - **`OPENROUTER_API_KEY=<your-key>`**: Get a key from [OpenRouter](https://openrouter.ai/).
-- **`OPENROUTER_MODEL=anthropic/claude-3-haiku`**: (Optional) Default is Claude 3 Haiku for speed and cost. You can change this to `anthropic/claude-3.5-sonnet` or `openai/gpt-4o`.
+- **`OPENROUTER_MODEL=deepseek/deepseek-v4-flash`**: (Optional) Override the model ID. OpenRouter also offers a free tier at `deepseek/deepseek-v4-flash:free` if you prefer zero per-token cost (rate limits may apply).
 
 ### 2. Transcription Provider: Mistral Voxtral Mini
 Granary uses [Mistral's Voxtral Mini](https://docs.mistral.ai/studio-api/audio/speech_to_text) (`voxtral-mini-latest`) for speaker-diarized speech-to-text.

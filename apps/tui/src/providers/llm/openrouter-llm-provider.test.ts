@@ -1,19 +1,22 @@
 import { describe, expect, test } from "bun:test"
 
-import { createOpenRouterLlmProvider } from "./openrouter-llm-provider"
+import {
+  createOpenRouterLlmProvider,
+  DEFAULT_OPENROUTER_MODEL,
+} from "./openrouter-llm-provider"
 
 describe("openrouter LLM provider", () => {
   test("sends prompt to OpenRouter API and returns completion", async () => {
-    let fetchArgs: any[] = []
+    let fetchArgs: [string, RequestInit] | [] = []
     const provider = createOpenRouterLlmProvider({
       apiKey: "test-key",
       model: "test-model",
       fetch: async (...args) => {
-        fetchArgs = args
+        fetchArgs = args as [string, RequestInit]
         return new Response(JSON.stringify({
-          choices: [{ message: { content: "OpenRouter response" } }]
+          choices: [{ message: { content: "OpenRouter response" } }],
         }))
-      }
+      },
     })
 
     const result = await provider.complete({ prompt: "Hello" })
@@ -25,27 +28,37 @@ describe("openrouter LLM provider", () => {
       "Authorization": "Bearer test-key",
       "Content-Type": "application/json",
       "HTTP-Referer": "https://github.com/davebcn87/granary",
-      "X-Title": "Granary"
+      "X-Title": "Granary",
     })
-    const body = JSON.parse(fetchArgs[1].body)
+    const body = JSON.parse(fetchArgs[1].body as string)
     expect(body.model).toBe("test-model")
     expect(body.messages).toEqual([{ role: "user", content: "Hello" }])
   })
 
-  test("uses default model if none provided", async () => {
-    let fetchArgs: any[] = []
+  test("uses DeepSeek V4 Flash as the default model when none is provided", async () => {
+    let fetchArgs: [string, RequestInit] | [] = []
     const provider = createOpenRouterLlmProvider({
       apiKey: "test-key",
       fetch: async (...args) => {
-        fetchArgs = args
+        fetchArgs = args as [string, RequestInit]
         return new Response(JSON.stringify({
-          choices: [{ message: { content: "response" } }]
+          choices: [{ message: { content: "response" } }],
         }))
-      }
+      },
     })
 
     await provider.complete({ prompt: "Hello" })
-    const body = JSON.parse(fetchArgs[1].body)
-    expect(body.model).toBe("anthropic/claude-3-haiku") // Fast, cheap default
+    const body = JSON.parse(fetchArgs[1].body as string)
+    expect(body.model).toBe(DEFAULT_OPENROUTER_MODEL)
+    expect(DEFAULT_OPENROUTER_MODEL).toBe("deepseek/deepseek-v4-flash")
+  })
+
+  test("throws when OpenRouter returns no completion content", async () => {
+    const provider = createOpenRouterLlmProvider({
+      apiKey: "test-key",
+      fetch: async () => new Response(JSON.stringify({ choices: [] })),
+    })
+
+    await expect(provider.complete({ prompt: "Hello" })).rejects.toThrow("missing completion content")
   })
 })
