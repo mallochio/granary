@@ -1,8 +1,7 @@
 # Granary Desktop Product Plan
 
-> **Goal:** Ship a GitHub DMG, Granola-style meeting connect (Meet/Teams/Zoom via system audio), video analysis pipeline, Pi-like extensions, and strict CI — while keeping core minimal and hackable.
-
-**Status:** Implemented on branch `cursor/product-desktop-phases-2f15` (phases 1–4).
+> **Not the default product surface.** See [spec.md](./spec.md) for what ships in the minimal CLI today.  
+> This doc describes optional desktop / meet-capture work in the codebase.
 
 ---
 

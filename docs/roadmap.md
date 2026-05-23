@@ -2,7 +2,9 @@
 
 > **Goal:** A local-first, terminal-native meeting assistant that feels like “supercharged Granola” — rich notes, speaker-aware transcript, optional video social intelligence, cross-meeting recall, and an extensible provider model — without cloud lock-in for your data.
 
-**Last updated:** 2026-05-23 (phases A–E implemented on `cursor/roadmap-phases-a-e-2f15`)
+**Last updated:** 2026-05-23
+
+**Current product (default CLI):** [spec.md](./spec.md) — minimal commands + OpenTUI (`RichTuiShell`).
 
 ## Where we are today
 
@@ -14,13 +16,13 @@
 | Interhuman social (optional) | Done | Per-clip retries, partial failure, concurrency cap |
 | Timeline + notes + chat | Done | Cautious prompts; `chat.jsonl` at meeting root |
 | Cross-meeting memory | **Done** | FTS5 + local vector similarity + MMR rerank (`hybridMemorySearch`) |
-| OpenTUI | **Done** | Lazy load + `--interactive` session (j/k, screens, live chat) |
+| OpenTUI | **Done** | `granary` / `granary open`; library Select, tabbed screens, chat input |
 | Live recording | Stub | macOS-only hint; import is the supported path |
 | Extension API | Done | Demo + Mistral + OpenRouter + Interhuman built-ins |
 
 **Test bar:** `bun test apps/tui/src` — 144+ tests; `bun run test:coverage` requires ≥80% line coverage.
 
-**Canonical docs:** [typescript-opentui-rewrite-plan.md](./typescript-opentui-rewrite-plan.md), [granary-storage-format.md](./granary-storage-format.md) (v1.1).
+**Canonical docs:** [spec.md](./spec.md), [granary-storage-format.md](./granary-storage-format.md) (v1.1). Architecture history: [typescript-opentui-rewrite-plan.md](./typescript-opentui-rewrite-plan.md).
 
 ---
 
@@ -37,7 +39,7 @@
 
 **Outcome:** `granary open <id> [screen]` feels like using an app, not dumping debug text.
 
-**Status:** Implemented — use `granary open <id> --interactive` for keyboard-driven browsing and in-TUI chat.
+**Status:** Implemented — `granary open` / default `granary` TUI (see [spec.md](./spec.md)).
 
 | Work item | Detail |
 |-----------|--------|

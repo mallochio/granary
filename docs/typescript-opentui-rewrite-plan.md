@@ -1,9 +1,7 @@
 # Granary TypeScript/OpenTUI Rewrite Plan
 
-> Status: **active implementation** (TypeScript/Bun rewrite under `apps/tui/src`)  
-> Direction: TypeScript-only terminal app using OpenTUI  
-> Primary constraint: Interhuman works best with videos containing a single visible/active speaker  
-> **Next steps:** [roadmap.md](./roadmap.md)
+> **Current CLI/TUI:** [spec.md](./spec.md) — this file is architecture history and phase notes.  
+> Active code: `apps/tui/src`. Default entry: `minimal-runtime.ts` + `RichTuiShell`.
 
 ## 1. Product Direction
 

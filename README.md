@@ -1,72 +1,48 @@
 # Granary
 
-Granary is a terminal-first meeting intelligence app. It records, imports, and processes meetings using AI to generate high-quality notes, track social and emotional signals, and let you chat with indexed memory of past conversations (SQLite FTS keyword search today; hybrid semantic retrieval is on the [roadmap](docs/roadmap.md)). 
+Terminal-first meeting intelligence: import recordings, process with AI (transcript, notes, optional social signals), browse in **OpenTUI**, search across meetings locally.
 
-It is built locally-first using TypeScript, Bun, SQLite, and OpenTUI.
+Built with Bun, TypeScript, SQLite, and OpenTUI. Data stays under `GRANARY_HOME` (default `~/.granary`).
 
-## Getting Started
+## Quick start
 
-### 1. Installation
-
-Download the latest standalone executable from [GitHub Releases](https://github.com/davebcn87/granary/releases). Extract the tarball and add the binary to your PATH.
-
-Alternatively, to run from source:
 ```bash
-bun install
-bun link
+bun install && bun link          # or use a release binary
+granary doctor                   # ffmpeg + API keys
+granary import ./meeting.mp4 "Sync"
+granary process <meeting-id> --demo
+granary open <meeting-id>
 ```
 
-### 2. Provider Setup
+Configure providers: copy `.env.example` → `~/.granary/.env`. Details in [docs/provider-setup.md](docs/provider-setup.md).
 
-Granary relies on external API providers to transcribe audio, analyze social signals, and generate notes. Run the following to check your current setup:
+## Commands
+
+| Command | Description |
+|---------|-------------|
+| `granary` / `granary open` | Interactive TUI |
+| `granary import` | Add a meeting from media |
+| `granary process` | Transcribe, analyze, index |
+| `granary memory search` | Search all meetings |
+| `granary list` / `delete` / `doctor` | Manage meetings and setup |
+
+Full reference: **[docs/spec.md](docs/spec.md)**.
+
+## Docs
+
+- [spec.md](docs/spec.md) — CLI, TUI keys, scope
+- [provider-setup.md](docs/provider-setup.md) — API keys
+- [granary-storage-format.md](docs/granary-storage-format.md) — On-disk layout
+- [memory-and-privacy.md](docs/memory-and-privacy.md) — What leaves your machine
+- [extensions.md](docs/extensions.md) — Provider plugins
+- [roadmap.md](docs/roadmap.md) — Engineering phases
+- [rich-tui-plan.md](docs/rich-tui-plan.md) — TUI next steps
+
+## Develop
+
 ```bash
-granary doctor
+bun test apps/tui/src
+bun run test:coverage
 ```
 
-Copy the `.env.example` file to your `GRANARY_HOME` (default: `~/.granary/`) as `.env` and fill in your keys. See [Provider Setup](docs/provider-setup.md) for more details.
-
-### 3. Import a meeting
-
-Import an existing meeting video or audio file:
-```bash
-granary import /path/to/meeting.mp4 "Product Sync"
-```
-
-### 4. Process Meeting
-
-Kick off the AI processing pipeline (extracts audio, transcribes via Mistral Voxtral Mini, segments video, analyzes social signals via Interhuman, generates notes via OpenRouter, and indexes to SQLite memory):
-```bash
-granary process <meeting-id>
-```
-*(Append `--demo` to run a mocked pipeline without hitting real APIs)*
-
-### 5. Explore in the terminal UI
-
-Launch the OpenTUI browser (meeting list, transcript, notes, social signals, and in-meeting chat):
-```bash
-granary
-# or
-granary open
-```
-
-Use `granary open <meeting-id> --print` for a plain-text snapshot (scripts and CI).
-
-Search indexed memory:
-```bash
-granary memory search "Q3 roadmap"
-```
-
-## Desktop release (TypeScript)
-
-GitHub Releases publish standalone Bun-compiled binaries (optional `Granary.app` / DMG on macOS). See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Documentation
-
-- [Desktop product plan](docs/product-desktop-plan.md)
-- [Extensions (API v2)](docs/extensions.md)
-- [Roadmap](docs/roadmap.md)
-- [Provider Configuration](docs/provider-setup.md)
-- [Recording Guide](docs/recording.md)
-- [Memory & Privacy](docs/memory-and-privacy.md)
-- [Storage Format](docs/granary-storage-format.md)
-- [Architecture Plan](docs/typescript-opentui-rewrite-plan.md)
+See [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -1,15 +1,15 @@
 # Contributing
 
-## Required checks
+## Checks
 
-All PRs must pass GitHub Actions **CI**:
+PRs must pass CI:
 
 - `bun test apps/tui/src`
 - `bun run test:coverage` (≥80% line coverage)
 - `bun run typecheck`
 - `bun run lint`
 
-## Development
+## Develop
 
 ```bash
 bun install
@@ -17,12 +17,10 @@ bun test apps/tui/src
 bun run test:coverage
 ```
 
-## Extensions
+## Docs
 
-See [docs/extensions.md](docs/extensions.md).
+Product reference: [docs/spec.md](docs/spec.md).
 
-## Releases
+Extensions: [docs/extensions.md](docs/extensions.md).
 
-Tag a GitHub release to build **Granary-ts.dmg** via `.github/workflows/release-granary-dmg.yml`.
-
-Legacy Swift DMG uses `.github/workflows/release-dmg.yml` until deprecated.
+Releases: tag a release to build standalone binaries via `.github/workflows/release-granary-dmg.yml`.

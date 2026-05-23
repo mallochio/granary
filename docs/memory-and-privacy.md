@@ -16,7 +16,7 @@ To generate intelligence, Granary *does* send specific chunks of data to externa
 
 1. **Mistral Voxtral (Transcription):** The raw extracted `audio.wav` file is uploaded to Mistral's transcription API (`voxtral-mini-latest`) to generate the speaker-diarized text transcript.
 2. **Interhuman (Social Analysis):** If enabled, Granary segments the original video into small speaker-specific MP4 clips and uploads them to the Interhuman Signals API to analyze behavior, hesitation, engagement, etc.
-3. **OpenRouter (LLM / Notes):** The final generated timeline (text + social signal text tags) and retrieved contextual memory snippets are sent to OpenRouter (default: DeepSeek V4 Flash) to generate the formatted meeting notes and to answer `granary chat` queries.
+3. **OpenRouter (LLM / Notes):** The final generated timeline (text + social signal text tags) and retrieved contextual memory snippets are sent to OpenRouter (default: DeepSeek V4 Flash) to generate meeting notes and in-TUI chat replies.
 
 ### Managing Your Data
 Use `granary delete <meeting-id>` to remove the meeting directory. FTS memory rows for that meeting should be removed as part of delete; if you remove folders manually, re-index or vacuum `memory.db` as needed.
