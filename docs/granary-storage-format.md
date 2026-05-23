@@ -1,11 +1,25 @@
 # Granary Storage Format
 
-**Version:** 1.0
-**Status:** Active
+**Version:** 1.1  
+**Status:** Active  
+**Changelog:** v1.1 — timeline event types aligned with implementation; `chat.jsonl` at meeting root; `socialAnalysisPartial`; `config.json`; clip ID format documented.
 
 ## Overview
 
-Granary stores meeting data as JSON files in a directory structure rooted at `~/.granary/meetings/` (or custom `GRANARY_HOME`). Each meeting has its own directory containing a `meeting.json` index file and subdirectories for media, analysis artifacts, and chat history.
+Granary stores meeting data as JSON files in a directory structure rooted at `GRANARY_HOME` (default `~/.granary/meetings/`). Cross-meeting search uses `~/.granary/memory.db` (SQLite FTS5). See [memory-and-privacy.md](./memory-and-privacy.md).
+
+## Top-level layout
+
+```
+~/.granary/
+  config.json                     # Optional persisted settings (keys in env for secrets)
+  memory.db                       # SQLite FTS index
+  meetings/<meeting-id>/
+    meeting.json
+    media/
+    analysis/
+    chat.jsonl
+```
 
 ## Directory Structure
 
@@ -13,73 +27,90 @@ Granary stores meeting data as JSON files in a directory structure rooted at `~/
 ~/.granary/meetings/<meeting-id>/
   meeting.json                    # Meeting index and metadata
   media/
-    original.mp4                  # Imported source media
-    audio.wav                     # Extracted audio (16kHz mono)
+    original.mp4                  # Imported source media (extension matches import)
+    audio.wav                     # Extracted audio (16 kHz mono PCM)
   analysis/
     transcript.normalized.json    # Speaker-labeled transcript segments
     social.normalized.json        # Normalized social signals
     timeline.json                 # Unified timeline events
     notes.md                      # Generated meeting notes
     processing-log.jsonl          # Stage-by-stage processing log
-    interhuman.raw.jsonl          # Raw Interhuman API responses
+    interhuman.raw.jsonl          # Raw per-clip social API responses
     clips/                        # Generated speaker video clips
       <clip-id>.mp4
-  chat.jsonl                      # Chat message history
+  chat.jsonl                      # Chat message history (meeting root)
 ```
+
+**Note:** Diarization is represented inside `transcript.normalized.json` and `meeting.json` speakers — there is no separate `diarization.json` file in the current implementation.
 
 ## meeting.json
 
-The meeting index file contains metadata and status information.
-
 ```typescript
 type MeetingIndex = {
-  id: string                      // Unique meeting identifier
-  title: string                   // Meeting title
+  id: string
+  title: string
   status: "imported" | "processing" | "processed" | "failed"
-  sourceMediaPath: string         // Original media file path
-  localPath: string               // Meeting directory path
-  createdAt: string               // ISO 8601 timestamp
-  updatedAt: string               // ISO 8601 timestamp
-  speakers: Speaker[]             // Diarized speakers
-  lastError?: {                   // Present only when status is "failed"
-    message: string               // Error message
-    stage: string                 // Processing stage where error occurred
+  sourceMediaPath: string
+  localPath: string
+  createdAt: string               // ISO 8601
+  updatedAt: string
+  speakers: Speaker[]
+  lastError?: {
+    message: string
+    stage: string
   }
-  durationMs?: number             // Meeting duration in milliseconds
+  durationMs?: number
+  socialAnalysisPartial?: boolean  // true when some Interhuman clips failed
 }
 
 type Speaker = {
-  id: string                      // Speaker identifier (e.g., "speaker_a")
-  label: string                   // Display label (e.g., "Alice")
-  source: "diarization" | "user"  // How speaker was identified
-  confidence?: number             // Confidence score (0-1)
+  id: string                      // e.g. "speaker_a"
+  label: string
+  source: "diarization" | "user"
+  confidence?: number
+}
+```
+
+On successful re-process after failure, `lastError` is cleared.
+
+## config.json
+
+Optional file at `~/.granary/config.json`. Secrets (API keys) remain in environment variables.
+
+```typescript
+type GranaryConfig = {
+  storagePath?: string
+  transcription?: { provider?: string; model?: string }
+  interhuman?: {
+    maxParallelUploads?: number
+    clipPaddingMs?: number
+    minClipDurationMs?: number
+    maxClipDurationMs?: number
+  }
+  llm?: { provider?: string; model?: string }
 }
 ```
 
 ## analysis/transcript.normalized.json
 
-Normalized transcript with speaker-labeled segments.
-
 ```typescript
-type TranscriptNormalized = {
-  speakers: Speaker[]             // List of speakers
-  segments: TranscriptSegment[]   # Transcript segments
+type SpeakerTranscript = {
+  speakers: Speaker[]
+  segments: TranscriptSegment[]
 }
 
 type TranscriptSegment = {
-  id: string                      // Segment identifier
-  speakerId: string               // Speaker reference
-  startMs: number                 // Start time in milliseconds
-  endMs: number                   // End time in milliseconds
-  text: string                    // Transcribed text
-  words?: WordTimestamp[]         // Optional word-level timestamps
-  confidence?: number             // Segment confidence score
+  id: string
+  speakerId: string
+  startMs: number
+  endMs: number
+  text: string
+  words?: WordTimestamp[]
+  confidence?: number
 }
 ```
 
 ## analysis/social.normalized.json
-
-Normalized social signals from Interhuman analysis.
 
 ```typescript
 type SocialNormalized = {
@@ -87,145 +118,147 @@ type SocialNormalized = {
 }
 
 type SocialSignal = {
-  id: string                      // Signal identifier
-  sourceClipId: string            // Source video clip
-  signal: string                  // Signal type (e.g., "engagement", "hesitation")
-  startMs: number                 // Meeting-relative start time
-  endMs: number                   // Meeting-relative end time
-  clipStartMs: number             // Clip-relative start time
-  clipEndMs: number               // Clip-relative end time
-  meetingStartMs: number          // Meeting-relative start time (duplicate for convenience)
-  meetingEndMs: number            // Meeting-relative end time
+  id: string
+  sourceClipId: string
+  signal: string
+  startMs: number
+  endMs: number
+  clipStartMs: number
+  clipEndMs: number
+  meetingStartMs: number
+  meetingEndMs: number
   probability: "low" | "medium" | "high"
-  rationale?: string              // Explanation of signal
+  rationale?: string
   attribution: SignalAttribution
+  speakerId?: string
 }
 
 type SignalAttribution = {
   type: "single_speaker_clip" | "active_speaker_overlap" | "global" | "unknown"
-  speakerId?: string              // Attributed speaker
-  confidence: number              // Attribution confidence
-  caveat?: string                 // Attribution caveat
+  speakerId?: string
+  confidence: number
+  caveat?: string
 }
 ```
 
 ## analysis/timeline.json
 
-Unified timeline combining transcript, social signals, and note markers.
+Unified timeline written by `synthesizeTimeline`. Event types match `apps/tui/src/domain/timeline.ts`.
 
 ```typescript
-type TimelineEvent =
+type MeetingTimeline = {
+  meetingId: string
+  events: MeetingTimelineEvent[]
+}
+
+type MeetingTimelineEvent =
   | {
       id: string
-      type: "speech"
+      type: "transcript"
       startMs: number
-      endMs: number
-      transcriptSegmentId: string
-      speakerId: string
+      endMs?: number
+      speakerId?: string
+      text: string
+      linkedSignalIds?: string[]
     }
   | {
       id: string
       type: "social_signal"
       startMs: number
-      endMs: number
-      socialSignalId: string
+      endMs?: number
       speakerId?: string
+      signal: string
+      probability?: "low" | "medium" | "high"
+      rationale?: string
+      modality?: string
     }
   | {
       id: string
-      type: "note_marker"
+      type: "note"
       startMs: number
-      title: string
+      section: "summary" | "decision" | "action_item" | "risk" | "open_question"
       text: string
+      citationIds: string[]
+    }
+  | {
+      id: string
+      type: "chat_answer"
+      createdAt: string
+      query: string
+      answer: string
+      citations: Array<{
+        eventId: string
+        startMs?: number
+        endMs?: number
+        quote?: string
+      }>
     }
 ```
 
+Transcript rows may include `linkedSignalIds` when social signals overlap that segment in time and speaker.
+
 ## analysis/notes.md
 
-Generated meeting notes in Markdown format. Contains:
-- Summary
-- Decisions
-- Action items
-- Risks and blockers
-- Open questions
-- Social dynamics summary (cautious language)
+Generated meeting notes in Markdown: summary, decisions, action items, risks, open questions, and a cautious social dynamics section.
 
 ## analysis/processing-log.jsonl
 
-JSONL file with one entry per processing stage transition.
-
 ```typescript
 type ProcessingLogEntry = {
-  stage: string                   // Processing stage name
+  stage: string
   status: "started" | "completed" | "failed"
-  timestamp: string               // ISO 8601 timestamp
-  // Additional details vary by stage:
-  segmentCount?: number           // For transcribing stage
-  clipCount?: number              // For segmenting_video stage
-  signalCount?: number            // For analyzing_social stage
-  eventCount?: number             // For synthesizing_timeline stage
-  clipId?: string                 // For analyzing_social stage
-  error?: string                  // For failed status
+  timestamp: string
+  segmentCount?: number
+  clipCount?: number
+  signalCount?: number
+  eventCount?: number
+  clipId?: string
+  error?: string
+  skipped?: boolean
+  reason?: string
 }
 ```
 
-**Stages logged:**
-- `processing` — Overall processing started/completed
-- `extracting_audio` — Audio extraction from video
-- `transcribing` — Speech-to-text with diarization
-- `segmenting_video` — Speaker clip planning
-- `analyzing_social` — Per-clip Interhuman analysis
-- `synthesizing_timeline` — Timeline construction
-- `generating_notes` — LLM notes generation
+**Stages:** `processing`, `extracting_audio`, `transcribing`, `segmenting_video`, `analyzing_social`, `synthesizing_timeline`, `generating_notes`.
 
 ## analysis/interhuman.raw.jsonl
 
-JSONL file with raw Interhuman API responses, one per clip.
+One JSON object per line per successfully analyzed clip:
 
 ```typescript
 type InterhumanRawEntry = {
-  clipId: string                  // Clip identifier
-  clipPath: string                // Path to video clip
-  response: {                     // Raw API response
-    signals: Array<{
-      signal: string
-      startMs: number
-      endMs: number
-      probability: string
-      rationale?: string
-    }>
-  }
+  clipId: string
+  clipPath: string
+  response: unknown              // Provider-specific; includes signals array when normalized
 }
 ```
 
+Failed clips do not append a line; see `socialAnalysisPartial` on `meeting.json`.
+
 ## chat.jsonl
 
-JSONL file with chat message history.
+At the **meeting root** (not under `analysis/`).
 
 ```typescript
 type ChatMessage = {
   role: "user" | "assistant"
-  content: string                 // Message text
-  timestamp: string               // ISO 8601 timestamp
+  content: string
+  timestamp: string              // ISO 8601
 }
 ```
 
 ## Clips Directory
 
-Video clips generated for Interhuman analysis.
-
 ```
-analysis/clips/
-  <clip-id>.mp4                   # Speaker-turn video clip
+analysis/clips/<clip-id>.mp4
 ```
 
-**Clip naming:** `{speaker_id}_{startMs}_{endMs}.mp4`
+**Clip ID format:** `{speakerId}_{startMs padded}_{endMs padded}` (e.g. `speaker_a_000000500_000004500`).
 
-**Clip properties:**
-- Single speaker per clip (from diarization)
-- Merge adjacent turns from same speaker if gap < 750ms
-- Add padding (default 500ms before/after)
-- Clamp padding to avoid overlapping other speakers
-- Skip clips shorter than 3 seconds
-- Scale to max 1280px width
-- Compress with libx264 (CRF 28) and AAC (96k)
+**Planning rules (defaults):**
+
+- Merge adjacent same-speaker turns if gap &lt; 750 ms
+- Padding 500 ms before/after, clamped to avoid overlapping other speakers
+- Skip clips shorter than 3000 ms
+- Split or cap at 120000 ms max duration
+- Scale to max 1280 px width; H.264 CRF 28, AAC 96k (when ffmpeg runs)

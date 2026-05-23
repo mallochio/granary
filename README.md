@@ -1,6 +1,6 @@
 # Granary
 
-Granary is a terminal-first meeting intelligence app. It records, imports, and processes meetings using AI to generate high-quality notes, track social and emotional signals, and let you chat with the semantic memory of past conversations. 
+Granary is a terminal-first meeting intelligence app. It records, imports, and processes meetings using AI to generate high-quality notes, track social and emotional signals, and let you chat with indexed memory of past conversations (SQLite FTS keyword search today; hybrid semantic retrieval is on the [roadmap](docs/roadmap.md)). 
 
 It is built locally-first using TypeScript, Bun, SQLite, and OpenTUI.
 
@@ -54,7 +54,7 @@ Open the interactive OpenTUI dashboard:
 granary open
 ```
 
-Query across all your past meetings using semantic SQLite memory:
+Query across all your past meetings using local SQLite FTS memory:
 ```bash
 granary memory search "Q3 roadmap"
 ```
@@ -66,7 +66,9 @@ granary chat --all "What decisions did we make about the dashboard?"
 
 ## Documentation
 
+- [Roadmap](docs/roadmap.md)
 - [Provider Configuration](docs/provider-setup.md)
 - [Recording Guide](docs/recording.md)
 - [Memory & Privacy](docs/memory-and-privacy.md)
+- [Storage Format](docs/granary-storage-format.md)
 - [Architecture Plan](docs/typescript-opentui-rewrite-plan.md)

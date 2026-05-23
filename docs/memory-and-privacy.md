@@ -19,6 +19,6 @@ To generate intelligence, Granary *does* send specific chunks of data to externa
 3. **OpenRouter (LLM / Notes):** The final generated timeline (text + social signal text tags) and retrieved contextual memory snippets are sent to OpenRouter (default: DeepSeek V4 Flash) to generate the formatted meeting notes and to answer `granary chat` queries.
 
 ### Managing Your Data
-If you delete a meeting directory from `~/.granary/meetings/<id>`, you must currently also manually drop its references from the local SQLite memory database, though a `granary delete <id>` command is planned for a future release.
+Use `granary delete <meeting-id>` to remove the meeting directory. FTS memory rows for that meeting should be removed as part of delete; if you remove folders manually, re-index or vacuum `memory.db` as needed.
 
 Granary does **not** automatically sync your SQLite database or meeting files to any cloud storage provider.

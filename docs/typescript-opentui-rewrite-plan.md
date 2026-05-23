@@ -1,8 +1,9 @@
 # Granary TypeScript/OpenTUI Rewrite Plan
 
-> Status: planning document  
+> Status: **active implementation** (TypeScript/Bun rewrite under `apps/tui/src`)  
 > Direction: TypeScript-only terminal app using OpenTUI  
-> Primary constraint: Interhuman works best with videos containing a single visible/active speaker
+> Primary constraint: Interhuman works best with videos containing a single visible/active speaker  
+> **Next steps:** [roadmap.md](./roadmap.md)
 
 ## 1. Product Direction
 
@@ -81,16 +82,17 @@ External tools:
 - `ffmpeg` for media extraction, compression, segmentation, and clip generation.
 - `ffprobe` for media metadata.
 
-Managed APIs:
+Managed APIs (current defaults):
 
-- Interhuman for video/social signal analysis.
-- A managed transcription/diarization provider for MVP, such as AssemblyAI, Deepgram, ElevenLabs Scribe, or another API with speaker labels and word timestamps.
-- OpenRouter, Anthropic, OpenAI, or Ollama-compatible API for notes and chat.
+- **Mistral Voxtral Mini** (`voxtral-mini-latest`) for speaker-diarized transcription (`GRANARY_TRANSCRIPTION_PROVIDER=mistral`, `MISTRAL_API_KEY`).
+- **Interhuman** (optional) for video/social signal analysis on single-speaker clips (`GRANARY_SOCIAL_PROVIDER=interhuman`, `INTERHUMAN_API_KEY`).
+- **OpenRouter** with default model **DeepSeek V4 Flash** (`deepseek/deepseek-v4-flash`) for notes and chat (`GRANARY_LLM_PROVIDER=openrouter`, `OPENROUTER_API_KEY`).
+- Additional STT/LLM providers can be added behind the same extension interfaces (Deepgram, ElevenLabs, Anthropic, Ollama, etc.).
 
 Storage:
 
-- JSON files for MVP.
-- Optional SQLite later when search, filtering, and large meeting libraries need it.
+- JSON meeting artifacts under `GRANARY_HOME/meetings/`.
+- SQLite `memory.db` with FTS5 for cross-meeting keyword search (embeddings planned — see [roadmap.md](./roadmap.md)).
 
 Package structure:
 
@@ -337,32 +339,45 @@ type SignalAttribution = {
 }
 ```
 
-Timeline event:
+Timeline event (implemented in `apps/tui/src/domain/timeline.ts`):
 
 ```ts
-type TimelineEvent =
+type MeetingTimelineEvent =
   | {
       id: string
-      type: "speech"
+      type: "transcript"
       startMs: number
-      endMs: number
-      transcriptSegmentId: string
-      speakerId: string
+      endMs?: number
+      speakerId?: string
+      text: string
+      linkedSignalIds?: string[]   // social signals attached to this row
     }
   | {
       id: string
       type: "social_signal"
       startMs: number
-      endMs: number
-      socialSignalId: string
+      endMs?: number
       speakerId?: string
+      signal: string
+      probability?: "low" | "medium" | "high"
+      rationale?: string
+      modality?: string
     }
   | {
       id: string
-      type: "note_marker"
+      type: "note"
       startMs: number
-      title: string
+      section: "summary" | "decision" | "action_item" | "risk" | "open_question"
       text: string
+      citationIds: string[]
+    }
+  | {
+      id: string
+      type: "chat_answer"
+      createdAt: string
+      query: string
+      answer: string
+      citations: Array<{ eventId: string; startMs?: number; endMs?: number; quote?: string }>
     }
 ```
 
@@ -720,58 +735,61 @@ Shape:
 
 ```ts
 type GranaryConfig = {
-  storagePath: string
-  transcription: {
-    provider: "assemblyai" | "deepgram" | "elevenlabs"
-    apiKeyEnv: string
+  storagePath?: string
+  transcription?: {
+    provider?: string   // default: "mistral"
+    model?: string      // default: "voxtral-mini-latest"
   }
-  interhuman: {
-    apiKeyEnv: string
-    maxParallelUploads: number
-    clipPaddingMs: number
-    minClipDurationMs: number
-    maxClipDurationMs: number
-    targetVideoWidth: number
-    ffmpegCrf: number
+  interhuman?: {
+    maxParallelUploads?: number
+    clipPaddingMs?: number
+    minClipDurationMs?: number
+    maxClipDurationMs?: number
   }
-  llm: {
-    provider: "openrouter" | "openai" | "anthropic" | "ollama"
-    model: string
-    apiKeyEnv?: string
-    baseUrl?: string
+  llm?: {
+    provider?: string   // default: "openrouter"
+    model?: string      // default: "deepseek/deepseek-v4-flash"
   }
 }
 ```
 
-Environment variables:
+API keys stay in environment variables (not in `config.json`). See [provider-setup.md](./provider-setup.md).
 
 ```bash
-INTERHUMAN_API_KEY=...
-ASSEMBLYAI_API_KEY=...
+GRANARY_HOME=~/.granary
+GRANARY_TRANSCRIPTION_PROVIDER=mistral
+MISTRAL_API_KEY=...
+GRANARY_LLM_PROVIDER=openrouter
 OPENROUTER_API_KEY=...
+OPENROUTER_MODEL=deepseek/deepseek-v4-flash
+GRANARY_SOCIAL_PROVIDER=interhuman   # optional
+INTERHUMAN_API_KEY=...
 ```
 
 ## 11. CLI Commands
 
 ```bash
-granary import <media-path> [--title "Q3 Planning"]
-granary process <meeting-id> [--from scratch|transcript|social|notes]
-granary open [meeting-id]
+granary import <media-path> [title]
+granary process <meeting-id> [--demo] [--from extracting_audio|transcribing|segmenting_video|analyzing_social|synthesizing_timeline|generating_notes]
+granary open [meeting-id] [overview|transcript|social|notes|chat]
 granary list
+granary logs <meeting-id>
 granary doctor
-granary config set <key> <value>
-granary speaker rename <meeting-id> <speaker-id> <label>
+granary config get <key> | granary config set <key> <value>
+granary rename-speaker <meeting-id> <speaker-id> <label>
+granary speaker rename <meeting-id> <speaker-id> <label>   # alias
+granary delete <meeting-id>
+granary memory search <query>
+granary chat [--all] <meeting-id-or-query> ...
+granary record [title]   # macOS-only stub; prefer import
 ```
 
-`granary doctor` should verify:
+`granary doctor` verifies:
 
-- Bun version.
-- `ffmpeg` installed.
-- `ffprobe` installed.
-- Interhuman API key present.
-- Transcription API key present.
-- LLM configuration present.
-- Storage directory writable.
+- Bun runtime.
+- `ffmpeg` and `ffprobe` on PATH.
+- Provider env vars (Mistral, OpenRouter, optional Interhuman).
+- Writable `GRANARY_HOME`.
 
 ## 12. Error Handling Strategy
 
@@ -1039,62 +1057,44 @@ The rewrite MVP is done when:
 
 ## Current Implementation State for Fresh Autoresearch Agents
 
-This repository is no longer just a plan. The TypeScript/Bun rewrite has a working, tested scaffold under `apps/tui/src` and the legacy Swift/OpenOats app is preserved under `legacy/`.
+The TypeScript/Bun rewrite under `apps/tui/src` is **functional for the recorded-meeting MVP**. Legacy Swift/OpenOats remains in `legacy/` (do not delete). **117 tests** in `apps/tui/src` (run `bun test apps/tui/src`).
 
-Implemented and verified behavior:
+### Done (MVP pipeline + CLI)
 
-- TypeScript/Bun CLI entrypoint is a thin tested wrapper.
-- `GRANARY_HOME` controls local storage root.
-- `granary import <media-path> [title]` imports media into `meetings/<id>` and writes `meeting.json`.
-- `granary open` renders the stored meeting dashboard from the file store.
-- `granary open <meeting-id>` renders processed artifacts when available.
-- `granary open <meeting-id>` falls back to a helpful status/process hint for imported or missing-artifact meetings.
-- `granary process <meeting-id> --demo` works locally with no external APIs or live shell commands by default.
-- `granary process <meeting-id>` has provider-selection seams for non-demo processing.
-- File meeting store supports import, list, load-by-id, and processed artifact loading.
-- Processing pipeline updates meeting status to `processing`, `processed`, or `failed`.
-- Processing pipeline stores failure metadata (error message and failed stage) in `meeting.json` when processing throws.
-- Processing pipeline writes detailed stage transitions to `analysis/processing-log.jsonl`.
-- Processing pipeline builds and runs injected `ffmpeg` commands for audio extraction and speaker clip generation.
-- Speaker clip planning supports merge gaps, padding, minimum duration, and zero-clamped starts.
-- Social analysis now runs against generated speaker clips.
-- Clip-relative social provider responses are remapped to meeting-relative timestamps and speaker attribution.
-- Raw per-clip social responses are persisted to `analysis/interhuman.raw.jsonl` as JSONL.
-- Transcript, social, timeline, and notes artifacts are written under `analysis/`.
-- Prompt builders exist for cautious notes and timestamp-cited meeting chat.
-- Chat messages are persisted to `chat.jsonl` with timestamps.
-- File-backed transcription provider available for non-demo testing with pre-generated transcripts.
-- Fetch-based LLM provider available with injected fetch and no committed keys.
-- Meeting detail model supports all processing states (processed, failed, processing, imported) with error metadata display.
-- Extension registry supports transcription, social analysis, LLM, and command providers with duplicate-id checks.
-- Built-in demo extension registers demo transcription/social/LLM providers.
-- Built-in Interhuman extension has a safe no-key stub and a factory for an injectable real Interhuman client.
-- Built-in extension collection can include real Interhuman when API key/dependencies are supplied.
-- Environment provider config seam resolves provider IDs and optional Interhuman API key.
-- Default runtime loads built-in extensions and passes env-derived provider config into process commands.
-- Shell command runner seam exists for non-demo process execution.
-- OpenTUI-facing dashboard model and injected renderer adapter exist, but the app still renders plain text in CLI tests.
+- **Import:** `granary import` copies media, runs `ffprobe`, writes `meeting.json` with duration when available.
+- **Process:** Full pipeline — extract audio → Mistral Voxtral transcribe → plan/generate speaker clips → Interhuman (optional) → timeline → notes → SQLite memory index.
+- **Demo path:** `granary process <id> --demo` uses built-in providers; no external APIs required.
+- **Resume:** `granary process <id> --from <stage>` skips completed artifacts.
+- **Partial social:** Per-clip try/catch, retries, concurrency; `socialAnalysisPartial` on `meeting.json` when some clips fail.
+- **Clip planning:** 750ms merge gap, 500ms padding (overlap-clamped), 3000ms minimum duration, 120000ms max clip length.
+- **Storage:** Artifacts per [granary-storage-format.md](./granary-storage-format.md) v1.1; `chat.jsonl` at meeting root.
+- **CLI:** `list`, `logs`, `config get/set`, `delete`, `rename-speaker` / `speaker rename`, `memory search`, `chat`, `doctor`.
+- **Providers:** Mistral STT, OpenRouter LLM (default DeepSeek V4 Flash), Interhuman extension (stub without key).
+- **OpenTUI:** Lazy import for TTY `granary open`; `meeting-app-model` with screen routing (text panes in tests).
+- **Memory:** FTS5 keyword index over transcript, notes, and social text (not embedding-based semantic search yet).
 
-Important constraints for future agents:
+### Not done (see [roadmap.md](./roadmap.md))
+
+- Fully interactive OpenTUI (keyboard nav, live chat input, signal badges).
+- Hybrid / semantic memory (embeddings + rerank).
+- Strong retrieval during **notes generation** (chat uses limited context today).
+- Clip upload caching and hard caps for very long meetings.
+- External extension loading from user paths.
+- Live recording (macOS stub only).
+
+### Agent constraints
 
 - Do not delete `legacy/`.
-- Do not add real API keys to the repo.
-- Do not call the live Interhuman API unless the user explicitly provides a key and asks for live verification.
-- Preserve `process --demo` as a no-external-API, no-shell-command local demo path by default.
-- Use TDD: write a failing user-visible/module-contract test first, watch it fail, then implement the smallest fix.
-- Keep `bun test apps/tui/src` passing.
+- No API keys in the repo.
+- No live Interhuman unless the user supplies a key and asks for verification.
+- Preserve `process --demo` as the default no-API path.
+- TDD: failing test first; keep `bun test apps/tui/src` green.
 
-Recommended remaining larger TDD chunks:
+### Suggested next TDD chunks (priority order)
 
-1. Build concrete OpenTUI rendering around the existing dashboard/detail models while keeping terminal-dependent code behind injected seams.
-2. Add real transcription provider adapter/client for one managed provider (e.g., AssemblyAI, Deepgram).
-3. Add real LLM provider adapter/client for notes generation and chat (e.g., OpenRouter, Anthropic).
-4. Add real Interhuman client integration when API key and dependencies are provided.
-5. Update CLI to support all new features (chat persistence, processing log viewing, etc.).
+1. **Phase A (roadmap):** Interactive OpenTUI screens and chat input.
+2. **Phase B:** Hybrid memory retrieval for `chat` and `memory search`.
+3. **Phase C:** Clip caps, caching, progress UI, test isolation fixes.
+4. **Phase D:** External extensions and additional STT providers.
 
-Suggested fresh autoresearch setup:
-
-- Primary metric: `failing_tests`, lower is better.
-- Secondary metric: `tests_passed`.
-- Command: `bun test apps/tui/src` or a wrapper script that emits `METRIC failing_tests=<n>` and `METRIC tests_passed=<n>`.
-- Suggested max iterations for the remaining larger chunks: `10`.
+**Metrics:** `failing_tests` (minimize), `tests_passed` (maximize) via `bun test apps/tui/src`.
