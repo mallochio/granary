@@ -5,7 +5,8 @@ export type ProviderConfig = {
   interhumanApiKey?: string
   openRouterApiKey?: string
   openRouterModel?: string
-  assemblyAiApiKey?: string
+  mistralApiKey?: string
+  mistralTranscriptionModel?: string
 }
 
 export function resolveProviderConfig(env: Record<string, string | undefined>): ProviderConfig {
@@ -16,6 +17,7 @@ export function resolveProviderConfig(env: Record<string, string | undefined>): 
     interhumanApiKey: env.INTERHUMAN_API_KEY,
     openRouterApiKey: env.OPENROUTER_API_KEY,
     openRouterModel: env.OPENROUTER_MODEL,
-    assemblyAiApiKey: env.ASSEMBLYAI_API_KEY,
+    mistralApiKey: env.MISTRAL_API_KEY,
+    mistralTranscriptionModel: env.MISTRAL_TRANSCRIPTION_MODEL,
   }
 }

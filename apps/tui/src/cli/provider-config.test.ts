@@ -5,23 +5,25 @@ import { resolveProviderConfig } from "./provider-config"
 describe("resolveProviderConfig", () => {
   test("resolves non-demo process providers from environment", () => {
     const config = resolveProviderConfig({
-      GRANARY_TRANSCRIPTION_PROVIDER: "mock-transcription",
+      GRANARY_TRANSCRIPTION_PROVIDER: "mistral",
       GRANARY_SOCIAL_PROVIDER: "interhuman",
-      GRANARY_LLM_PROVIDER: "mock-llm",
+      GRANARY_LLM_PROVIDER: "openrouter",
       INTERHUMAN_API_KEY: "key",
       OPENROUTER_API_KEY: "or-key",
       OPENROUTER_MODEL: "model",
-      ASSEMBLYAI_API_KEY: "aai-key",
+      MISTRAL_API_KEY: "mistral-key",
+      MISTRAL_TRANSCRIPTION_MODEL: "voxtral-mini-latest",
     })
 
     expect(config).toEqual({
-      transcriptionProviderId: "mock-transcription",
+      transcriptionProviderId: "mistral",
       socialProviderId: "interhuman",
-      llmProviderId: "mock-llm",
+      llmProviderId: "openrouter",
       interhumanApiKey: "key",
       openRouterApiKey: "or-key",
       openRouterModel: "model",
-      assemblyAiApiKey: "aai-key",
+      mistralApiKey: "mistral-key",
+      mistralTranscriptionModel: "voxtral-mini-latest",
     })
   })
 })

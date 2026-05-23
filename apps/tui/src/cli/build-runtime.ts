@@ -4,7 +4,7 @@ import { spawnSync, spawn } from "node:child_process"
 
 import { createExtensionRegistry } from "../extension-api/extension-registry"
 import { loadExtensions } from "../extension-api/load-extensions"
-import { builtInExtensions } from "../extensions/built-ins"
+import { createBuiltInExtensions } from "../extensions/built-ins"
 import { buildCliRuntime } from "./index-runtime"
 import { resolveProviderConfig } from "./provider-config"
 import { runCli } from "./run-cli"
@@ -28,6 +28,17 @@ import type { LlmProvider } from "../extension-api/extension-registry"
 import { buildMeetingChatPrompt, buildMemoryChatPrompt } from "../pipeline/build-chat-prompt"
 import { deleteMeeting } from "../storage/delete-meeting"
 
+function loadBuiltInExtensions(registry: ReturnType<typeof createExtensionRegistry>, env: Record<string, string | undefined>) {
+  const providerConfig = resolveProviderConfig(env)
+  return loadExtensions(registry, createBuiltInExtensions({
+    interhumanApiKey: providerConfig.interhumanApiKey,
+    openRouterApiKey: providerConfig.openRouterApiKey,
+    openRouterModel: providerConfig.openRouterModel,
+    mistralApiKey: providerConfig.mistralApiKey,
+    mistralTranscriptionModel: providerConfig.mistralTranscriptionModel,
+  }))
+}
+
 export function buildDefaultRuntime(input: {
   granaryHome: string
   env: Record<string, string | undefined>
@@ -42,7 +53,7 @@ export function buildDefaultRuntime(input: {
     granaryHome: input.granaryHome,
     async runCli(args, options) {
       const registry = createExtensionRegistry()
-      await loadExtensions(registry, builtInExtensions)
+      await loadBuiltInExtensions(registry, input.env)
       
       const dbPath = join(input.granaryHome, "memory.db")
       const memoryStore = new SqliteMemoryStore(new Database(dbPath))
@@ -286,7 +297,7 @@ export function buildDefaultRuntime(input: {
       let provider = input.llmProvider
       if (!provider) {
         const registry = createExtensionRegistry()
-        await loadExtensions(registry, builtInExtensions)
+        await loadBuiltInExtensions(registry, input.env)
         provider = registry.llmProviders.get(resolveProviderConfig(input.env).llmProviderId) ?? registry.llmProviders.get("demo")
       }
 

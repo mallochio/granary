@@ -1,0 +1,51 @@
+import { describe, expect, test } from "bun:test"
+
+import {
+  createMistralVoxtralTranscriptionProvider,
+  DEFAULT_MISTRAL_TRANSCRIPTIONS_URL,
+  DEFAULT_VOXTRAL_MODEL,
+} from "./mistral-voxtral-transcription-provider"
+
+describe("Mistral Voxtral transcription provider", () => {
+  test("uploads audio with diarization and maps response to speaker transcript", async () => {
+    let capturedBody: FormData | undefined
+
+    const provider = createMistralVoxtralTranscriptionProvider({
+      apiKey: "mistral-test-key",
+      fetch: async (url, init) => {
+        expect(url).toBe(DEFAULT_MISTRAL_TRANSCRIPTIONS_URL)
+        expect(init?.method).toBe("POST")
+        expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer mistral-test-key")
+        capturedBody = init?.body as FormData
+        return new Response(JSON.stringify({
+          model: DEFAULT_VOXTRAL_MODEL,
+          text: "Hello Hi",
+          segments: [
+            { speaker_id: "speaker_0", start: 1, end: 2, text: "Hello" },
+            { speaker_id: "speaker_1", start: 2.5, end: 3.5, text: "Hi" },
+          ],
+        }))
+      },
+      readFile: async () => new Uint8Array([1, 2, 3]),
+    })
+
+    const result = await provider.transcribe("/tmp/meeting-audio.wav")
+
+    expect(capturedBody?.get("model")).toBe(DEFAULT_VOXTRAL_MODEL)
+    expect(capturedBody?.get("diarize")).toBe("true")
+    expect(capturedBody?.get("timestamp_granularities")).toBe("segment")
+    expect(result.segments).toHaveLength(2)
+    expect(result.segments[0]).toMatchObject({ speakerId: "speaker_a", startMs: 1000, text: "Hello" })
+    expect(result.segments[1]).toMatchObject({ speakerId: "speaker_b", startMs: 2500, text: "Hi" })
+  })
+
+  test("surfaces API errors", async () => {
+    const provider = createMistralVoxtralTranscriptionProvider({
+      apiKey: "mistral-test-key",
+      fetch: async () => new Response("invalid key", { status: 401 }),
+      readFile: async () => new Uint8Array([]),
+    })
+
+    await expect(provider.transcribe("audio.wav")).rejects.toThrow("Mistral transcription API error: 401")
+  })
+})

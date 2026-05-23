@@ -44,28 +44,26 @@ describe("createBuiltInExtensions", () => {
     expect(JSON.parse(requests[0].init.body).model).toBe("custom-model")
   })
 
-  test("uses real AssemblyAI provider when API key is supplied", async () => {
+  test("uses real Mistral Voxtral provider when API key is supplied", async () => {
     let requests = 0
     const registry = createExtensionRegistry()
 
     await loadExtensions(registry, createBuiltInExtensions({
-      assemblyAiApiKey: "aai-key",
+      mistralApiKey: "mistral-key",
       fetch: async () => {
         requests++
-        return new Response(JSON.stringify({ upload_url: "x", id: "x", status: "error", error: "mocked abort" }))
+        return new Response(JSON.stringify({
+          segments: [{ speaker_id: "0", start: 1, end: 2, text: "Hello" }],
+        }))
       },
       readFile: async () => new Uint8Array([]),
-      assemblyAiPollIntervalMs: 0
     }))
 
-    const provider = registry.transcriptionProviders.get("assemblyai")
+    const provider = registry.transcriptionProviders.get("mistral")
     expect(provider).toBeDefined()
-    
-    // We expect it to fail quickly on the mocked error response, but we just want to verify it was registered and called
-    try {
-      await provider!.transcribe({ audioPath: "x", meetingId: "x" })
-    } catch (e) {}
 
-    expect(requests).toBeGreaterThan(0)
+    const result = await provider!.transcribe("audio.wav")
+    expect(requests).toBe(1)
+    expect(result.segments[0].text).toBe("Hello")
   })
 })

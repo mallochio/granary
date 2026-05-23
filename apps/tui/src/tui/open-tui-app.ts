@@ -1,5 +1,3 @@
-import "@opentui/core"
-
 export type TuiModel = { title: string; panes: Array<{ title: string; lines: string[] }> }
 
 export function createTuiModel(input: {

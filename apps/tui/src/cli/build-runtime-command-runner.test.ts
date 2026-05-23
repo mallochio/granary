@@ -1,12 +1,21 @@
-import { describe, expect, test } from "bun:test"
+import { afterEach, describe, expect, test } from "bun:test"
+import { mkdtemp, rm } from "node:fs/promises"
+import { join } from "node:path"
+import { tmpdir } from "node:os"
 
 import { buildDefaultRuntime } from "./build-runtime"
 
 describe("buildDefaultRuntime command runner", () => {
+  let granaryHome = ""
+  afterEach(async () => {
+    if (granaryHome) await rm(granaryHome, { recursive: true, force: true })
+  })
+
   test("passes process commands to the injected shell runner", async () => {
+    granaryHome = await mkdtemp(join(tmpdir(), "granary-runtime-runner-"))
     const commands: string[][] = []
     const runtime = buildDefaultRuntime({
-      granaryHome: "/tmp/granary",
+      granaryHome,
       env: {},
       stdout: { write() {} },
       runShellCommand: async (command) => { commands.push(command) },

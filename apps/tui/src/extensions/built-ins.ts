@@ -2,16 +2,16 @@ import type { GranaryExtension } from "../extension-api/extension-registry"
 import demoExtension from "./demo"
 import interhumanExtension, { createInterhumanExtension } from "./interhuman"
 import { createOpenRouterLlmProvider } from "../providers/llm/openrouter-llm-provider"
-import { createAssemblyAiTranscriptionProvider } from "../providers/transcription/assemblyai-transcription-provider"
+import { createMistralVoxtralTranscriptionProvider } from "../providers/transcription/mistral-voxtral-transcription-provider"
 
 export function createBuiltInExtensions(input: {
   interhumanApiKey?: string
   openRouterApiKey?: string
   openRouterModel?: string
-  assemblyAiApiKey?: string
+  mistralApiKey?: string
+  mistralTranscriptionModel?: string
   fetch?: typeof fetch
   readFile?: (path: string) => Promise<any>
-  assemblyAiPollIntervalMs?: number
 } = {}): GranaryExtension[] {
   const extensions: GranaryExtension[] = [demoExtension]
 
@@ -26,19 +26,19 @@ export function createBuiltInExtensions(input: {
       registry.registerLlmProvider("openrouter", createOpenRouterLlmProvider({
         apiKey: input.openRouterApiKey!,
         model: input.openRouterModel,
-        fetch: input.fetch
-      }) as any)
+        fetch: input.fetch,
+      }))
     })
   }
 
-  if (input.assemblyAiApiKey) {
+  if (input.mistralApiKey) {
     extensions.push((registry) => {
-      registry.registerTranscriptionProvider("assemblyai", createAssemblyAiTranscriptionProvider({
-        apiKey: input.assemblyAiApiKey!,
+      registry.registerTranscriptionProvider("mistral", createMistralVoxtralTranscriptionProvider({
+        apiKey: input.mistralApiKey!,
+        model: input.mistralTranscriptionModel,
         fetch: input.fetch,
         readFile: input.readFile,
-        pollIntervalMs: input.assemblyAiPollIntervalMs
-      }) as any)
+      }))
     })
   }
 

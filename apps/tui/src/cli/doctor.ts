@@ -14,7 +14,7 @@ export async function doctor(input: {
     { name: "ffprobe", ok: await input.hasCommand("ffprobe") },
     { name: "INTERHUMAN_API_KEY", ok: Boolean(input.env.INTERHUMAN_API_KEY) },
     { name: "OPENROUTER_API_KEY", ok: Boolean(input.env.OPENROUTER_API_KEY) },
-    { name: "ASSEMBLYAI_API_KEY", ok: Boolean(input.env.ASSEMBLYAI_API_KEY) },
+    { name: "MISTRAL_API_KEY", ok: Boolean(input.env.MISTRAL_API_KEY) },
   ]
 
   return { ok: checks.every((check) => check.ok), checks }

@@ -41,7 +41,7 @@ granary import /path/to/meeting.mp4 "Product Sync"
 
 ### 4. Process Meeting
 
-Kick off the AI processing pipeline (extracts audio, transcribes via AssemblyAI, segments video, analyzes social signals via Interhuman, generates notes via OpenRouter, and indexes to SQLite memory):
+Kick off the AI processing pipeline (extracts audio, transcribes via Mistral Voxtral Mini, segments video, analyzes social signals via Interhuman, generates notes via OpenRouter, and indexes to SQLite memory):
 ```bash
 granary process <meeting-id>
 ```

@@ -13,11 +13,12 @@ Granary uses OpenRouter to access Claude, GPT-4, and other models for generating
 - **`OPENROUTER_API_KEY=<your-key>`**: Get a key from [OpenRouter](https://openrouter.ai/).
 - **`OPENROUTER_MODEL=anthropic/claude-3-haiku`**: (Optional) Default is Claude 3 Haiku for speed and cost. You can change this to `anthropic/claude-3.5-sonnet` or `openai/gpt-4o`.
 
-### 2. Transcription Provider: AssemblyAI
-Granary uses AssemblyAI for high-accuracy transcription and speaker diarization.
+### 2. Transcription Provider: Mistral Voxtral Mini
+Granary uses [Mistral's Voxtral Mini](https://docs.mistral.ai/studio-api/audio/speech_to_text) (`voxtral-mini-latest`) for speaker-diarized speech-to-text.
 
-- **`GRANARY_TRANSCRIPTION_PROVIDER=assemblyai`**
-- **`ASSEMBLYAI_API_KEY=<your-key>`**: Get a key from [AssemblyAI](https://www.assemblyai.com/).
+- **`GRANARY_TRANSCRIPTION_PROVIDER=mistral`**
+- **`MISTRAL_API_KEY=<your-key>`**: Get a key from [Mistral AI](https://console.mistral.ai/).
+- **`MISTRAL_TRANSCRIPTION_MODEL=voxtral-mini-latest`**: (Optional) Override the transcription model ID.
 
 ### 3. Social Analysis Provider: Interhuman (Optional)
 If you want deep social intelligence (emotion, hesitation, engagement tracking), you can use Interhuman.
