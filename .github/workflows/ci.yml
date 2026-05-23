@@ -20,7 +20,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Build CLI
-        run: bun build src/cli/index.ts --outdir /tmp/granary-build
+        run: bun build --target=bun src/cli/index.ts --outdir /tmp/granary-build
 
       - name: Lint (new modules)
         run: bunx @biomejs/biome check src/meet-agent src/extension-api/extension-host.ts src/extension-api/meeting-events.ts src/extension-api/discover-extensions.ts src/extension-api/load-extension-host.ts src/cli/meet-commands.ts scripts/check-coverage.ts
