@@ -18,8 +18,8 @@ describe("CLI demo workflow", () => {
     await store.importMedia(mediaPath, { id: "m1", title: "Demo Planning" })
     const env = { ...process.env, GRANARY_HOME: tempDir }
 
-    const processed = spawnSync("bun", ["apps/tui/src/cli/index.ts", "process", "m1", "--demo"], { cwd: process.cwd(), env, encoding: "utf8" })
-    const opened = spawnSync("bun", ["apps/tui/src/cli/index.ts", "open", "m1"], { cwd: process.cwd(), env, encoding: "utf8" })
+    const processed = spawnSync("bun", ["src/cli/index.ts", "process", "m1", "--demo"], { cwd: process.cwd(), env, encoding: "utf8" })
+    const opened = spawnSync("bun", ["src/cli/index.ts", "open", "m1"], { cwd: process.cwd(), env, encoding: "utf8" })
 
     expect(processed.status).toBe(0)
     expect(opened.status).toBe(0)

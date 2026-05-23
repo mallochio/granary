@@ -14,7 +14,7 @@ granary process <meeting-id> --demo
 granary open <meeting-id>
 ```
 
-Configure providers: copy `.env.example` → `~/.granary/.env`. Details in [docs/provider-setup.md](docs/provider-setup.md).
+Configure providers: copy `.env.example` → `~/.granary/.env`. Full setup, CLI reference, storage format, and roadmap are in **[docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md)**.
 
 ## Commands
 
@@ -24,24 +24,24 @@ Configure providers: copy `.env.example` → `~/.granary/.env`. Details in [docs
 | `granary import` | Add a meeting from media |
 | `granary process` | Transcribe, analyze, index |
 | `granary memory search` | Search all meetings |
+| `granary chat` / `chat --all` | Per-meeting or cross-meeting Q&A |
+| `granary logs` / `export` | Processing log and markdown export |
 | `granary list` / `delete` / `doctor` | Manage meetings and setup |
 
-Full reference: **[docs/spec.md](docs/spec.md)**.
+## Repository layout
 
-## Docs
-
-- [spec.md](docs/spec.md) — CLI, TUI keys, scope
-- [provider-setup.md](docs/provider-setup.md) — API keys
-- [granary-storage-format.md](docs/granary-storage-format.md) — On-disk layout
-- [memory-and-privacy.md](docs/memory-and-privacy.md) — What leaves your machine
-- [extensions.md](docs/extensions.md) — Provider plugins
-- [roadmap.md](docs/roadmap.md) — Engineering phases
-- [rich-tui-plan.md](docs/rich-tui-plan.md) — TUI next steps
+```
+src/          Application code (CLI, TUI, pipeline, storage)
+examples/     Sample extensions
+scripts/      Build and coverage tooling
+docs/         PROJECT_SPEC.md (canonical documentation)
+legacy/       Historical Swift reference (do not delete)
+```
 
 ## Develop
 
 ```bash
-bun test apps/tui/src
+bun test src
 bun run test:coverage
 ```
 

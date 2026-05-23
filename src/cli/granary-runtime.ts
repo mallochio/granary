@@ -1,6 +1,8 @@
 import { join } from "node:path"
 import { appendFile } from "node:fs/promises"
 import { spawnSync } from "node:child_process"
+import { stdout as processStdout } from "node:process"
+import { Database } from "bun:sqlite"
 
 import { loadExtensionHost } from "../extension-api/load-extension-host"
 import { buildCliRuntime } from "./index-runtime"
@@ -13,7 +15,6 @@ import { createMeetingAppModel, type MeetingScreen } from "../tui/meeting-app-mo
 import { createFfprobeRunner } from "../utils/ffprobe-runner"
 import { renameSpeakerAcrossArtifacts } from "../storage/rename-speaker-artifacts"
 import { parseProcessArgs } from "./parse-process-args"
-import { Database } from "bun:sqlite"
 import { SqliteMemoryStore } from "../memory/sqlite-memory-store"
 import { hybridMemorySearch } from "../memory/hybrid-search"
 import { deleteMeeting } from "../storage/delete-meeting"
@@ -21,9 +22,11 @@ import { runOpenTuiInteractive } from "../tui/opentui-interactive"
 import { createTuiModel } from "../tui/open-tui-app"
 import { renderTuiModelText } from "../tui/open-tui-renderer"
 import { buildRichTuiViewFromSession } from "../tui/rich-tui-view"
-import { stdout as processStdout } from "node:process"
+import { buildMeetingChatPrompt, buildMemoryChatPrompt } from "../pipeline/build-chat-prompt"
+import { exportMeetingBundle } from "./export-meeting"
+import { computeProcessingProgress, formatProcessingProgress } from "../pipeline/processing-progress"
 
-export function buildMinimalRuntime(input: {
+export function buildGranaryRuntime(input: {
   granaryHome: string
   env: Record<string, string | undefined>
   stdout: { write(text: string): void; isTTY?: boolean }
@@ -86,7 +89,6 @@ export function buildMinimalRuntime(input: {
           ? async (id, text) => {
               const meeting = await store().loadMeeting(id)
               const artifacts = await store().loadMeetingArtifacts(id)
-              const { buildMeetingChatPrompt } = await import("../pipeline/build-chat-prompt")
               const prompt = buildMeetingChatPrompt({
                 meeting,
                 timeline: artifacts.timeline,
@@ -177,19 +179,125 @@ export function buildMinimalRuntime(input: {
         input.stdout.write("No meetings. Run: granary import <media-path>\n")
         return { exitCode: 0 }
       }
-      meetings.forEach((meeting, index) => {
-        input.stdout.write(`${index}\t${meeting.id}\t${meeting.status}\t${meeting.title}\n`)
-      })
+      for (const meeting of meetings) {
+        input.stdout.write(`${meeting.id}\t${meeting.status}\t${meeting.title}\n`)
+      }
       return { exitCode: 0 }
     },
     async memory(args) {
-      if (args[1] !== "search" || !args[2]) return { exitCode: 1 }
+      if (args[1] !== "search" || !args[2]) {
+        input.stdout.write("Usage: granary memory search <query>\n")
+        return { exitCode: 1 }
+      }
       const db = new Database(join(input.granaryHome, "memory.db"))
       const memoryStore = new SqliteMemoryStore(db)
       const results = await hybridMemorySearch(memoryStore, { query: args.slice(2).join(" "), limit: 10 })
+      if (results.length === 0) {
+        input.stdout.write("No results found.\n")
+        return { exitCode: 0 }
+      }
       for (const res of results) {
         input.stdout.write(`[${res.meetingId}] ${res.content}\n\n`)
       }
+      return { exitCode: 0 }
+    },
+    async chat(args) {
+      const query = args.slice(2).join(" ")
+      if (!query) {
+        input.stdout.write("Usage: granary chat <meeting-id> <query> | granary chat --all <query>\n")
+        return { exitCode: 1 }
+      }
+
+      const extensionHost = await loadExtensionHost(input.env, input.granaryHome)
+      const providerConfig = resolveProviderConfig(input.env)
+      const llm = extensionHost.registry.llmProviders.get(providerConfig.llmProviderId)
+        ?? extensionHost.registry.llmProviders.get("demo")
+      if (!llm) {
+        input.stdout.write("Error: No LLM provider configured.\n")
+        return { exitCode: 1 }
+      }
+
+      let prompt = ""
+      let meetingChatPath: string | undefined
+
+      if (args[1] === "--all") {
+        const memoryStore = new SqliteMemoryStore(new Database(join(input.granaryHome, "memory.db")))
+        const results = await hybridMemorySearch(memoryStore, { query, limit: 15 })
+        prompt = buildMemoryChatPrompt({ query, memory: results })
+      } else {
+        const meetingId = args[1]
+        let meeting
+        try {
+          meeting = await store().loadMeeting(meetingId)
+        } catch {
+          input.stdout.write(`Meeting ${meetingId} not found.\n`)
+          return { exitCode: 1 }
+        }
+        let artifacts
+        try {
+          artifacts = await store().loadMeetingArtifacts(meetingId)
+        } catch {
+          input.stdout.write(`Meeting ${meeting.title} is not processed. Run: granary process ${meeting.id}\n`)
+          return { exitCode: 1 }
+        }
+        prompt = buildMeetingChatPrompt({
+          meeting,
+          timeline: artifacts.timeline,
+          notes: artifacts.notes,
+          query,
+        })
+        meetingChatPath = join(input.granaryHome, "meetings", meetingId, "chat.jsonl")
+      }
+
+      input.stdout.write("Thinking...\n")
+      try {
+        const response = await llm.complete({ prompt })
+        input.stdout.write(`\n${response.text}\n`)
+        if (meetingChatPath) {
+          await appendFile(meetingChatPath, `${JSON.stringify({ role: "user", content: query, timestamp: new Date().toISOString() })}\n`)
+          await appendFile(meetingChatPath, `${JSON.stringify({ role: "assistant", content: response.text, timestamp: new Date().toISOString() })}\n`)
+        }
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : String(err)
+        input.stdout.write(`Error: ${message}\n`)
+        return { exitCode: 1 }
+      }
+      return { exitCode: 0 }
+    },
+    async logs(args) {
+      const meetingId = args[1]
+      if (!meetingId) {
+        input.stdout.write("Usage: granary logs <meeting-id>\n")
+        return { exitCode: 1 }
+      }
+      const logPath = join(input.granaryHome, "meetings", meetingId, "analysis", "processing-log.jsonl")
+      try {
+        const logText = await Bun.file(logPath).text()
+        input.stdout.write(logText)
+        const entries = logText
+          .trim()
+          .split("\n")
+          .filter(Boolean)
+          .map((line) => JSON.parse(line) as { stage: string; status: string })
+        input.stdout.write(`\n${formatProcessingProgress(computeProcessingProgress(entries))}\n`)
+      } catch {
+        input.stdout.write(`No processing log for ${meetingId}\n`)
+        return { exitCode: 1 }
+      }
+      return { exitCode: 0 }
+    },
+    async exportMeeting(args) {
+      const meetingId = args[1]
+      const outputPath = args[2]
+      if (!meetingId || !outputPath) {
+        input.stdout.write("Usage: granary export <meeting-id> <output.md>\n")
+        return { exitCode: 1 }
+      }
+      await exportMeetingBundle({
+        meetingPath: join(input.granaryHome, "meetings", meetingId),
+        outputPath,
+      })
+      input.stdout.write(`Exported ${outputPath}\n`)
       return { exitCode: 0 }
     },
     async deleteMeeting(args) {

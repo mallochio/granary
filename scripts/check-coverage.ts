@@ -1,7 +1,7 @@
 const MIN_COVERAGE = 80
 
 const proc = Bun.spawnSync({
-  cmd: ["bun", "test", "apps/tui/src", "--coverage"],
+  cmd: ["bun", "test", "src", "--coverage"],
   stdout: "pipe",
   stderr: "pipe",
   env: process.env,

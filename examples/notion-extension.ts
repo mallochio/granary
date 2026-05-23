@@ -1,4 +1,4 @@
-import type { GranaryExtension } from "../apps/tui/src/extension-api/extension-registry"
+import type { GranaryExtension } from "../src/extension-api/extension-registry"
 import { appendFile, mkdir } from "node:fs/promises"
 import { join } from "node:path"
 

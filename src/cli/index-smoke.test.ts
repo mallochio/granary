@@ -17,7 +17,7 @@ describe("CLI executable", () => {
     const store = new FileMeetingStore(join(tempDir, "meetings"))
     await store.importMedia(mediaPath, { id: "m1", title: "Planning" })
 
-    const result = spawnSync("bun", ["apps/tui/src/cli/index.ts", "process", "m1", "--demo"], {
+    const result = spawnSync("bun", ["src/cli/index.ts", "process", "m1", "--demo"], {
       cwd: process.cwd(),
       env: { ...process.env, GRANARY_HOME: tempDir },
       encoding: "utf8",

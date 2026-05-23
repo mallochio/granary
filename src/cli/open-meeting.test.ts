@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
 
-import { buildMinimalRuntime } from "./minimal-runtime"
+import { buildGranaryRuntime } from "./granary-runtime"
 import { FileMeetingStore } from "../storage/file-meeting-store"
 
 describe("open command", () => {
@@ -29,7 +29,7 @@ describe("open command", () => {
     await Bun.write(join(analysisPath, "notes.md"), "# Notes")
     let output = ""
 
-    const runtime = buildMinimalRuntime({
+    const runtime = buildGranaryRuntime({
       granaryHome: tempDir,
       env: {},
       stdout: { write(text) { output += text }, isTTY: false },
