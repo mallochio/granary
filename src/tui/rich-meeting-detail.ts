@@ -77,7 +77,10 @@ function appendHeader(content: RichLine[], meeting: MeetingIndex) {
   const duration = meeting.durationMs ? ` · ${formatDuration(meeting.durationMs)}` : ""
   content.push({ kind: "muted", text: `ID ${meeting.id} · ${statusLabel(meeting.status)}${duration}` })
   if (meeting.socialAnalysisPartial) {
-    content.push({ kind: "muted", text: fg(GranaryTheme.warning)("Social analysis partial — some clips failed") })
+    content.push({
+      kind: "muted",
+      text: t`${fg(GranaryTheme.warning)("Social analysis partial — some clips failed")}`,
+    })
   }
   if (meeting.lastError) {
     content.push({
@@ -249,7 +252,7 @@ function finishDetail(input: DetailViewInput, content: RichLine[], tabIndex: num
     kind: "meeting_detail",
     brandTitle: "GRANARY",
     subtitle: input.meeting.title,
-    statusBadge: fg(statusColor(input.meeting.status))(statusLabel(input.meeting.status)),
+    statusBadge: t`${fg(statusColor(input.meeting.status))(statusLabel(input.meeting.status))}`,
     tabs: SCREEN_TABS,
     activeTabIndex: tabIndex,
     content,

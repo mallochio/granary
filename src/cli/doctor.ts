@@ -36,6 +36,16 @@ export async function doctor(input: {
     }
   }
 
+  if (process.stdout.isTTY) {
+    checks.push({ name: "tty_available_for_tui", ok: true, required: false })
+  } else {
+    checks.push({
+      name: "tty_available_for_tui",
+      ok: false,
+      required: false,
+    })
+  }
+
   const requiredFailed = checks.some((check) => check.required !== false && !check.ok)
   return { ok: !requiredFailed, checks }
 }

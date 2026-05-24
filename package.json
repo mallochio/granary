@@ -8,7 +8,10 @@
   },
   "scripts": {
     "test": "bun test src --concurrency 4",
+    "test:tui": "bun test src/tui",
+    "test:pipeline": "bun test src/pipeline/process-meeting-raw-social.test.ts --concurrency 1",
     "test:coverage": "bun scripts/check-coverage.ts",
+    "smoke:tui": "bun scripts/smoke-tui-headless.ts",
     "typecheck": "bun build --target=bun src/cli/index.ts --outdir /tmp/granary-typecheck",
     "lint": "biome check src scripts",
     "doctor": "bun src/cli/index.ts doctor",

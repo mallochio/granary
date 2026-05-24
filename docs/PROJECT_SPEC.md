@@ -529,7 +529,7 @@ No automatic cloud backup of `memory.db` or meeting folders.
 | `granary status` (default), `record`, `stop`, `skip` CLI commands | Done |
 | Conference-link detection in calendar ICS | Done |
 | Per-event snooze: IPC op, menubar item, daemon tick check, `granary snooze` CLI | Done |
-| Daemon/IPC integration tests, chat-opentui tests (209 total) | Done |
+| Daemon/IPC integration tests, chat-opentui tests | Done |
 
 **Files:** `src/daemon/`, `macos/GranaryMenubar/main.swift`, `src/tui/chat-opentui.ts`, `src/cli/daemon-commands.ts`, `src/cli/daemon-client.ts`, `src/meet-agent/calendar-source.ts`, `src/meet-agent/conference-link.ts`.
 
@@ -549,7 +549,7 @@ No automatic cloud backup of `memory.db` or meeting folders.
 | `session-effects.ts` unified async session action applier | Done |
 | `parseTimestampMs` shared utility | Done |
 
-**Suggested tests:** `bun test src` (209 tests), `bun run test:coverage` (≥80%)
+**Suggested tests:** `bun test src`, `bun run test:tui`, `bun run test:coverage` (≥80%)
 
 **Files:** `src/cli/granary-runtime.ts`, `src/cli/command-routes.ts`, `src/cli/format-memory-search.ts`, `src/daemon/resolve-tick-action.ts`, `src/tui/session-effects.ts`, `src/utils/parse-timestamp-ms.ts`
 

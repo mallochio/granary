@@ -174,7 +174,7 @@ export class RichTuiShell {
     main.add(this.chatRow)
     this.chatRow.add(
       new TextRenderable(renderer, {
-        content: dim("Ask Granary"),
+        content: t`${dim("Ask Granary")}`,
       }),
     )
     this.chatInput = new InputRenderable(renderer, {
@@ -220,8 +220,8 @@ export class RichTuiShell {
   update(view: RichTuiView, options?: { focusChat?: boolean }): void {
     this.listMode = view.kind === "meetings_list"
     this.subtitleText.content = t`${fg(GranaryTheme.text)(view.subtitle)}`
-    this.statusText.content = this.formatStatusBadge(view.statusBadge)
-    this.footerText.content = dim(view.footer)
+    this.statusText.content = view.statusBadge ?? t`${dim("")}`
+    this.footerText.content = t`${dim(view.footer)}`
 
     this.updateVisibility(view)
 
@@ -233,10 +233,6 @@ export class RichTuiShell {
       this.updateDetailScroll(view, options)
     }
     this.suppressEvents = false
-  }
-
-  private formatStatusBadge(statusBadge: RichTuiView["statusBadge"]): RichTuiView["statusBadge"] | "" {
-    return statusBadge ?? ""
   }
 
   private updateVisibility(view: RichTuiView): void {

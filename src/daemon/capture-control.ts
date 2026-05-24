@@ -22,7 +22,9 @@ export async function startMeetingCapture(input: {
   runCommand?: (command: string[]) => Promise<void>
 }): Promise<{ meetingId: string; sessionId: string }> {
   const active = getActiveMeetSession()
-  if (active) throw new Error(`Already recording meeting ${active.meetingId}`)
+  if (active) {
+    throw new Error(`Already recording meeting ${active.meetingId}. Stop with: granary stop`)
+  }
 
   const meetingId = crypto.randomUUID()
   const meetingPath = join(input.granaryHome, "meetings", meetingId)

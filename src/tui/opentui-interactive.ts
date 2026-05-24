@@ -9,11 +9,18 @@ import {
   createInitialMeetingsListSession,
   reduceInteractiveSession,
 } from "./interactive-session"
-import type { ChatMessageLine } from "./meeting-app-model"
+import type { ChatMessageLine, MeetingScreen } from "./meeting-app-model"
 import { parseChatSubmit } from "./parse-chat-submit"
 import { RichTuiShell } from "./rich-opentui-shell"
 import type { RichTuiView } from "./rich-tui-view"
 import { executeSessionEffects } from "./session-effects"
+
+export type OpenTuiInteractiveTestDrive = {
+  pressSessionKey: (key: string) => Promise<void>
+  getState: () => InteractiveSessionState
+  getChatHistory: () => readonly ChatMessageLine[]
+  destroy: () => void
+}
 
 export type OpenTuiInteractiveDeps = {
   listMeetings: () => Promise<Array<{ id: string; title: string; status: string }>>
@@ -24,7 +31,10 @@ export type OpenTuiInteractiveDeps = {
     scope: ChatScope
   }) => Promise<ChatMessageLine>
   initialMeetingId?: string
+  initialScreen?: MeetingScreen
   testing?: boolean
+  createRenderer?: typeof createCliRenderer
+  onTestDrive?: (drive: OpenTuiInteractiveTestDrive) => Promise<void>
 }
 
 export function keyEventToSessionKey(event: KeyEvent): string | null {
@@ -37,6 +47,14 @@ export function keyEventToSessionKey(event: KeyEvent): string | null {
   if (event.name.length === 1) return event.name
   if (event.sequence.length === 1) return event.sequence
   return null
+}
+
+export function sessionKeyToKeyEvent(key: string): KeyEvent {
+  if (key === "enter") return { name: "return", sequence: "\r", ctrl: false, meta: false } as KeyEvent
+  if (key === "k") return { name: "up", sequence: "\u001b[A", ctrl: false, meta: false } as KeyEvent
+  if (key === "j") return { name: "down", sequence: "\u001b[B", ctrl: false, meta: false } as KeyEvent
+  if (key === "tab") return { name: "tab", sequence: "\t", ctrl: false, meta: false } as KeyEvent
+  return { name: key, sequence: key, ctrl: false, meta: false } as KeyEvent
 }
 
 const GLOBAL_SHORTCUTS = new Set([
@@ -64,7 +82,7 @@ const GLOBAL_SHORTCUTS = new Set([
 export async function runOpenTuiInteractive(deps: OpenTuiInteractiveDeps): Promise<number> {
   const meetings = await deps.listMeetings()
   let state = deps.initialMeetingId
-    ? createInitialMeetingSession(deps.initialMeetingId, "overview")
+    ? createInitialMeetingSession(deps.initialMeetingId, deps.initialScreen ?? "overview")
     : createInitialMeetingsListSession(meetings.length)
   const chatHistory: ChatMessageLine[] = []
   let chatPending = false
@@ -74,13 +92,14 @@ export async function runOpenTuiInteractive(deps: OpenTuiInteractiveDeps): Promi
     resolveClose = resolve
   })
 
-  const renderer = await createCliRenderer({
+  const createRenderer = deps.createRenderer ?? createCliRenderer
+  const renderer = await createRenderer({
     exitOnCtrlC: true,
-    enableMouseMovement: true,
-    useMouse: true,
+    enableMouseMovement: !deps.onTestDrive,
+    useMouse: !deps.onTestDrive,
     autoFocus: true,
     backgroundColor: GranaryTheme.bg,
-    testing: deps.testing,
+    testing: deps.testing ?? Boolean(deps.onTestDrive),
     onDestroy() {
       resolveClose?.()
     },
@@ -189,6 +208,15 @@ export async function runOpenTuiInteractive(deps: OpenTuiInteractiveDeps): Promi
   renderer.keyInput.on("keypress", (event) => {
     void handleKey(event)
   })
+
+  if (deps.onTestDrive) {
+    await deps.onTestDrive({
+      pressSessionKey: async (key) => handleKey(sessionKeyToKeyEvent(key)),
+      getState: () => state,
+      getChatHistory: () => [...chatHistory],
+      destroy: () => renderer.destroy(),
+    })
+  }
 
   await closePromise
   return 0

@@ -6,6 +6,7 @@ export type DaemonState = {
   events: Record<string, { status: EventDecision; snoozeUntil?: string }>
   recordingEventId?: string
   lastPollAt?: string
+  lastCalendarError?: string
 }
 
 export function daemonStatePath(granaryHome: string): string {

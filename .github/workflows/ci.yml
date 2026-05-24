@@ -34,6 +34,12 @@ jobs:
       - name: Test with coverage gate
         run: bun run test:coverage
 
+      - name: TUI integration tests
+        run: bun run test:tui
+
+      - name: Headless TUI smoke
+        run: bun run smoke:tui
+
       - name: Demo pipeline smoke
         run: |
           export GRANARY_HOME="$RUNNER_TEMP/granary-home"
@@ -47,6 +53,10 @@ jobs:
       - uses: oven-sh/setup-bun@v1
       - run: bun install --frozen-lockfile
       - run: bun test src
+      - name: TUI integration tests
+        run: bun run test:tui
+      - name: Headless TUI smoke
+        run: bun run smoke:tui
       - name: Build menubar (compile check)
         run: bash scripts/build-granary-menubar.sh
 

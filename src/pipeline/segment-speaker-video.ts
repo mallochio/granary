@@ -43,7 +43,7 @@ function groupSpeakerTurns(turns: SpeakerTurn[], mergeGapMs: number): SpeakerTur
       previous?.speakerId === turn.speakerId &&
       turn.startMs - previous.endMs <= mergeGapMs
     ) {
-      current!.push(turn)
+      current?.push(turn)
     } else {
       groups.push([turn])
     }

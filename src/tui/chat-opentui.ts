@@ -9,12 +9,18 @@ import {
   fg,
   t,
 } from "@opentui/core"
-
 import type { ChatScope } from "../chat-scope"
 import { GranaryTheme } from "./granary-tui-theme"
 import type { ChatMessageLine } from "./meeting-app-model"
 import { clearRenderableChildren } from "./opentui-mount"
 import { parseChatSubmit } from "./parse-chat-submit"
+
+export type ChatTuiTestDrive = {
+  submitText: (text: string) => Promise<void>
+  getScope: () => ChatScope
+  getHistory: () => readonly ChatMessageLine[]
+  destroy: () => void
+}
 
 export type ChatTuiDeps = {
   granaryHome: string
@@ -23,6 +29,8 @@ export type ChatTuiDeps = {
   listMeetings: () => Promise<Array<{ id: string; title: string }>>
   onSubmit: (input: { meetingId?: string; text: string; scope: ChatScope }) => Promise<ChatMessageLine>
   testing?: boolean
+  createRenderer?: typeof createCliRenderer
+  onTestDrive?: (drive: ChatTuiTestDrive) => Promise<void>
 }
 
 export async function runChatOpenTui(deps: ChatTuiDeps): Promise<number> {
@@ -36,10 +44,11 @@ export async function runChatOpenTui(deps: ChatTuiDeps): Promise<number> {
     resolveClose = resolve
   })
 
-  const renderer = await createCliRenderer({
+  const createRenderer = deps.createRenderer ?? createCliRenderer
+  const renderer = await createRenderer({
     exitOnCtrlC: true,
     backgroundColor: GranaryTheme.bg,
-    testing: deps.testing,
+    testing: deps.testing ?? Boolean(deps.onTestDrive),
     onDestroy() {
       resolveClose?.()
     },
@@ -99,11 +108,11 @@ export async function runChatOpenTui(deps: ChatTuiDeps): Promise<number> {
     }
   }
 
-  chatInput.on(InputRenderableEvents.INPUT, async (value) => {
+  const handleInput = async (value: string) => {
     if (chatPending) return
     const text = value.trim()
     if (!text) return
-    chatInput.setValue("")
+    chatInput.value = ""
     if (text === "q") {
       renderer.destroy()
       return
@@ -115,7 +124,7 @@ export async function runChatOpenTui(deps: ChatTuiDeps): Promise<number> {
     }
     const { scope, query } = parseChatSubmit(text, chatScope)
     if (!query.trim()) return
-  chatHistory.push({ role: "user", content: text })
+    chatHistory.push({ role: "user", content: text })
     chatPending = true
     await refresh()
     try {
@@ -127,10 +136,24 @@ export async function runChatOpenTui(deps: ChatTuiDeps): Promise<number> {
       chatPending = false
       await refresh()
     }
+  }
+
+  chatInput.on(InputRenderableEvents.INPUT, (value) => {
+    void handleInput(value)
   })
 
   await refresh()
   chatInput.focus()
+
+  if (deps.onTestDrive) {
+    await deps.onTestDrive({
+      submitText: handleInput,
+      getScope: () => chatScope,
+      getHistory: () => [...chatHistory],
+      destroy: () => renderer.destroy(),
+    })
+  }
+
   await closePromise
   return 0
 }

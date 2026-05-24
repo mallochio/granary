@@ -45,9 +45,18 @@ export async function runGranaryDaemon(input: {
 async function tickCalendar(input: { granaryHome: string; env: Record<string, string | undefined> }) {
   const config = await loadGranaryConfig(input.granaryHome)
   const now = new Date()
-  const events = await loadConferenceEvents(input.granaryHome, now).catch(() => [])
   const state = await readDaemonState(input.granaryHome)
   state.lastPollAt = now.toISOString()
+
+  let events: Awaited<ReturnType<typeof loadConferenceEvents>> = []
+  try {
+    events = await loadConferenceEvents(input.granaryHome, now)
+    state.lastCalendarError = undefined
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    state.lastCalendarError = message
+    console.error("[daemon] calendar fetch failed:", message)
+  }
   await writeDaemonState(input.granaryHome, state)
 
   const capture = await readActiveCapture(input.granaryHome)

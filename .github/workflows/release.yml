@@ -23,6 +23,9 @@ jobs:
       - name: Run tests and coverage
         run: bun run test:coverage
 
+      - name: Headless TUI smoke
+        run: bun run smoke:tui
+
       - name: Build Executable
         run: |
           mkdir -p dist

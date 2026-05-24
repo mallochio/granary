@@ -320,6 +320,11 @@ function buildDoctorCheckLabel(check: { name: string; ok: boolean; required?: bo
   if (check.name === "interhuman_stub_warning") {
     return "warn INTERHUMAN_API_KEY missing — social provider will fail without a key"
   }
+  if (check.name === "tty_available_for_tui") {
+    return check.ok
+      ? "ok tty (granary chat --tui and granary browse work here)"
+      : "warn no TTY — use a terminal for granary chat --tui / granary browse"
+  }
 
   let prefix: string
   if (check.ok) prefix = "ok"

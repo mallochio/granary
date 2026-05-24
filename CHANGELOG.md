@@ -6,7 +6,11 @@ All notable changes are documented here. Version numbers follow [package.json](p
 
 ### Added
 
+- **TUI test harness** (`src/tui/tui-test-harness.ts`) and integration tests for chat, browse shell, and OpenTUI drives (`onTestDrive`)
+- **`bun run test:tui`**, **`bun run smoke:tui`**, **`scripts/tui-smoke.sh`**, **`scripts/tui-demo-fixture.ts`**, **`docs/TUI_SMOKE_CHECKLIST.md`**
 - **`scripts/install.sh`**: one-liner install from GitHub Releases (`curl … | bash`); macOS CLI + menubar, Linux CLI; checksum verification; optional `--with-daemon` and `--install-ffmpeg`
+- **`granary status`**: auto-record mode, calendar config/error lines, macOS daemon install hint, TUI hint
+- **`granary doctor`**: TTY availability hint for OpenTUI commands
 
 ### Removed
 
@@ -21,7 +25,9 @@ All notable changes are documented here. Version numbers follow [package.json](p
 - TUI session effects consolidated in `session-effects.ts`
 - Memory search CLI output resolves meeting titles via `format-memory-search.ts`
 - Shared `parseTimestampMs` utility for media timestamp parsing
-- Test count: 209 (up from 189); coverage ~86%
+- Daemon persists `lastCalendarError` in `daemon-state.json` when calendar ICS fetch fails
+- Clearer message when starting capture while already recording
+- Pipeline raw-social tests run serially (`test:pipeline`) to avoid flake under parallel runs
 
 No user-facing CLI behavior changes.
 

@@ -2,8 +2,9 @@ import { spawnSync } from "node:child_process"
 import { homedir } from "node:os"
 import { join } from "node:path"
 
+import { loadGranaryConfig } from "../config/granary-config"
 import { readActiveCapture } from "../daemon/active-capture-file"
-import { daemonPidPath } from "../daemon/daemon-state"
+import { daemonPidPath, readDaemonState } from "../daemon/daemon-state"
 import type { IpcRequest, IpcResponse } from "../daemon/ipc-protocol"
 import { runGranaryDaemon } from "../daemon/run-daemon"
 import { daemonRequest, fetchAgenda, isDaemonConnectionError } from "./daemon-client"
@@ -26,7 +27,11 @@ async function withDaemonRequest(input: {
     return { exitCode: result.exitCode }
   } catch (err) {
     if (isDaemonConnectionError(err)) {
-      input.stdout.write(`${input.onConnectionError ?? "Granary daemon is not running. Start with: granary daemon run"}\n`)
+      const hint =
+        process.platform === "darwin"
+          ? "Granary daemon is not running. Start with: granary daemon run  (or: granary daemon install)"
+          : "Granary daemon is not running. Start with: granary daemon run"
+      input.stdout.write(`${input.onConnectionError ?? hint}\n`)
       return { exitCode: 1 }
     }
     throw err
@@ -101,12 +106,32 @@ export async function runStatusCommand(input: {
 }): Promise<{ exitCode: number }> {
   const pid = await Bun.file(daemonPidPath(input.granaryHome)).text().catch(() => "")
   const capture = await readActiveCapture(input.granaryHome)
-  const daemonStatus = pid.trim() ? `running (pid ${pid.trim()})` : "stopped"
+  const daemonState = await readDaemonState(input.granaryHome)
+  const config = await loadGranaryConfig(input.granaryHome)
+  const daemonRunning = Boolean(pid.trim())
+  const daemonStatus = daemonRunning ? `running (pid ${pid.trim()})` : "stopped"
   input.stdout.write(`daemon: ${daemonStatus}\n`)
   if (capture) {
     input.stdout.write(`recording: ${capture.title} (${capture.meetingId})\n`)
   } else {
     input.stdout.write("recording: idle\n")
+  }
+
+  const autoRecord = config.daemon?.autoRecord ?? "prompt"
+  input.stdout.write(`auto-record: ${autoRecord}\n`)
+
+  if (!config.daemon?.calendarIcsUrl?.trim()) {
+    input.stdout.write("calendar: not configured (granary config set daemon.calendarIcsUrl <ics-url>)\n")
+  }
+
+  if (daemonState.lastCalendarError) {
+    input.stdout.write(`calendar-error: ${daemonState.lastCalendarError}\n`)
+  }
+
+  if (!daemonRunning && process.platform === "darwin") {
+    input.stdout.write("hint: granary daemon install  # background agent (macOS)\n")
+  } else if (!daemonRunning) {
+    input.stdout.write("hint: granary daemon run\n")
   }
 
   const agenda = await fetchAgenda(input.granaryHome)
@@ -117,7 +142,11 @@ export async function runStatusCommand(input: {
       const timing = mins >= 0 ? `in ${mins}m` : "started"
       input.stdout.write(`  ${event.title} — ${timing} [${event.status}]\n`)
     }
+  } else if (daemonRunning && config.daemon?.calendarIcsUrl?.trim()) {
+    input.stdout.write("upcoming: (none in horizon)\n")
   }
+
+  input.stdout.write("tui: granary chat --tui  # requires a TTY\n")
   return { exitCode: 0 }
 }
 

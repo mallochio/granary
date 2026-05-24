@@ -6,7 +6,7 @@ import { join } from "node:path"
 
 import { processMeeting } from "./process-meeting"
 
-describe("processMeeting raw social persistence", () => {
+describe.serial("processMeeting raw social persistence", () => {
   let tempDir = ""
   afterEach(async () => { if (tempDir) await rm(tempDir, { recursive: true, force: true }) })
 
