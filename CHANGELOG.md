@@ -4,6 +4,15 @@ All notable changes are documented here. Version numbers follow [package.json](p
 
 ## [Unreleased]
 
+### Added
+
+- **`scripts/install.sh`**: one-liner install from GitHub Releases (`curl … | bash`); macOS CLI + menubar, Linux CLI; checksum verification; optional `--with-daemon` and `--install-ffmpeg`
+
+### Removed
+
+- Redundant CI workflow `test.yml` (covered by `ci.yml`)
+- Dead code: legacy `parse-cli`, plain TUI stack (`opentui-surface`, `render-meeting`, etc.), superseded `pipeline/chat*`, `load-external-extensions`, `recording/` module, unused provider stubs, `rich-opentui-mount`, `docs-check`
+
 ### Changed
 
 - Internal refactor: unified CLI runtime (`buildGranaryRuntime` only); deleted duplicate `build-runtime.ts`

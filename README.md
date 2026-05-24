@@ -6,14 +6,19 @@ Built with Bun, TypeScript, SQLite, and OpenTUI. Data stays under `GRANARY_HOME`
 
 ## Install
 
-**From a release** (no Bun required): download the archive for your platform from [GitHub Releases](https://github.com/mallochio/granary/releases), extract, and put `granary` on your `PATH`:
+**One-liner** (macOS: CLI + menubar; Linux: CLI only; no Bun required):
 
 ```bash
-tar -xzf granary-macos-arm64.tar.gz
-chmod +x granary-macos-arm64
-sudo mv granary-macos-arm64 /usr/local/bin/granary
-granary version
-granary doctor
+curl -fsSL https://raw.githubusercontent.com/mallochio/granary/main/scripts/install.sh | bash
+```
+
+Installs to `~/.local/bin/granary` and `/Applications/GranaryMenubar.app` on macOS. Options: `bash -s -- --help`, `--cli-only`, `--with-daemon`, `--install-ffmpeg`. Pin a version: `GRANARY_VERSION=v0.2.0`.
+
+**After install** (calendar + daemon):
+
+```bash
+granary config set daemon.calendarIcsUrl "<your-google-calendar-private-ics-url>"
+granary daemon install
 ```
 
 **From source** (developers):
@@ -23,15 +28,19 @@ bun install && bun link
 granary version
 ```
 
-**macOS menubar + daemon:**
+### Advanced / manual install
+
+Download archives from [GitHub Releases](https://github.com/mallochio/granary/releases):
 
 ```bash
-granary config set daemon.calendarIcsUrl "<your-google-calendar-private-ics-url>"
-granary daemon install          # launchd background agent
-                                # set GRANARY_BINARY=/path/to/granary for compiled binary installs
-bash scripts/build-granary-menubar.sh   # GranaryMenubar.app → dist/
-open dist/GranaryMenubar.app
+tar -xzf granary-macos-arm64.tar.gz
+chmod +x granary-macos-arm64
+mv granary-macos-arm64 ~/.local/bin/granary
+granary version
+granary doctor
 ```
+
+Menubar from release: extract `GranaryMenubar-macos.tar.gz` to `/Applications/`.
 
 While recording, use the **system microphone indicator**. Stop from the menubar or `granary stop`.
 

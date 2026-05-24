@@ -75,7 +75,7 @@ Product metaphor: “supercharged Granola” — calendar-aware capture, timelin
     utils/                # ffprobe runner, shared utilities
   macos/GranaryMenubar/   # Minimal Swift menubar app (calendar prompts, IPC client)
   examples/               # Sample extensions (noop-stt, notion)
-  scripts/                # Coverage gate, DMG/binary/menubar build
+  scripts/                # install.sh, coverage gate, DMG/binary/menubar build
   docs/                   # PROJECT_SPEC.md only
   legacy/                 # Historical Swift app (read-only reference)
   .github/workflows/      # ci.yml, release.yml
@@ -384,6 +384,16 @@ Template: repo root `.env.example`.
 ---
 
 ## 9. Build, run, and test
+
+**Install (releases):**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/mallochio/granary/main/scripts/install.sh | bash
+```
+
+See [`scripts/install.sh`](../scripts/install.sh) for flags (`--cli-only`, `--with-daemon`, `GRANARY_VERSION`, local `GRANARY_INSTALL_FROM_DIR` for CI).
+
+**Develop from source:**
 
 ```bash
 bun install
