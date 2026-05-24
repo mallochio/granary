@@ -40,6 +40,9 @@ jobs:
       - name: Headless TUI smoke
         run: bun run smoke:tui
 
+      - name: Pipeline serial tests (flake guard)
+        run: bun run test:pipeline
+
       - name: Demo pipeline smoke
         run: |
           export GRANARY_HOME="$RUNNER_TEMP/granary-home"
@@ -57,6 +60,8 @@ jobs:
         run: bun run test:tui
       - name: Headless TUI smoke
         run: bun run smoke:tui
+      - name: Pipeline serial tests (flake guard)
+        run: bun run test:pipeline
       - name: Build menubar (compile check)
         run: bash scripts/build-granary-menubar.sh
 

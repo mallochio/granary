@@ -29,7 +29,7 @@ describe("runStatusCommand", () => {
     expect(output).toContain("daemon: stopped")
     expect(output).toContain("auto-record: prompt")
     expect(output).toContain("calendar: not configured")
-    expect(output).toContain("calendar-error: Calendar fetch failed: 403")
+    expect(output).not.toContain("calendar-error:")
     expect(output).toMatch(/hint: granary daemon (install|run)/)
     expect(output).toContain("granary chat --tui")
   })

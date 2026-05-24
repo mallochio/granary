@@ -76,7 +76,7 @@ Product metaphor: “supercharged Granola” — calendar-aware capture, timelin
   macos/GranaryMenubar/   # Minimal Swift menubar app (calendar prompts, IPC client)
   examples/               # Sample extensions (noop-stt, notion)
   scripts/                # install.sh, coverage gate, DMG/binary/menubar build
-  docs/                   # PROJECT_SPEC.md only
+  docs/                   # PROJECT_SPEC.md, TUI_SMOKE_CHECKLIST.md
   legacy/                 # Historical Swift app (read-only reference)
   .github/workflows/      # ci.yml, release.yml
 ```

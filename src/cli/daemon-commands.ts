@@ -124,7 +124,7 @@ export async function runStatusCommand(input: {
     input.stdout.write("calendar: not configured (granary config set daemon.calendarIcsUrl <ics-url>)\n")
   }
 
-  if (daemonState.lastCalendarError) {
+  if (config.daemon?.calendarIcsUrl?.trim() && daemonState.lastCalendarError) {
     input.stdout.write(`calendar-error: ${daemonState.lastCalendarError}\n`)
   }
 
