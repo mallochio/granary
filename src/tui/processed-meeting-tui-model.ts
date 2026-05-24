@@ -15,7 +15,8 @@ export function createProcessedMeetingTuiModel(input: {
       .filter(s => s.startMs <= (row.endMs ?? 0) && (s.endMs ?? 0) >= row.startMs)
       .map((s) => `[${s.signal}]`)
       .join(" ")
-    return `${formatTime(row.startMs)} ${row.speakerId} ${row.text}${relevantSignals ? ` ${relevantSignals}` : ""}`
+    const relevantSuffix = relevantSignals ? ` ${relevantSignals}` : ""
+    return `${formatTime(row.startMs)} ${row.speakerId} ${row.text}${relevantSuffix}`
   })
 
   const panes = []

@@ -4,8 +4,10 @@ import {
   ScrollBoxRenderable,
   TabSelectRenderable,
   TextRenderable,
+  dim,
+  fg,
+  t,
 } from "@opentui/core"
-import { dim, fg, t } from "@opentui/core"
 import type { Renderable } from "@opentui/core/Renderable.js"
 import type { CliRenderer } from "@opentui/core/renderer.js"
 
@@ -60,7 +62,7 @@ export function mountRichTuiView(renderer: CliRenderer, parent: Renderable, view
   if (view.statusBadge) {
     headerMeta.add(
       new TextRenderable(renderer, {
-        content: typeof view.statusBadge === "string" ? view.statusBadge : view.statusBadge,
+        content: view.statusBadge,
       }),
     )
   }

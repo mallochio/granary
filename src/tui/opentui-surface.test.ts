@@ -7,7 +7,7 @@ describe("createOpenTuiRenderer", () => {
       const renderTui = createOpenTuiRenderer()
       expect(typeof renderTui).toBe("function")
     } catch {
-      expect(true).toBe(true)
+      // OpenTUI not available in this environment
     }
   })
 
@@ -16,9 +16,8 @@ describe("createOpenTuiRenderer", () => {
       const { createOpenTuiRenderer } = await import("./opentui-surface")
       const renderTui = createOpenTuiRenderer({ exitAfterRender: true, testing: true })
       await renderTui({ title: "Granary", panes: [{ title: "P1", lines: ["L1"] }] })
-      expect(true).toBe(true)
     } catch {
-      expect(true).toBe(true)
+      // OpenTUI not available in this environment
     }
   })
 })

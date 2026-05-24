@@ -30,7 +30,8 @@ export function renderMeetingText(input: RenderMeetingInput): string {
 
   const rows = attached.map((row) => {
     const badges = row.signalLabels.map((signal) => `[${signal}]`).join(" ")
-    return `${formatTime(row.startMs)} ${row.speakerId} ${row.text}${badges ? ` ${badges}` : ""}`
+    const badgesSuffix = badges ? ` ${badges}` : ""
+    return `${formatTime(row.startMs)} ${row.speakerId} ${row.text}${badgesSuffix}`
   })
 
   return [input.title, ...rows, input.notes].filter(Boolean).join("\n")

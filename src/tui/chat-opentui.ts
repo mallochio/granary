@@ -4,9 +4,11 @@ import {
   InputRenderableEvents,
   ScrollBoxRenderable,
   TextRenderable,
+  createCliRenderer,
+  dim,
+  fg,
+  t,
 } from "@opentui/core"
-import { createCliRenderer } from "@opentui/core"
-import { dim, fg, t } from "@opentui/core"
 
 import type { ChatScope } from "../chat-scope"
 import { GranaryTheme } from "./granary-tui-theme"
@@ -78,7 +80,8 @@ export async function runChatOpenTui(deps: ChatTuiDeps): Promise<number> {
     const meetings = await deps.listMeetings()
     if (!meetingId && chatScope === "meeting" && meetings[0]) meetingId = meetings[0].id
     const meetingTitle = meetings.find((item) => item.id === meetingId)?.title ?? meetingId ?? "all meetings"
-    scopeText.content = t`${dim("scope:")} ${fg(GranaryTheme.textMuted)(chatScope === "all" ? "All meetings" : meetingTitle)} ${dim(`· ${deps.granaryHome}`)}`
+    const homeDim = dim(`· ${deps.granaryHome}`)
+    scopeText.content = t`${dim("scope:")} ${fg(GranaryTheme.textMuted)(chatScope === "all" ? "All meetings" : meetingTitle)} ${homeDim}`
     clearRenderableChildren(bodyScroll)
     for (const message of chatHistory) {
       const label = message.role === "user" ? fg(GranaryTheme.chatUser)("You") : fg(GranaryTheme.chatAssistant)("Granary")

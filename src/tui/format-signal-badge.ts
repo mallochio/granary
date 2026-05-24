@@ -23,7 +23,8 @@ export function formatTranscriptLineWithSignals(input: {
     .map((signal) => `[${formatSignalBadge(signal)}]`)
     .join(" ")
 
-  return `${formatTime(input.startMs)} ${input.speakerId}: ${input.text}${badges ? ` ${badges}` : ""}`
+  const badgesSuffix = badges ? ` ${badges}` : ""
+  return `${formatTime(input.startMs)} ${input.speakerId}: ${input.text}${badgesSuffix}`
 }
 
 function formatTime(ms: number): string {

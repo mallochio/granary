@@ -4,7 +4,6 @@ import type { KeyEvent } from "@opentui/core/lib/KeyHandler.js"
 import type { ChatScope } from "../chat-scope"
 import { GranaryTheme } from "./granary-tui-theme"
 import {
-  type InteractiveAction,
   type InteractiveSessionState,
   createInitialMeetingSession,
   createInitialMeetingsListSession,
@@ -14,7 +13,7 @@ import type { ChatMessageLine } from "./meeting-app-model"
 import { parseChatSubmit } from "./parse-chat-submit"
 import { RichTuiShell } from "./rich-opentui-shell"
 import type { RichTuiView } from "./rich-tui-view"
-import { screenAtTabIndex } from "./rich-tui-view"
+import { executeSessionEffects } from "./session-effects"
 
 export type OpenTuiInteractiveDeps = {
   listMeetings: () => Promise<Array<{ id: string; title: string; status: string }>>
@@ -38,23 +37,6 @@ export function keyEventToSessionKey(event: KeyEvent): string | null {
   if (event.name.length === 1) return event.name
   if (event.sequence.length === 1) return event.sequence
   return null
-}
-
-export async function applyInteractiveAction(
-  action: InteractiveAction,
-  input: {
-    state: InteractiveSessionState
-    listMeetings: OpenTuiInteractiveDeps["listMeetings"]
-    chatHistory: ChatMessageLine[]
-  },
-): Promise<InteractiveSessionState> {
-  if (action.type === "open_meeting") {
-    const meetings = await input.listMeetings()
-    const meeting = meetings[action.index]
-    if (meeting) return createInitialMeetingSession(meeting.id, "overview")
-  }
-
-  return input.state
 }
 
 const GLOBAL_SHORTCUTS = new Set([
@@ -122,12 +104,11 @@ export async function runOpenTuiInteractive(deps: OpenTuiInteractiveDeps): Promi
     },
     onMeetingOpen: (index) => {
       void (async () => {
-        const refreshed = await deps.listMeetings()
-        const meeting = refreshed[index]
-        if (meeting) {
-          state = createInitialMeetingSession(meeting.id, "overview")
-          await refresh(shell)
-        }
+        state = await executeSessionEffects(
+          { type: "open_meeting", index },
+          { state, listMeetings: deps.listMeetings, chatHistory },
+        )
+        await refresh(shell)
       })()
     },
     onChatSubmit: (text) => {
@@ -178,13 +159,6 @@ export async function runOpenTuiInteractive(deps: OpenTuiInteractiveDeps): Promi
       return
     }
 
-    const digit = Number(sessionKey)
-    if (state.mode === "meeting_detail" && digit >= 1 && digit <= 6) {
-      state = { ...state, screen: screenAtTabIndex(digit - 1), scrollOffset: 0, chatDraft: "" }
-      await refresh(shell)
-      return
-    }
-
     const { state: nextState, action } = reduceInteractiveSession(state, sessionKey)
     state = nextState
 
@@ -197,7 +171,7 @@ export async function runOpenTuiInteractive(deps: OpenTuiInteractiveDeps): Promi
       return
     }
 
-    state = await applyInteractiveAction(action, {
+    state = await executeSessionEffects(action, {
       state,
       listMeetings: deps.listMeetings,
       chatHistory,
