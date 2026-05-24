@@ -34,7 +34,8 @@ export function buildMeetingChatPrompt(input: BuildMeetingChatPromptInput): stri
     .map((seg) => {
       const time = formatTime(seg.startMs)
       const badges = seg.signalLabels.map((signal) => `[${signal}]`).join(" ")
-      return `[${time}] ${seg.speakerId}: ${seg.text}${badges ? ` ${badges}` : ""}`
+      const badgesSuffix = badges ? ` ${badges}` : ""
+      return `[${time}] ${seg.speakerId}: ${seg.text}${badgesSuffix}`
     })
     .join("\n")
 

@@ -25,46 +25,80 @@ export function planSpeakerVideoClips(
   options: Partial<ClipPlanningOptions> = {},
 ): SpeakerVideoClipPlan[] {
   const resolved: ClipPlanningOptions = { ...DEFAULT_CLIP_PLANNING_CONFIG, ...options }
+
+  const groups = groupSpeakerTurns(turns, resolved.mergeGapMs)
+  const clips = groups.flatMap((group) => planClipsForGroup(group, turns, resolved))
+
+  return capSpeakerClips(clips, resolved.maxClipsPerMeeting)
+}
+
+function groupSpeakerTurns(turns: SpeakerTurn[], mergeGapMs: number): SpeakerTurn[][] {
   const groups: SpeakerTurn[][] = []
 
   for (const turn of turns) {
     const current = groups[groups.length - 1]
     const previous = current?.[current.length - 1]
-    if (current && previous && previous.speakerId === turn.speakerId && turn.startMs - previous.endMs <= resolved.mergeGapMs) {
-      current.push(turn)
+
+    if (
+      previous?.speakerId === turn.speakerId &&
+      turn.startMs - previous.endMs <= mergeGapMs
+    ) {
+      current!.push(turn)
     } else {
       groups.push([turn])
     }
   }
 
-  const clips: SpeakerVideoClipPlan[] = []
-  for (const group of groups) {
-    const first = group[0]
-    const last = group[group.length - 1]
-    const padded = clampPaddedWindow(first.speakerId, first.startMs, last.endMs, turns, resolved.paddingMs)
-    const chunks = splitByMaxDuration(padded.startMs, padded.endMs, resolved.maxClipDurationMs)
+  return groups
+}
 
-    for (const [chunkIndex, chunk] of chunks.entries()) {
-      const durationMs = chunk.endMs - chunk.startMs
-      if (durationMs < resolved.minDurationMs) continue
+function planClipsForGroup(
+  group: SpeakerTurn[],
+  allTurns: SpeakerTurn[],
+  resolved: ClipPlanningOptions,
+): SpeakerVideoClipPlan[] {
+  const first = group[0]
+  const last = group[group.length - 1]
 
-      const qualityWarnings = [...padded.qualityWarnings]
-      if (chunks.length > 1) qualityWarnings.push("split_max_duration")
+  const padded = clampPaddedWindow(first.speakerId, first.startMs, last.endMs, allTurns, resolved.paddingMs)
+  const chunks = splitByMaxDuration(padded.startMs, padded.endMs, resolved.maxClipDurationMs)
 
-      clips.push({
-        id: `${first.speakerId}_${formatMs(chunk.startMs)}_${formatMs(chunk.endMs)}${chunks.length > 1 ? `_p${chunkIndex}` : ""}`,
+  const reason: SpeakerVideoClipPlan["reason"] = group.length > 1 ? "merged_speaker_turns" : "speaker_turn"
+
+  return chunks.flatMap((chunk, chunkIndex) => {
+    const durationMs = chunk.endMs - chunk.startMs
+    if (durationMs < resolved.minDurationMs) return []
+
+    const qualityWarnings = buildQualityWarnings({
+      paddedWarnings: padded.qualityWarnings,
+      shouldWarnSplitMaxDuration: chunks.length > 1,
+    })
+
+    const suffix = chunks.length > 1 ? `_p${chunkIndex}` : ""
+    const id = `${first.speakerId}_${formatMs(chunk.startMs)}_${formatMs(chunk.endMs)}${suffix}`
+
+    return [
+      {
+        id,
         speakerId: first.speakerId,
         sourceStartMs: chunk.startMs,
         sourceEndMs: chunk.endMs,
         durationMs,
-        reason: group.length > 1 ? "merged_speaker_turns" : "speaker_turn",
+        reason,
         containsSingleExpectedSpeaker: qualityWarnings.length === 0,
         qualityWarnings,
-      })
-    }
-  }
+      },
+    ]
+  })
+}
 
-  return capSpeakerClips(clips, resolved.maxClipsPerMeeting)
+function buildQualityWarnings(input: {
+  paddedWarnings: string[]
+  shouldWarnSplitMaxDuration: boolean
+}): string[] {
+  const qualityWarnings = [...input.paddedWarnings]
+  if (input.shouldWarnSplitMaxDuration) qualityWarnings.push("split_max_duration")
+  return qualityWarnings
 }
 
 function clampPaddedWindow(

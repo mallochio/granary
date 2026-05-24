@@ -7,7 +7,8 @@ export function buildChatPrompt(input: {
   const context = input.transcriptRows
     .map((row) => {
       const badges = row.signalIds.map((id) => signalById.get(id)).filter(Boolean).map((signal) => `[${signal}]`).join(" ")
-      return `${formatTime(row.startMs)} ${row.speakerId}: ${row.text}${badges ? ` ${badges}` : ""}`
+      const badgesSuffix = badges ? ` ${badges}` : ""
+      return `${formatTime(row.startMs)} ${row.speakerId}: ${row.text}${badgesSuffix}`
     })
     .join("\n")
 

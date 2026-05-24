@@ -76,172 +76,111 @@ export async function processMeeting(input: {
       title: string
       speakers?: Array<{ id: string; label: string; source?: string }>
     }
+
     const media = resolveMeetingMedia(meetingData)
     const originalMediaPath = join(input.meetingPath, media.originalPath)
     const audioPath = media.kind === "audio" ? originalMediaPath : paths.audioPath
 
-    const hasAudio = media.kind === "audio" || await fileExists(paths.audioPath)
+    const hasAudio = media.kind === "audio" || (await fileExists(paths.audioPath))
     const hasTranscript = await fileExists(paths.transcriptPath)
     const hasNotes = await fileExists(paths.notesPath)
     const isVideo = media.kind === "video"
 
-    if (shouldRunExtractAudio(from, hasAudio, isVideo)) {
-      currentStage = "extracting_audio"
-      await logStage("extracting_audio", "started")
-      await input.runCommand(buildExtractAudioCommand(originalMediaPath, audioPath))
-      await logStage("extracting_audio", "completed")
-    } else {
-      await logStage("extracting_audio", "completed", { skipped: true, reason: hasAudio ? "artifact_exists" : "audio_source" })
-    }
-
-    let transcript: SpeakerTranscript
-    if (shouldRunTranscribe(from, hasTranscript)) {
-      currentStage = "transcribing"
-      await logStage("transcribing", "started")
-      transcript = await input.transcriptionProvider.transcribe(audioPath)
-      await Bun.write(paths.transcriptPath, JSON.stringify(transcript, null, 2))
-      await logStage("transcribing", "completed", { segmentCount: transcript.segments.length })
-    } else {
-      transcript = await Bun.file(paths.transcriptPath).json() as SpeakerTranscript
-      await logStage("transcribing", "completed", { skipped: true, segmentCount: transcript.segments.length })
-    }
-
-    const durationMs = transcript.segments.reduce((max, segment) => Math.max(max, segment.endMs), 0)
-    await updateMeetingIndex(input.meetingPath, {
-      speakers: mergeSpeakersFromTranscript(meetingData.speakers ?? [], transcript.speakers),
-      durationMs: durationMs || undefined,
+    await processExtractAudioStage({
+      input,
+      from,
+      hasAudio,
+      isVideo,
+      originalMediaPath,
+      audioPath,
+      setStage: (s) => {
+        currentStage = s
+      },
+      logStage,
     })
 
-    let signals: NormalizedSocialSignal[] = []
-    let socialPartial = false
-    if (shouldRunSocial(from, isVideo)) {
-      currentStage = "segmenting_video"
-      await logStage("segmenting_video", "started")
-      const clipsPath = join(analysisPath, "clips")
-      const rawSocialPath = join(analysisPath, "interhuman.raw.jsonl")
-      await mkdir(clipsPath, { recursive: true })
-      await rm(rawSocialPath, { force: true })
+    const transcript = await processTranscribeStage({
+      input,
+      from,
+      hasTranscript,
+      audioPath,
+      transcriptPath: paths.transcriptPath,
+      setStage: (s) => {
+        currentStage = s
+      },
+      logStage,
+    })
 
-      const clips = planSpeakerVideoClips(transcript.segments, clipPlanning)
-      await logStage("segmenting_video", "completed", { clipCount: clips.length })
+    const { durationMs } = await updateSpeakersAndDuration({
+      input,
+      meetingData,
+      transcript,
+    })
 
-      const socialResult = await analyzeSocialClips({
-        clips,
-        clipsPath,
-        originalMediaPath,
-        rawSocialPath,
-        socialProvider: input.socialAnalysisProvider,
-        runCommand: input.runCommand,
-        buildSpeakerClipCommand: buildSpeakerClipCommand,
-        maxParallelUploads: input.maxParallelSocialUploads,
-        cacheDir: join(analysisPath, "social-cache"),
-        logStage,
-      })
-      signals = socialResult.signals
-      socialPartial = socialResult.partial
-      if (socialPartial) {
-        await updateMeetingIndex(input.meetingPath, { socialAnalysisPartial: true })
-      }
-    } else {
-      if (await fileExists(paths.socialPath)) {
-        const socialFile = await Bun.file(paths.socialPath).json() as { signals: NormalizedSocialSignal[] }
-        signals = socialFile.signals
-      }
-      await logStage("segmenting_video", "completed", { clipCount: 0, skipped: true })
-      await logStage("analyzing_social", "completed", { skipped: true })
-    }
+    const { signals, socialPartial } = await processSocialStage({
+      input,
+      meetingPath: input.meetingPath,
+      from,
+      clipPlanning,
+      analysisPath,
+      transcript,
+      originalMediaPath,
+      isVideo,
+      audioPath,
+      paths,
+      setStage: (s) => {
+        currentStage = s
+      },
+      logStage,
+    })
 
     await Bun.write(paths.socialPath, JSON.stringify({ signals }, null, 2))
 
-    let timeline = await Bun.file(paths.timelinePath).json().catch(() => null) as Awaited<ReturnType<typeof synthesizeTimeline>> | null
-    if (shouldRunTimeline(from) || !timeline) {
-      currentStage = "synthesizing_timeline"
-      await logStage("synthesizing_timeline", "started")
-      timeline = synthesizeTimeline({ meetingId: meetingData.id, transcript, socialSignals: signals })
-      await Bun.write(paths.timelinePath, JSON.stringify(timeline, null, 2))
-      await logStage("synthesizing_timeline", "completed", { eventCount: timeline.events.length })
-    } else {
-      await logStage("synthesizing_timeline", "completed", { skipped: true, eventCount: timeline.events.length })
-    }
+    const timeline = await processTimelineStage({
+      input,
+      from,
+      meetingData,
+      transcript,
+      signals,
+      paths,
+      setStage: (s) => {
+        currentStage = s
+      },
+      logStage,
+    })
 
-    if (shouldRunNotes(from, hasNotes)) {
-      currentStage = "generating_notes"
-      await logStage("generating_notes", "started")
+    await processNotesStage({
+      input,
+      from,
+      hasNotes,
+      analysisPath,
+      meetingData,
+      transcript,
+      timeline,
+      paths,
+      setStage: (s) => {
+        currentStage = s
+      },
+      logStage,
+    })
 
-      let memoryContext: MemorySearchResult[] = []
-      if (input.memoryStore) {
-        memoryContext = await hybridMemorySearch(input.memoryStore, {
-          query: `${meetingData.title} ${transcript.segments.slice(0, 3).map((segment) => segment.text).join(" ")}`,
-          limit: 5,
-        })
-      }
-
-      const prompt = buildProductionNotesPrompt({
-        meetingId: meetingData.id,
-        title: meetingData.title,
-        timeline,
-        memory: memoryContext,
-      })
-
-      const notes = await input.llmProvider.complete({ prompt })
-      const structuredNotes = parseStructuredNotes(notes.text)
-      const speechEvents = timeline.events.filter((event) => event.type !== "note")
-      timeline = {
-        ...timeline,
-        events: [
-          ...speechEvents,
-          ...structuredNotes.sections.map((section, index) => ({
-            id: `note_${index}_${section.kind}`,
-            type: "note" as const,
-            startMs: 0,
-            section: section.kind === "decisions" ? "decision" as const : section.kind === "action_items" ? "action_item" as const : section.kind === "risks" ? "risk" as const : section.kind === "open_questions" ? "open_question" as const : "summary" as const,
-            text: section.content,
-            citationIds: [],
-          })),
-        ],
-      }
-      await Bun.write(paths.timelinePath, JSON.stringify(timeline, null, 2))
-      await Bun.write(paths.notesPath, notes.text)
-      await Bun.write(join(analysisPath, "notes.structured.json"), JSON.stringify(structuredNotes, null, 2))
-      await logStage("generating_notes", "completed")
-    } else {
-      await logStage("generating_notes", "completed", { skipped: true })
-    }
-
-    if (input.memoryStore) {
-      currentStage = "indexing_memory"
-      await logStage("indexing_memory", "started")
-
-      await input.memoryStore.upsertMeeting({
-        id: meetingData.id,
-        title: meetingData.title,
-        status: "processed",
-        durationMs: durationMs || undefined,
-      })
-
-      const docs = extractMemoryDocuments({
-        meetingId: meetingData.id,
-        transcript,
-        socialSignals: signals,
-        notes: await Bun.file(paths.notesPath).text().catch(() => undefined),
-      })
-      await input.memoryStore.upsertDocuments(docs)
-      await logStage("indexing_memory", "completed", { documentCount: docs.length })
-    }
+    await processMemoryIndexStage({
+      input,
+      meetingData,
+      transcript,
+      signals,
+      durationMs,
+      paths,
+      setStage: (s) => {
+        currentStage = s
+      },
+      logStage,
+    })
 
     await logStage("processing", "completed", { socialPartial })
     await updateMeetingIndex(input.meetingPath, { status: "processed", clearLastError: true })
 
-    if (input.extensionHost) {
-      const meeting = await Bun.file(join(input.meetingPath, "meeting.json")).json() as import("../storage/file-meeting-store").MeetingIndex
-      await input.extensionHost.emit({
-        name: "meeting.processed",
-        meeting,
-        meetingPath: input.meetingPath,
-        notesPath: paths.notesPath,
-        timelinePath: paths.timelinePath,
-      })
-    }
+    await emitMeetingProcessed({ input, paths })
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error)
     await logStage(currentStage, "failed", { error: errorMessage })
@@ -249,20 +188,368 @@ export async function processMeeting(input: {
       status: "failed",
       lastError: { message: errorMessage, stage: currentStage },
     })
-    if (input.extensionHost) {
-      const meetingId = (await Bun.file(join(input.meetingPath, "meeting.json")).json() as { id: string }).id
-      await input.extensionHost.emit({
-        name: "meeting.failed",
-        meetingId,
-        meetingPath: input.meetingPath,
-        stage: currentStage,
-        message: errorMessage,
-      })
-    }
+    await emitMeetingFailed({ input, currentStage, errorMessage })
     throw error
   }
+}
+
+async function processExtractAudioStage({
+  input,
+  from,
+  hasAudio,
+  isVideo,
+  originalMediaPath,
+  audioPath,
+  setStage,
+  logStage,
+}: {
+  input: {
+    meetingPath: string
+    runCommand(command: string[]): Promise<void>
+  }
+  from: ProcessFromStage
+  hasAudio: boolean
+  isVideo: boolean
+  originalMediaPath: string
+  audioPath: string
+  setStage: (stage: string) => void
+  logStage: (stage: string, status: "started" | "completed" | "failed", details?: Record<string, unknown>) => Promise<void>
+}): Promise<void> {
+  if (shouldRunExtractAudio(from, hasAudio, isVideo)) {
+    setStage("extracting_audio")
+    await logStage("extracting_audio", "started")
+    await input.runCommand(buildExtractAudioCommand(originalMediaPath, audioPath))
+    await logStage("extracting_audio", "completed")
+    return
+  }
+
+  await logStage("extracting_audio", "completed", { skipped: true, reason: hasAudio ? "artifact_exists" : "audio_source" })
+}
+
+async function processTranscribeStage({
+  input,
+  from,
+  hasTranscript,
+  audioPath,
+  transcriptPath,
+  setStage,
+  logStage,
+}: {
+  input: {
+    transcriptionProvider: { transcribe(audioPath: string): Promise<SpeakerTranscript> }
+  }
+  from: ProcessFromStage
+  hasTranscript: boolean
+  audioPath: string
+  transcriptPath: string
+  setStage: (stage: string) => void
+  logStage: (stage: string, status: "started" | "completed" | "failed", details?: Record<string, unknown>) => Promise<void>
+}): Promise<SpeakerTranscript> {
+  if (shouldRunTranscribe(from, hasTranscript)) {
+    setStage("transcribing")
+    await logStage("transcribing", "started")
+    const transcript = await input.transcriptionProvider.transcribe(audioPath)
+    await Bun.write(transcriptPath, JSON.stringify(transcript, null, 2))
+    await logStage("transcribing", "completed", { segmentCount: transcript.segments.length })
+    return transcript
+  }
+
+  const transcript = await Bun.file(transcriptPath).json() as SpeakerTranscript
+  await logStage("transcribing", "completed", { skipped: true, segmentCount: transcript.segments.length })
+  return transcript
+}
+
+async function updateSpeakersAndDuration({
+  input,
+  meetingData,
+  transcript,
+}: {
+  input: { meetingPath: string }
+  meetingData: { speakers?: Array<{ id: string; label: string; source?: string }> }
+  transcript: SpeakerTranscript
+}): Promise<{ durationMs: number | undefined }> {
+  const durationMs = transcript.segments.reduce((max, segment) => Math.max(max, segment.endMs), 0)
+  await updateMeetingIndex(input.meetingPath, {
+    speakers: mergeSpeakersFromTranscript(meetingData.speakers ?? [], transcript.speakers),
+    durationMs: durationMs || undefined,
+  })
+  return { durationMs: durationMs || undefined }
+}
+
+async function processSocialStage({
+  input,
+  meetingPath,
+  from,
+  clipPlanning,
+  analysisPath,
+  transcript,
+  originalMediaPath,
+  isVideo,
+  audioPath,
+  paths,
+  setStage,
+  logStage,
+}: {
+  input: {
+    runCommand(command: string[]): Promise<void>
+    socialAnalysisProvider: { analyzeClip(clipPath: string): Promise<{ signals: RawSocialSignal[] }> }
+    maxParallelSocialUploads?: number
+  }
+  meetingPath: string
+  from: ProcessFromStage
+  clipPlanning: ClipPlanningConfig
+  analysisPath: string
+  transcript: SpeakerTranscript
+  originalMediaPath: string
+  isVideo: boolean
+  audioPath: string
+  paths: ReturnType<typeof artifactPaths>
+  setStage: (stage: string) => void
+  logStage: (stage: string, status: "started" | "completed" | "failed", details?: Record<string, unknown>) => Promise<void>
+}): Promise<{ signals: NormalizedSocialSignal[]; socialPartial: boolean }> {
+  let signals: NormalizedSocialSignal[] = []
+  let socialPartial = false
+
+  if (shouldRunSocial(from, isVideo)) {
+    setStage("segmenting_video")
+    await logStage("segmenting_video", "started")
+
+    const clipsPath = join(analysisPath, "clips")
+    const rawSocialPath = join(analysisPath, "interhuman.raw.jsonl")
+    await mkdir(clipsPath, { recursive: true })
+    await rm(rawSocialPath, { force: true })
+
+    const clips = planSpeakerVideoClips(transcript.segments, clipPlanning)
+    await logStage("segmenting_video", "completed", { clipCount: clips.length })
+
+    const socialResult = await analyzeSocialClips({
+      clips,
+      clipsPath,
+      originalMediaPath,
+      rawSocialPath,
+      socialProvider: input.socialAnalysisProvider,
+      runCommand: input.runCommand,
+      buildSpeakerClipCommand: buildSpeakerClipCommand,
+      maxParallelUploads: input.maxParallelSocialUploads,
+      cacheDir: join(analysisPath, "social-cache"),
+      logStage,
+    })
+
+    signals = socialResult.signals
+    socialPartial = socialResult.partial
+
+    if (socialPartial) {
+      await updateMeetingIndex(meetingPath, { socialAnalysisPartial: true })
+    }
+
+    return { signals, socialPartial }
+  }
+
+  if (await fileExists(paths.socialPath)) {
+    const socialFile = await Bun.file(paths.socialPath).json() as { signals: NormalizedSocialSignal[] }
+    signals = socialFile.signals
+  }
+
+  await logStage("segmenting_video", "completed", { clipCount: 0, skipped: true })
+  await logStage("analyzing_social", "completed", { skipped: true })
+
+  return { signals, socialPartial }
+}
+
+async function processTimelineStage({
+  input,
+  from,
+  meetingData,
+  transcript,
+  signals,
+  paths,
+  setStage,
+  logStage,
+}: {
+  input: { meetingPath: string }
+  from: ProcessFromStage
+  meetingData: { id: string }
+  transcript: SpeakerTranscript
+  signals: NormalizedSocialSignal[]
+  paths: ReturnType<typeof artifactPaths>
+  setStage: (stage: string) => void
+  logStage: (stage: string, status: "started" | "completed" | "failed", details?: Record<string, unknown>) => Promise<void>
+}) {
+  let timeline = (await Bun.file(paths.timelinePath).json().catch(() => null)) as Awaited<ReturnType<typeof synthesizeTimeline>> | null
+
+  if (shouldRunTimeline(from) || !timeline) {
+    setStage("synthesizing_timeline")
+    await logStage("synthesizing_timeline", "started")
+    timeline = synthesizeTimeline({ meetingId: meetingData.id, transcript, socialSignals: signals })
+    await Bun.write(paths.timelinePath, JSON.stringify(timeline, null, 2))
+    await logStage("synthesizing_timeline", "completed", { eventCount: timeline.events.length })
+    return timeline
+  }
+
+  await logStage("synthesizing_timeline", "completed", { skipped: true, eventCount: timeline.events.length })
+  return timeline
+}
+
+async function processNotesStage({
+  input,
+  from,
+  hasNotes,
+  analysisPath,
+  meetingData,
+  transcript,
+  timeline,
+  paths,
+  setStage,
+  logStage,
+}: {
+  input: {
+    memoryStore?: MeetingMemoryStore
+    llmProvider: { complete(input: LlmCompletionInput): Promise<LlmCompletionResult> }
+  }
+  from: ProcessFromStage
+  hasNotes: boolean
+  analysisPath: string
+  meetingData: { id: string; title: string }
+  transcript: SpeakerTranscript
+  timeline: Awaited<ReturnType<typeof synthesizeTimeline>>
+  paths: ReturnType<typeof artifactPaths>
+  setStage: (stage: string) => void
+  logStage: (stage: string, status: "started" | "completed" | "failed", details?: Record<string, unknown>) => Promise<void>
+}): Promise<void> {
+  if (!shouldRunNotes(from, hasNotes)) {
+    await logStage("generating_notes", "completed", { skipped: true })
+    return
+  }
+
+  setStage("generating_notes")
+  await logStage("generating_notes", "started")
+
+  let memoryContext: MemorySearchResult[] = []
+  if (input.memoryStore) {
+    memoryContext = await hybridMemorySearch(input.memoryStore, {
+      query: `${meetingData.title} ${transcript.segments.slice(0, 3).map((segment) => segment.text).join(" ")}`,
+      limit: 5,
+    })
+  }
+
+  const prompt = buildProductionNotesPrompt({
+    meetingId: meetingData.id,
+    title: meetingData.title,
+    timeline,
+    memory: memoryContext,
+  })
+
+  const notes = await input.llmProvider.complete({ prompt })
+  const structuredNotes = parseStructuredNotes(notes.text)
+  const speechEvents = timeline.events.filter((event) => event.type !== "note")
+
+  const nextTimeline = {
+    ...timeline,
+    events: [
+      ...speechEvents,
+      ...structuredNotes.sections.map((section, index) => ({
+        id: `note_${index}_${section.kind}`,
+        type: "note" as const,
+        startMs: 0,
+        section: mapSectionKind(section.kind),
+        text: section.content,
+        citationIds: [],
+      })),
+    ],
+  }
+
+  await Bun.write(paths.timelinePath, JSON.stringify(nextTimeline, null, 2))
+  await Bun.write(paths.notesPath, notes.text)
+  await Bun.write(join(analysisPath, "notes.structured.json"), JSON.stringify(structuredNotes, null, 2))
+  await logStage("generating_notes", "completed")
+}
+
+async function processMemoryIndexStage({
+  input,
+  meetingData,
+  transcript,
+  signals,
+  durationMs,
+  paths,
+  setStage,
+  logStage,
+}: {
+  input: { memoryStore?: MeetingMemoryStore }
+  meetingData: { id: string; title: string }
+  transcript: SpeakerTranscript
+  signals: NormalizedSocialSignal[]
+  durationMs: number | undefined
+  paths: ReturnType<typeof artifactPaths>
+  setStage: (stage: string) => void
+  logStage: (stage: string, status: "started" | "completed" | "failed", details?: Record<string, unknown>) => Promise<void>
+}): Promise<void> {
+  if (!input.memoryStore) return
+
+  setStage("indexing_memory")
+  await logStage("indexing_memory", "started")
+
+  await input.memoryStore.upsertMeeting({
+    id: meetingData.id,
+    title: meetingData.title,
+    status: "processed",
+    durationMs: durationMs || undefined,
+  })
+
+  const docs = extractMemoryDocuments({
+    meetingId: meetingData.id,
+    meetingTitle: meetingData.title,
+    transcript,
+    socialSignals: signals,
+    notes: await Bun.file(paths.notesPath).text().catch(() => undefined),
+  })
+
+  await input.memoryStore.upsertDocuments(docs)
+  await logStage("indexing_memory", "completed", { documentCount: docs.length })
+}
+
+async function emitMeetingProcessed({ input, paths }: { input: { extensionHost?: ExtensionHost; meetingPath: string }; paths: ReturnType<typeof artifactPaths> }): Promise<void> {
+  if (!input.extensionHost) return
+
+  const meeting = await Bun.file(join(input.meetingPath, "meeting.json")).json() as import("../storage/file-meeting-store").MeetingIndex
+  await input.extensionHost.emit({
+    name: "meeting.processed",
+    meeting,
+    meetingPath: input.meetingPath,
+    notesPath: paths.notesPath,
+    timelinePath: paths.timelinePath,
+  })
+}
+
+async function emitMeetingFailed({
+  input,
+  currentStage,
+  errorMessage,
+}: {
+  input: { extensionHost?: ExtensionHost; meetingPath: string }
+  currentStage: string
+  errorMessage: string
+}): Promise<void> {
+  if (!input.extensionHost) return
+
+  const meetingId = (await Bun.file(join(input.meetingPath, "meeting.json")).json() as { id: string }).id
+  await input.extensionHost.emit({
+    name: "meeting.failed",
+    meetingId,
+    meetingPath: input.meetingPath,
+    stage: currentStage,
+    message: errorMessage,
+  })
 }
 
 function resolveMeetingMedia(meeting: { media?: MeetingMedia }): MeetingMedia {
   return meeting.media ?? { kind: "video", originalPath: "media/original.mp4" }
 }
+
+function mapSectionKind(kind: string): "decision" | "action_item" | "risk" | "open_question" | "summary" {
+  if (kind === "decisions") return "decision"
+  if (kind === "action_items") return "action_item"
+  if (kind === "risks") return "risk"
+  if (kind === "open_questions") return "open_question"
+  return "summary"
+}
+

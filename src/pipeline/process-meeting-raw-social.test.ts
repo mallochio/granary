@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
+import { randomUUID } from "node:crypto"
 import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -27,5 +28,91 @@ describe("processMeeting raw social persistence", () => {
     const records = (await Bun.file(join(meetingPath, "analysis", "interhuman.raw.jsonl")).text()).trim().split("\n").map((line) => JSON.parse(line))
     expect(records[0].clipId).toBe("speaker_a_000000500_000004500")
     expect(records[0].response.requestId).toBe("raw-1")
+  })
+
+  test("keeps one raw response line for each analyzed clip", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), `granary-raw-social-append-${randomUUID()}-`))
+    const meetingPath = join(tempDir, "m1")
+    await mkdir(join(meetingPath, "media"), { recursive: true })
+    await Bun.write(join(meetingPath, "media", "original.mp4"), "video")
+    await Bun.write(join(meetingPath, "meeting.json"), JSON.stringify({ id: "m1", title: "Planning", status: "imported", sourceMediaPath: "source.mp4", localPath: meetingPath, createdAt: "now", updatedAt: "now", speakers: [] }))
+    let requestNumber = 0
+
+    await processMeeting({
+      meetingPath,
+      runCommand: async (command) => {
+        const outputPath = command[command.length - 1]
+        if (typeof outputPath === "string" && outputPath.endsWith(".mp4")) {
+          await Bun.write(outputPath, `clip-${outputPath}`)
+        }
+      },
+      transcriptionProvider: {
+        async transcribe() {
+          return {
+            speakers: [],
+            segments: [
+              { id: "t1", speakerId: "speaker_a", startMs: 1000, endMs: 4000, text: "Hello" },
+              { id: "t2", speakerId: "speaker_b", startMs: 7000, endMs: 10000, text: "Hi" },
+            ],
+          }
+        },
+      },
+      socialAnalysisProvider: {
+        async analyzeClip() {
+          requestNumber += 1
+          return { requestId: `raw-${requestNumber}`, signals: [] }
+        },
+      },
+      llmProvider: { async complete() { return { text: "Notes" } } },
+    })
+
+    const lines = (await Bun.file(join(meetingPath, "analysis", "interhuman.raw.jsonl")).text()).trim().split("\n")
+    expect(lines.map((line) => JSON.parse(line).response.requestId)).toEqual(["raw-1", "raw-2"])
+  })
+
+  test("writes valid JSONL objects with response.requestId", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), `granary-raw-social-append-jsonl-${randomUUID()}-`))
+    const meetingPath = join(tempDir, "m1")
+    await mkdir(join(meetingPath, "media"), { recursive: true })
+    await Bun.write(join(meetingPath, "media", "original.mp4"), "video")
+    await Bun.write(join(meetingPath, "meeting.json"), JSON.stringify({ id: "m1", title: "Planning", status: "imported", sourceMediaPath: "source.mp4", localPath: meetingPath, createdAt: "now", updatedAt: "now", speakers: [] }))
+
+    await processMeeting({
+      meetingPath,
+      runCommand: async (command) => {
+        const outputPath = command[command.length - 1]
+        if (typeof outputPath === "string" && outputPath.endsWith(".mp4")) {
+          await Bun.write(outputPath, `clip-${outputPath}`)
+        }
+      },
+      transcriptionProvider: {
+        async transcribe() {
+          return {
+            speakers: [],
+            segments: [
+              { id: "t1", speakerId: "speaker_a", startMs: 1000, endMs: 4000, text: "Hello" },
+              { id: "t2", speakerId: "speaker_b", startMs: 7000, endMs: 10000, text: "Hi" },
+            ],
+          }
+        },
+      },
+      socialAnalysisProvider: {
+        async analyzeClip() {
+          return { requestId: crypto.randomUUID(), signals: [] }
+        },
+      },
+      llmProvider: { async complete() { return { text: "Notes" } } },
+    })
+
+    const text = await Bun.file(join(meetingPath, "analysis", "interhuman.raw.jsonl")).text()
+    const lines = text.trim().split("\n")
+    const objects = lines.map((line) => JSON.parse(line))
+    expect(objects.length).toBeGreaterThan(0)
+    for (const obj of objects) {
+      expect(obj).toHaveProperty("response")
+      expect(obj.response).toHaveProperty("requestId")
+      expect(typeof obj.response.requestId).toBe("string")
+      expect(obj.response.requestId.length).toBeGreaterThan(0)
+    }
   })
 })
