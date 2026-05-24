@@ -225,6 +225,9 @@ $RECYCLE.BIN/
 ### Bun ###
 .bun/
 
+### SonarQube ###
+.scannerwork/
+
 ### Granary (project) ###
 .granary/
 legacy/

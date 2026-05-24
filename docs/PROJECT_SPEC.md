@@ -83,9 +83,9 @@ Product metaphor: “supercharged Granola” — calendar-aware capture, timelin
 
 **Entry point:** `src/cli/index.ts` (`package.json` → `bin.granary`).
 
-**Default runtime:** `buildGranaryRuntime` in `src/cli/granary-runtime.ts`.
+**Default runtime:** `buildGranaryRuntime` in `src/cli/granary-runtime.ts` — sole CLI runtime for production and tests.
 
-**Full runtime (tests):** `buildDefaultRuntime` in `src/cli/build-runtime.ts` — adds meet, config, record, import-ics, open-media, stdin interactive open, etc.
+**Command routing:** `resolveCliRoute` in `src/cli/command-routes.ts` → handlers wired in `index-runtime.ts`.
 
 ---
 
@@ -238,7 +238,6 @@ granary chat --tui         # On-demand chat REPL
 | `granary open-media <id> [--at HH:MM:SS]` | Play meeting media (ffplay / open) |
 | `granary browse` / `granary open [id]` | Legacy full meeting TUI (optional) |
 
-**Legacy runtime (tests):** `buildDefaultRuntime` in `build-runtime.ts` — stdin interactive open and other legacy paths.
 
 ### 6.2 TUI
 
@@ -440,7 +439,7 @@ No automatic cloud backup of `memory.db` or meeting folders.
 
 ### Milestone 1 — Default CLI coherence ✅ **DONE**
 
-**Definition:** `granary chat`, `granary chat --all`, `granary logs`, `granary export` work in the shipped runtime without switching to `build-runtime.ts`.
+**Definition:** `granary chat`, `granary chat --all`, `granary logs`, `granary export` work in the shipped runtime.
 
 | Task | Status |
 |------|--------|
@@ -484,7 +483,7 @@ No automatic cloud backup of `memory.db` or meeting folders.
 
 ### Milestone 4 — Optional meet capture in default CLI ✅ **DONE**
 
-**Definition:** `granary meet` / calendar-driven capture available without test-only `buildDefaultRuntime`.
+**Definition:** `granary meet` / calendar-driven capture available in the default runtime.
 
 | Task | Status |
 |------|--------|
@@ -520,9 +519,29 @@ No automatic cloud backup of `memory.db` or meeting folders.
 | `granary status` (default), `record`, `stop`, `skip` CLI commands | Done |
 | Conference-link detection in calendar ICS | Done |
 | Per-event snooze: IPC op, menubar item, daemon tick check, `granary snooze` CLI | Done |
-| Daemon/IPC integration tests, chat-opentui tests (189 total) | Done |
+| Daemon/IPC integration tests, chat-opentui tests (209 total) | Done |
 
 **Files:** `src/daemon/`, `macos/GranaryMenubar/main.swift`, `src/tui/chat-opentui.ts`, `src/cli/daemon-commands.ts`, `src/cli/daemon-client.ts`, `src/meet-agent/calendar-source.ts`, `src/meet-agent/conference-link.ts`.
+
+---
+
+### Milestone M5 — Runtime unification and structural cleanup ✅ **DONE**
+
+**Definition:** Single CLI runtime; table-driven command routing; testable daemon tick logic; unified TUI session effects.
+
+| Task | Status |
+|------|--------|
+| Delete duplicate `build-runtime.ts`; migrate all tests to `buildGranaryRuntime` | Done |
+| `format-memory-search.ts` for titled memory search output | Done |
+| `command-routes.ts` declarative CLI router | Done |
+| `withDaemonRequest` helper in daemon CLI commands | Done |
+| IPC handler map + `resolveTickAction` pure function | Done |
+| `session-effects.ts` unified async session action applier | Done |
+| `parseTimestampMs` shared utility | Done |
+
+**Suggested tests:** `bun test src` (209 tests), `bun run test:coverage` (≥80%)
+
+**Files:** `src/cli/granary-runtime.ts`, `src/cli/command-routes.ts`, `src/cli/format-memory-search.ts`, `src/daemon/resolve-tick-action.ts`, `src/tui/session-effects.ts`, `src/utils/parse-timestamp-ms.ts`
 
 ---
 
@@ -531,16 +550,19 @@ No automatic cloud backup of `memory.db` or meeting folders.
 | Path | Role |
 |------|------|
 | `src/cli/index.ts` | CLI entry |
-| `src/cli/granary-runtime.ts` | Default command implementations |
-| `src/cli/build-runtime.ts` | Legacy full runtime (tests) |
+| `src/cli/granary-runtime.ts` | Sole command runtime (production + tests) |
+| `src/cli/command-routes.ts` | Declarative CLI command router |
+| `src/cli/format-memory-search.ts` | Memory search output formatting |
 | `src/cli/daemon-commands.ts` | daemon install/run/stop/status CLI |
 | `src/daemon/run-daemon.ts` | Main daemon loop, calendar tick |
+| `src/daemon/resolve-tick-action.ts` | Pure daemon tick action resolver |
 | `src/daemon/ipc-server.ts` | Unix socket IPC server |
 | `src/daemon/ipc-protocol.ts` | IPC request/response types and parsing |
 | `src/daemon/capture-control.ts` | Start/stop capture + auto-process |
 | `src/daemon/agenda.ts` | Build agenda for menubar |
 | `src/daemon/daemon-state.ts` | Persisted daemon state |
 | `src/tui/chat-opentui.ts` | Chat-only OpenTUI REPL |
+| `src/tui/session-effects.ts` | Unified async TUI session action applier |
 | `macos/GranaryMenubar/main.swift` | macOS menubar app |
 | `src/pipeline/process-meeting.ts` | Pipeline orchestration |
 | `src/tui/rich-opentui-shell.ts` | Legacy OpenTUI shell |

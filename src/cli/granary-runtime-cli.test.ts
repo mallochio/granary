@@ -85,4 +85,77 @@ describe("buildGranaryRuntime CLI", () => {
     expect(result.exitCode).toBe(0)
     expect(output).toContain("Thinking")
   })
+
+  test("passes process commands to the injected shell runner", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "granary-runtime-runner-"))
+    const commands: string[][] = []
+    const runtime = buildGranaryRuntime({
+      granaryHome: tempDir,
+      env: {},
+      stdout: { write() {} },
+      runShellCommand: async (command) => { commands.push(command) },
+      runCli: async (_args, options) => {
+        await options.runCommand?.(["ffmpeg", "-version"])
+        return { exitCode: 0 }
+      },
+    })
+
+    const result = await runtime.run(["process", "m1", "--demo"])
+    expect(result.exitCode).toBe(0)
+    expect(commands).toEqual([["ffmpeg", "-version"]])
+  })
+
+  test("passes env provider config and built-in registry to process commands", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "granary-runtime-"))
+    const seen: unknown[] = []
+    const runtime = buildGranaryRuntime({
+      granaryHome: tempDir,
+      env: {
+        GRANARY_TRANSCRIPTION_PROVIDER: "demo",
+        GRANARY_SOCIAL_PROVIDER: "demo",
+        GRANARY_LLM_PROVIDER: "demo",
+      },
+      stdout: { write() {} },
+      runCli: async (_args, options) => {
+        seen.push({ hasRegistry: !!options.registry, providerConfig: options.providerConfig })
+        return { exitCode: 0 }
+      },
+    })
+
+    const result = await runtime.run(["process", "m1"])
+    expect(result.exitCode).toBe(0)
+    expect(seen).toEqual([{
+      hasRegistry: true,
+      providerConfig: {
+        transcriptionProviderId: "demo",
+        socialProviderId: "demo",
+        llmProviderId: "demo",
+        interhumanApiKey: undefined,
+        openRouterApiKey: undefined,
+        openRouterModel: undefined,
+        mistralApiKey: undefined,
+        mistralTranscriptionModel: undefined,
+      },
+    }])
+  })
+
+  test("registers the Mistral provider when MISTRAL_API_KEY is set", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "granary-runtime-mistral-"))
+    const runtime = buildGranaryRuntime({
+      granaryHome: tempDir,
+      env: {
+        GRANARY_TRANSCRIPTION_PROVIDER: "mistral",
+        GRANARY_SOCIAL_PROVIDER: "demo",
+        GRANARY_LLM_PROVIDER: "demo",
+        MISTRAL_API_KEY: "mistral-key",
+      },
+      stdout: { write() {} },
+      runCli: async (_args, options) => {
+        expect(options.registry?.transcriptionProviders.has("mistral")).toBe(true)
+        return { exitCode: 0 }
+      },
+    })
+
+    await runtime.run(["process", "m1"])
+  })
 })

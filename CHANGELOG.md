@@ -4,6 +4,18 @@ All notable changes are documented here. Version numbers follow [package.json](p
 
 ## [Unreleased]
 
+### Changed
+
+- Internal refactor: unified CLI runtime (`buildGranaryRuntime` only); deleted duplicate `build-runtime.ts`
+- Table-driven CLI routing via `command-routes.ts`
+- Daemon tick logic extracted to pure `resolveTickAction`; IPC dispatch uses handler map
+- TUI session effects consolidated in `session-effects.ts`
+- Memory search CLI output resolves meeting titles via `format-memory-search.ts`
+- Shared `parseTimestampMs` utility for media timestamp parsing
+- Test count: 209 (up from 189); coverage ~86%
+
+No user-facing CLI behavior changes.
+
 ## [0.2.0] - 2026-05-23
 
 ### Added
