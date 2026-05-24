@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { runConfig, runRecord } from "./granary-extended-commands"
+import { runConfig } from "./granary-extended-commands"
 
 describe("granary extended commands", () => {
   let tempDir = ""
@@ -24,14 +24,4 @@ describe("granary extended commands", () => {
     expect(output.trim()).toBe("demo")
   })
 
-  test("record on non-darwin exits with guidance", async () => {
-    if (process.platform === "darwin") return
-    tempDir = await mkdtemp(join(tmpdir(), "granary-record-"))
-    const result = await runRecord(
-      { granaryHome: tempDir, env: {}, stdout: { write(t: string) { output += t } } },
-      ["record"],
-    )
-    expect(result.exitCode).toBe(1)
-    expect(output).toContain("macOS")
-  })
 })

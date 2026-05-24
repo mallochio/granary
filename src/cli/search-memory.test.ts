@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { SqliteMemoryStore } from "../memory/sqlite-memory-store"
-import { buildDefaultRuntime } from "./build-runtime"
+import { buildGranaryRuntime } from "./granary-runtime"
 
 describe("memory search command", () => {
   let tempDir = ""
@@ -24,7 +24,7 @@ describe("memory search command", () => {
     }])
 
     let output = ""
-    const runtime = buildDefaultRuntime({ 
+    const runtime = buildGranaryRuntime({
       granaryHome: tempDir, 
       env: {}, 
       stdout: { write(text) { output += text } }

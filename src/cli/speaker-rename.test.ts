@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { buildDefaultRuntime } from "./build-runtime"
+import { buildGranaryRuntime } from "./granary-runtime"
 
 describe("speaker commands", () => {
   let tempDir = ""
@@ -20,7 +20,7 @@ describe("speaker commands", () => {
       speakers: [{ id: "speaker_a", label: "Speaker A" }]
     }))
     let output = ""
-    const runtime = buildDefaultRuntime({ granaryHome: tempDir, env: {}, stdout: { write(text) { output += text } } })
+    const runtime = buildGranaryRuntime({ granaryHome: tempDir, env: {}, stdout: { write(text) { output += text } } })
 
     const result = await runtime.run(["rename-speaker", "m1", "speaker_a", "Sid"])
 

@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { buildDefaultRuntime } from "./build-runtime"
+import { buildGranaryRuntime } from "./granary-runtime"
 
 describe("delete command", () => {
   let tempDir = ""
@@ -14,7 +14,7 @@ describe("delete command", () => {
     await mkdir(join(tempDir, "meetings", "m1"), { recursive: true })
     await Bun.write(join(tempDir, "meetings", "m1", "meeting.json"), "{}")
     let output = ""
-    const runtime = buildDefaultRuntime({ granaryHome: tempDir, env: {}, stdout: { write(text) { output += text } } })
+    const runtime = buildGranaryRuntime({ granaryHome: tempDir, env: {}, stdout: { write(text) { output += text } } })
 
     const result = await runtime.run(["delete", "m1"])
 

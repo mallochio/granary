@@ -7,6 +7,7 @@ import { SqliteMemoryStore } from "../memory/sqlite-memory-store"
 import { FileMeetingStore } from "../storage/file-meeting-store"
 import { detectMeetingMedia } from "../storage/meeting-media"
 import { createFfprobeRunner } from "../utils/ffprobe-runner"
+import { parseTimestampMs } from "../utils/parse-timestamp-ms"
 import { parseIcsMeetingMetadata } from "./import-ics"
 import { runMeetCommand } from "./meet-commands"
 import { buildOpenMediaCommand } from "./open-media"
@@ -61,7 +62,7 @@ export async function runOpenMedia(ctx: CmdCtx, args: string[]) {
     return { exitCode: 1 }
   }
   const atIdx = args.indexOf("--at")
-  const atMs = atIdx >= 0 ? parseAtMs(args[atIdx + 1]) : 0
+  const atMs = atIdx >= 0 ? parseTimestampMs(args[atIdx + 1]) : 0
   const meetingPath = join(ctx.granaryHome, "meetings", meetingId)
   const command = buildOpenMediaCommand({
     meetingPath,
@@ -92,30 +93,4 @@ export async function runImportIcs(ctx: CmdCtx, args: string[]) {
   return { exitCode: 0 }
 }
 
-export async function runRecord(ctx: CmdCtx, args: string[]) {
-  if (process.platform !== "darwin") {
-    ctx.stdout.write(
-      "Recording is only supported on macOS. Use: granary import <media-path> or granary meet start <title>\n",
-    )
-    return { exitCode: 1 }
-  }
-  ctx.stdout.write(
-    "granary record is experimental. Use: granary meet start [title] [--video]  then  granary meet stop\n",
-  )
-  if (args[1]) return runMeet(ctx, ["meet", "start", ...args.slice(1)])
-  return { exitCode: 0 }
-}
 
-function parseAtMs(value?: string): number {
-  if (!value) return 0
-  const parts = value.split(":").map(Number)
-  if (parts.length === 3) {
-    const [h, m, s] = parts
-    return ((h * 60 + m) * 60 + s) * 1000
-  }
-  if (parts.length === 2) {
-    const [m, s] = parts
-    return (m * 60 + s) * 1000
-  }
-  return Number(value) || 0
-}

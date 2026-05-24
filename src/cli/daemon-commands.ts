@@ -4,8 +4,34 @@ import { join } from "node:path"
 
 import { readActiveCapture } from "../daemon/active-capture-file"
 import { daemonPidPath } from "../daemon/daemon-state"
+import type { IpcRequest, IpcResponse } from "../daemon/ipc-protocol"
 import { runGranaryDaemon } from "../daemon/run-daemon"
 import { daemonRequest, fetchAgenda, isDaemonConnectionError } from "./daemon-client"
+
+async function withDaemonRequest(input: {
+  granaryHome: string
+  stdout: { write(text: string): void }
+  request: IpcRequest
+  onOk: (response: Extract<IpcResponse, { ok: true }>) => { exitCode: number; message?: string }
+  onConnectionError?: string
+}): Promise<{ exitCode: number }> {
+  try {
+    const response = await daemonRequest(input.granaryHome, input.request)
+    if (!response.ok) {
+      input.stdout.write(`${response.error}\n`)
+      return { exitCode: 1 }
+    }
+    const result = input.onOk(response)
+    if (result.message) input.stdout.write(`${result.message}\n`)
+    return { exitCode: result.exitCode }
+  } catch (err) {
+    if (isDaemonConnectionError(err)) {
+      input.stdout.write(`${input.onConnectionError ?? "Granary daemon is not running. Start with: granary daemon run"}\n`)
+      return { exitCode: 1 }
+    }
+    throw err
+  }
+}
 
 export async function runDaemonCommand(input: {
   granaryHome: string
@@ -75,7 +101,8 @@ export async function runStatusCommand(input: {
 }): Promise<{ exitCode: number }> {
   const pid = await Bun.file(daemonPidPath(input.granaryHome)).text().catch(() => "")
   const capture = await readActiveCapture(input.granaryHome)
-  input.stdout.write(`daemon: ${pid.trim() ? `running (pid ${pid.trim()})` : "stopped"}\n`)
+  const daemonStatus = pid.trim() ? `running (pid ${pid.trim()})` : "stopped"
+  input.stdout.write(`daemon: ${daemonStatus}\n`)
   if (capture) {
     input.stdout.write(`recording: ${capture.title} (${capture.meetingId})\n`)
   } else {
@@ -87,7 +114,8 @@ export async function runStatusCommand(input: {
     input.stdout.write("upcoming:\n")
     for (const event of agenda.events.slice(0, 5)) {
       const mins = Math.round(event.startsInMs / 60_000)
-      input.stdout.write(`  ${event.title} — ${mins >= 0 ? `in ${mins}m` : "started"} [${event.status}]\n`)
+      const timing = mins >= 0 ? `in ${mins}m` : "started"
+      input.stdout.write(`  ${event.title} — ${timing} [${event.status}]\n`)
     }
   }
   return { exitCode: 0 }
@@ -103,42 +131,28 @@ export async function runSkipCommand(input: {
     input.stdout.write("Usage: granary skip <calendar-event-id>\n")
     return { exitCode: 1 }
   }
-  try {
-    const response = await daemonRequest(input.granaryHome, { op: "skip", eventId })
-    if (!response.ok) {
-      input.stdout.write(`${response.error}\n`)
-      return { exitCode: 1 }
-    }
-    input.stdout.write(`Skipped ${eventId}\n`)
-    return { exitCode: 0 }
-  } catch (err) {
-    if (isDaemonConnectionError(err)) {
-      input.stdout.write("Granary daemon is not running. Start with: granary daemon run\n")
-      return { exitCode: 1 }
-    }
-    throw err
-  }
+  return withDaemonRequest({
+    granaryHome: input.granaryHome,
+    stdout: input.stdout,
+    request: { op: "skip", eventId },
+    onOk: () => ({ exitCode: 0, message: `Skipped ${eventId}` }),
+  })
 }
 
 export async function runStopCommand(input: {
   granaryHome: string
   stdout: { write(text: string): void }
 }): Promise<{ exitCode: number }> {
-  try {
-    const response = await daemonRequest(input.granaryHome, { op: "stop" })
-    if (!response.ok) {
-      input.stdout.write(`${response.error}\n`)
-      return { exitCode: 1 }
-    }
-    input.stdout.write(`Stopped recording ${response.meetingId ?? ""}\n`)
-    return { exitCode: 0 }
-  } catch (err) {
-    if (isDaemonConnectionError(err)) {
-      input.stdout.write("Granary daemon is not running.\n")
-      return { exitCode: 1 }
-    }
-    throw err
-  }
+  return withDaemonRequest({
+    granaryHome: input.granaryHome,
+    stdout: input.stdout,
+    request: { op: "stop" },
+    onConnectionError: "Granary daemon is not running.",
+    onOk: (response) => ({
+      exitCode: 0,
+      message: `Stopped recording ${response.meetingId ?? ""}`.trim(),
+    }),
+  })
 }
 
 export async function runSnoozeCommand(input: {
@@ -152,21 +166,12 @@ export async function runSnoozeCommand(input: {
     return { exitCode: 1 }
   }
   const minutes = Number(input.args[2]) || 10
-  try {
-    const response = await daemonRequest(input.granaryHome, { op: "snooze", eventId, minutes })
-    if (!response.ok) {
-      input.stdout.write(`${response.error}\n`)
-      return { exitCode: 1 }
-    }
-    input.stdout.write(`Snoozed ${eventId} for ${minutes}m\n`)
-    return { exitCode: 0 }
-  } catch (err) {
-    if (isDaemonConnectionError(err)) {
-      input.stdout.write("Granary daemon is not running. Start with: granary daemon run\n")
-      return { exitCode: 1 }
-    }
-    throw err
-  }
+  return withDaemonRequest({
+    granaryHome: input.granaryHome,
+    stdout: input.stdout,
+    request: { op: "snooze", eventId, minutes },
+    onOk: () => ({ exitCode: 0, message: `Snoozed ${eventId} for ${minutes}m` }),
+  })
 }
 
 export async function runDaemonRecordCommand(input: {
@@ -175,19 +180,10 @@ export async function runDaemonRecordCommand(input: {
   stdout: { write(text: string): void }
 }): Promise<{ exitCode: number }> {
   const title = input.args.slice(1).join(" ") || "Meeting"
-  try {
-    const response = await daemonRequest(input.granaryHome, { op: "record", title })
-    if (!response.ok) {
-      input.stdout.write(`${response.error}\n`)
-      return { exitCode: 1 }
-    }
-    input.stdout.write(`Recording ${response.meetingId}\n`)
-    return { exitCode: 0 }
-  } catch (err) {
-    if (isDaemonConnectionError(err)) {
-      input.stdout.write("Granary daemon is not running. Start with: granary daemon run\n")
-      return { exitCode: 1 }
-    }
-    throw err
-  }
+  return withDaemonRequest({
+    granaryHome: input.granaryHome,
+    stdout: input.stdout,
+    request: { op: "record", title },
+    onOk: (response) => ({ exitCode: 0, message: `Recording ${response.meetingId}` }),
+  })
 }

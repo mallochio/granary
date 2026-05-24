@@ -21,6 +21,7 @@ export async function execChat(input: {
   store: FileMeetingStore
   write: (text: string) => void
   isTTY?: boolean
+  llmProvider?: LlmProvider
   runChatTui?: () => Promise<number>
 }): Promise<{ exitCode: number }> {
   if (input.args.includes("--tui")) {
@@ -42,7 +43,7 @@ export async function execChat(input: {
     input.write("Usage: granary chat [--tui] <meeting-id> <query> | granary chat [--tui] --all <query>\n")
     return { exitCode: 1 }
   }
-  const llm = await resolveLlm(input.env, input.granaryHome)
+  const llm = input.llmProvider ?? await resolveLlm(input.env, input.granaryHome)
   if (!llm) {
     input.write("Error: No LLM provider configured.\n")
     return { exitCode: 1 }
