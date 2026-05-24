@@ -7,62 +7,66 @@ import type { RichLine } from "./rich-line"
 export function renderNotesMarkdownLines(markdown: string): RichLine[] {
   const lines: RichLine[] = []
   for (const raw of markdown.split("\n")) {
-    const line = raw.trimEnd()
-    const trimmed = line.trim()
-    if (!trimmed) {
-      lines.push({ text: "" })
-      continue
-    }
-    if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
-      lines.push({ kind: "muted", text: ledgerRule() })
-      continue
-    }
-    if (trimmed.startsWith("### ")) {
-      lines.push({
-        kind: "heading",
-        text: t`${bold(fg(GranaryTheme.accentSoft)(trimmed.slice(4)))}`,
-      })
-      continue
-    }
-    if (trimmed.startsWith("## ")) {
-      lines.push({
-        kind: "heading",
-        text: t`${bold(fg(GranaryTheme.accent)(trimmed.slice(3)))}`,
-      })
-      continue
-    }
-    if (trimmed.startsWith("# ")) {
-      lines.push({
-        kind: "heading",
-        text: t`${bold(fg(GranaryTheme.accent)(trimmed.slice(2)))}`,
-      })
-      continue
-    }
-    if (trimmed.startsWith("> ")) {
-      lines.push({
-        kind: "quote",
-        text: t`${fg(GranaryTheme.textDim)("│ ")}${renderInlineStyled(trimmed.slice(2))}`,
-      })
-      continue
-    }
-    const numbered = trimmed.match(/^(\d+)\.\s+(.*)$/)
-    if (numbered?.[2]) {
-      lines.push({
-        kind: "body",
-        text: t`${fg(GranaryTheme.accent)(`${numbered[1]}.`)} ${renderInlineStyled(numbered[2])}`,
-      })
-      continue
-    }
-    if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
-      lines.push({
-        kind: "body",
-        text: t`${fg(GranaryTheme.accent)("▸")} ${renderInlineStyled(trimmed.slice(2))}`,
-      })
-      continue
-    }
-    lines.push({ kind: "quote", text: renderInlineStyled(trimmed) })
+    lines.push(parseMarkdownLine(raw))
   }
   return lines
+}
+
+function parseMarkdownLine(raw: string): RichLine {
+  const line = raw.trimEnd()
+  const trimmed = line.trim()
+
+  if (!trimmed) return { text: "" }
+
+  if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+    return { kind: "muted", text: ledgerRule() }
+  }
+
+  if (trimmed.startsWith("### ")) {
+    return {
+      kind: "heading",
+      text: t`${bold(fg(GranaryTheme.accentSoft)(trimmed.slice(4)))}`,
+    }
+  }
+
+  if (trimmed.startsWith("## ")) {
+    return {
+      kind: "heading",
+      text: t`${bold(fg(GranaryTheme.accent)(trimmed.slice(3)))}`,
+    }
+  }
+
+  if (trimmed.startsWith("# ")) {
+    return {
+      kind: "heading",
+      text: t`${bold(fg(GranaryTheme.accent)(trimmed.slice(2)))}`,
+    }
+  }
+
+  if (trimmed.startsWith("> ")) {
+    return {
+      kind: "quote",
+      text: t`${fg(GranaryTheme.textDim)("│ ")}${renderInlineStyled(trimmed.slice(2))}`,
+    }
+  }
+
+  const numbered = trimmed.match(/^(\d+)\.\s+(.*)$/)
+  if (numbered?.[2]) {
+    const accentNum = fg(GranaryTheme.accent)(`${numbered[1]}.`)
+    return {
+      kind: "body",
+      text: t`${accentNum} ${renderInlineStyled(numbered[2])}`,
+    }
+  }
+
+  if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
+    return {
+      kind: "body",
+      text: t`${fg(GranaryTheme.accent)("▸")} ${renderInlineStyled(trimmed.slice(2))}`,
+    }
+  }
+
+  return { kind: "quote", text: renderInlineStyled(trimmed) }
 }
 
 function renderInlineStyled(text: string): StyledText | string {

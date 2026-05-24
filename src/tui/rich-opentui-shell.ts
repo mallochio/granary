@@ -9,9 +9,11 @@ import {
   TabSelectRenderable,
   TabSelectRenderableEvents,
   TextRenderable,
+  dim,
+  fg,
   isEditBufferRenderable,
+  t,
 } from "@opentui/core"
-import { dim, fg, t } from "@opentui/core"
 import type { Renderable } from "@opentui/core/Renderable.js"
 import type { CliRenderer } from "@opentui/core/renderer.js"
 
@@ -218,55 +220,66 @@ export class RichTuiShell {
   update(view: RichTuiView, options?: { focusChat?: boolean }): void {
     this.listMode = view.kind === "meetings_list"
     this.subtitleText.content = t`${fg(GranaryTheme.text)(view.subtitle)}`
-    this.statusText.content =
-      view.statusBadge === undefined
-        ? ""
-        : typeof view.statusBadge === "string"
-          ? view.statusBadge
-          : view.statusBadge
+    this.statusText.content = this.formatStatusBadge(view.statusBadge)
     this.footerText.content = dim(view.footer)
 
+    this.updateVisibility(view)
+
+    this.suppressEvents = true
+    if (this.listMode) {
+      this.updateMeetingSelect(view)
+    } else {
+      this.updateTabs(view)
+      this.updateDetailScroll(view, options)
+    }
+    this.suppressEvents = false
+  }
+
+  private formatStatusBadge(statusBadge: RichTuiView["statusBadge"]): RichTuiView["statusBadge"] | "" {
+    return statusBadge ?? ""
+  }
+
+  private updateVisibility(view: RichTuiView): void {
     this.tabs.visible = !this.listMode && view.tabs.length > 1
     this.meetingSelect.visible = this.listMode
     this.bodyScroll.visible = !this.listMode
     this.chatRow.visible = !this.listMode && view.tabs[view.activeTabIndex]?.id === "chat"
+  }
 
-    this.suppressEvents = true
+  private updateTabs(view: RichTuiView): void {
+    if (view.tabs.length <= 1) return
 
-    if (!this.listMode && view.tabs.length > 1) {
-      this.tabs.options = view.tabs.map((tab) => ({
-        name: tab.label,
-        description: tab.description,
-        value: tab.id,
-      }))
-      this.tabs.setSelectedIndex(view.activeTabIndex)
-    }
+    this.tabs.options = view.tabs.map((tab) => ({
+      name: tab.label,
+      description: tab.description,
+      value: tab.id,
+    }))
+    this.tabs.setSelectedIndex(view.activeTabIndex)
+  }
 
-    if (this.listMode) {
-      const items = view.libraryItems ?? []
-      if (items.length > 0) {
-        this.meetingSelect.options = items
-        this.meetingSelect.setSelectedIndex(view.librarySelectedIndex ?? 0)
-        this.meetingSelect.visible = true
-        this.bodyScroll.visible = false
-        this.meetingSelect.focus()
-      } else {
-        this.meetingSelect.options = []
-        this.meetingSelect.visible = false
-        this.bodyScroll.visible = true
-        this.setScrollContent(view)
-      }
-    } else {
+  private updateMeetingSelect(view: RichTuiView): void {
+    const items = view.libraryItems ?? []
+    if (items.length === 0) {
+      this.meetingSelect.options = []
+      this.meetingSelect.visible = false
+      this.bodyScroll.visible = true
       this.setScrollContent(view)
-      this.bodyScroll.scrollTop = view.scrollOffset
-      if (options?.focusChat && this.chatRow.visible) {
-        this.focusChat()
-      } else {
-        this.tabs.focus()
-      }
+      return
     }
 
-    this.suppressEvents = false
+    this.meetingSelect.options = items
+    this.meetingSelect.setSelectedIndex(view.librarySelectedIndex ?? 0)
+    this.meetingSelect.visible = true
+    this.bodyScroll.visible = false
+    this.meetingSelect.focus()
+  }
+
+  private updateDetailScroll(view: RichTuiView, options?: { focusChat?: boolean }): void {
+    this.setScrollContent(view)
+    this.bodyScroll.scrollTop = view.scrollOffset
+
+    if (options?.focusChat && this.chatRow.visible) this.focusChat()
+    else this.tabs.focus()
   }
 
   private setScrollContent(view: RichTuiView): void {
@@ -275,14 +288,7 @@ export class RichTuiShell {
       const content = typeof line.text === "object" && line.text !== null && "chunks" in line.text
         ? line.text
         : String(line.text)
-      const fgColor =
-        line.kind === "muted"
-          ? GranaryTheme.textMuted
-          : line.kind === "heading"
-            ? GranaryTheme.accent
-            : line.kind === "quote"
-              ? GranaryTheme.text
-              : GranaryTheme.text
+      const fgColor = resolveLineColor(line.kind)
       this.bodyScroll.content.add(
         new TextRenderable(this.renderer, {
           content,
@@ -303,3 +309,11 @@ export class RichTuiShell {
     this.shell.destroyRecursively()
   }
 }
+
+function resolveLineColor(kind: string): string {
+  if (kind === "muted") return GranaryTheme.textMuted
+  if (kind === "heading") return GranaryTheme.accent
+  if (kind === "quote") return GranaryTheme.text
+  return GranaryTheme.text
+}
+

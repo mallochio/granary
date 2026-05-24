@@ -45,9 +45,10 @@ export function buildRichMeetingDetailView(input: DetailViewInput): RichTuiView 
 
   appendHeader(content, input.meeting)
   if (!input.artifacts) {
+    const cmd = `granary process ${input.meeting.id} --demo`
     content.push({
       kind: "body",
-      text: t`${fg(GranaryTheme.accent)("→")} Run ${bold(`granary process ${input.meeting.id} --demo`)}`,
+      text: t`${fg(GranaryTheme.accent)("→")} Run ${bold(cmd)}`,
     })
     return finishDetail(input, content, tabIndex)
   }
@@ -178,41 +179,53 @@ function appendNotes(content: RichLine[], markdown: string | undefined, noteEven
 
 function appendChat(content: RichLine[], history: ChatMessageLine[], scope: ChatScope) {
   content.push({ kind: "heading", text: t`${bold(fg(GranaryTheme.chatAssistant)("Conversation"))}` })
-  content.push({
-    kind: "muted",
-    text: dim(scope === "all" ? "Scope: All meetings (/all … or press a)" : "Scope: This meeting (press a for all meetings)"),
-  })
+
+  const scopeText =
+    scope === "all"
+      ? "Scope: All meetings (/all … or press a)"
+      : "Scope: This meeting (press a for all meetings)"
+  content.push({ kind: "muted", text: dim(scopeText) })
+
   if (history.length === 0) {
-    content.push({
-      kind: "muted",
-      text: dim(
-        scope === "all"
-          ? "Ask across all indexed meetings — decisions, themes, follow-ups."
-          : "Ask about decisions, risks, or follow-ups from this meeting.",
-      ),
-    })
+    const emptyText =
+      scope === "all"
+        ? "Ask across all indexed meetings — decisions, themes, follow-ups."
+        : "Ask about decisions, risks, or follow-ups from this meeting."
+    content.push({ kind: "muted", text: dim(emptyText) })
   }
+
   for (const [i, message] of history.entries()) {
     if (i > 0) content.push({ kind: "muted", text: ledgerRule(28) })
-    const label = message.role === "user" ? "You" : "Granary"
-    const color = message.role === "user" ? GranaryTheme.chatUser : GranaryTheme.chatAssistant
-    const prefix = message.role === "user" ? fg(GranaryTheme.accent)("▸ ") : fg(GranaryTheme.chatAssistant)("◇ ")
-    content.push({ kind: "body", text: t`${prefix}${bold(fg(color)(label))}  ${message.content}` })
-    if (message.role === "assistant" && message.sources?.length) {
-      content.push({ kind: "muted", text: dim("Sources:") })
-      for (const source of message.sources) {
-        content.push({ kind: "muted", text: dim(`  • ${source.meetingTitle}: ${source.snippet}`) })
-      }
-    }
+    appendChatMessage(content, message)
   }
-  content.push({ text: "" }, {
-    kind: "muted",
-    text: dim(
-      scope === "all"
-        ? "Input bar: ask across meetings, or prefix /all …"
-        : "Input bar: ask about this meeting, /all …, or press a for all meetings.",
-    ),
-  })
+
+  const footerHint =
+    scope === "all"
+      ? "Input bar: ask across meetings, or prefix /all …"
+      : "Input bar: ask about this meeting, /all …, or press a for all meetings."
+
+  content.push(
+    { text: "" },
+    {
+      kind: "muted",
+      text: dim(footerHint),
+    },
+  )
+}
+
+function appendChatMessage(content: RichLine[], message: ChatMessageLine) {
+  const label = message.role === "user" ? "You" : "Granary"
+  const color = message.role === "user" ? GranaryTheme.chatUser : GranaryTheme.chatAssistant
+  const prefix = message.role === "user" ? fg(GranaryTheme.accent)("▸ ") : fg(GranaryTheme.chatAssistant)("◇ ")
+
+  content.push({ kind: "body", text: t`${prefix}${bold(fg(color)(label))}  ${message.content}` })
+
+  if (message.role !== "assistant" || !message.sources?.length) return
+
+  content.push({ kind: "muted", text: dim("Sources:") })
+  for (const source of message.sources) {
+    content.push({ kind: "muted", text: dim(`  • ${source.meetingTitle}: ${source.snippet}`) })
+  }
 }
 
 function appendHelp(content: RichLine[]) {
