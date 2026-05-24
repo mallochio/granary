@@ -25,6 +25,12 @@ jobs:
       - name: Lint
         run: bun run lint
 
+      - name: Shellcheck install script
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq shellcheck
+          shellcheck scripts/install.sh
+
       - name: Test with coverage gate
         run: bun run test:coverage
 
@@ -43,3 +49,6 @@ jobs:
       - run: bun test src
       - name: Build menubar (compile check)
         run: bash scripts/build-granary-menubar.sh
+
+      - name: Shellcheck install script
+        run: shellcheck scripts/install.sh

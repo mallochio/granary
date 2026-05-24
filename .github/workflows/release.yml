@@ -43,6 +43,15 @@ jobs:
           tar -czvf GranaryMenubar-macos.tar.gz GranaryMenubar.app
           shasum -a 256 *.tar.gz > checksums.txt
 
+      - name: Smoke test install script
+        run: |
+          shellcheck scripts/install.sh
+          GRANARY_INSTALL_FROM_DIR=dist \
+          GRANARY_INSTALL_DIR="$RUNNER_TEMP/granary-bin" \
+          GITHUB_REF_NAME="${GITHUB_REF#refs/tags/}" \
+          bash scripts/install.sh --cli-only
+          "$RUNNER_TEMP/granary-bin/granary" version
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v1
         with:
