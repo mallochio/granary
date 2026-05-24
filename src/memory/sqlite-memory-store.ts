@@ -1,6 +1,13 @@
 import type { Database } from "bun:sqlite"
 import { embedText, serializeEmbedding } from "./local-embedding"
-import type { MeetingMemoryRecord, MeetingMemoryStore, MemoryDocument, MemorySearchInput, MemorySearchResult } from "./memory-store"
+import type {
+  MeetingMemoryRecord,
+  MeetingMemoryStore,
+  MemoryDocument,
+  MemoryDocumentKind,
+  MemorySearchInput,
+  MemorySearchResult,
+} from "./memory-store"
 
 export class SqliteMemoryStore implements MeetingMemoryStore {
   constructor(private readonly db: Database) {
@@ -117,9 +124,10 @@ export class SqliteMemoryStore implements MeetingMemoryStore {
     const sanitizedQuery = tokens.map(t => `"${t}"*`).join(" OR ")
 
     let sql = `
-      SELECT d.*, -bm25(memory_fts) as score
+      SELECT d.*, m.title as meeting_title, -bm25(memory_fts) as score
       FROM memory_fts f
       JOIN memory_documents d ON d.id = f.document_id
+      LEFT JOIN meetings m ON m.id = d.meeting_id
       WHERE memory_fts MATCH ?
     `
     const args: (string | number)[] = [sanitizedQuery]
@@ -142,18 +150,21 @@ export class SqliteMemoryStore implements MeetingMemoryStore {
       end_ms: number | null
       content: string
       metadata_json: string
+      meeting_title: string | null
       score: number
     }>
 
     return rows.map(row => ({
       id: row.id,
       meetingId: row.meeting_id,
-      kind: row.kind,
-      speakerId: row.speaker_id,
-      startMs: row.start_ms,
-      endMs: row.end_ms,
+      kind: row.kind as MemoryDocumentKind,
+      speakerId: row.speaker_id ?? undefined,
+      startMs: row.start_ms ?? undefined,
+      endMs: row.end_ms ?? undefined,
       content: row.content,
-      metadata: JSON.parse(row.metadata_json),
+      metadata: row.meeting_title
+        ? { ...JSON.parse(row.metadata_json), meetingTitle: row.meeting_title }
+        : JSON.parse(row.metadata_json),
       score: row.score,
       source: "keyword"
     }))

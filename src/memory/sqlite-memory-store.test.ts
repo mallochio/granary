@@ -31,6 +31,7 @@ describe("SqliteMemoryStore", () => {
     expect(results[0].source).toBe("keyword")
     expect(results[0].score).toBeGreaterThan(0)
     expect(results[0].metadata.priority).toBe("high")
+    expect(results[0].metadata.meetingTitle).toBe("Product Sync")
     expect(typeof results[0].metadata.embedding).toBe("string")
   })
 

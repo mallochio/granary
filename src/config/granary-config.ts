@@ -92,7 +92,10 @@ export function setConfigValue(config: GranaryConfig, key: string, value: string
     cursor = cursor[part] as Record<string, unknown>
   }
   const last = parts[parts.length - 1]
-  const parsed = value === "true" ? true : value === "false" ? false : Number.isFinite(Number(value)) ? Number(value) : value
+  let parsed: unknown = value
+  if (value === "true") parsed = true
+  else if (value === "false") parsed = false
+  else if (Number.isFinite(Number(value))) parsed = Number(value)
   cursor[last] = parsed
   return next as GranaryConfig
 }

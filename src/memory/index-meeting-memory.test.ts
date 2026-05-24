@@ -6,6 +6,7 @@ describe("extractMemoryDocuments", () => {
   test("extracts documents from transcript and notes", () => {
     const documents = extractMemoryDocuments({
       meetingId: "m1",
+      meetingTitle: "Planning",
       transcript: {
         speakers: [{ id: "A", label: "Speaker A", source: "test" }],
         segments: [
@@ -17,6 +18,7 @@ describe("extractMemoryDocuments", () => {
 
     const withSocial = extractMemoryDocuments({
       meetingId: "m1",
+      meetingTitle: "Planning",
       transcript: {
         speakers: [{ id: "A", label: "Speaker A", source: "test" }],
         segments: [{ id: "t1", speakerId: "A", startMs: 0, endMs: 1000, text: "Hello" }],
@@ -43,7 +45,7 @@ describe("extractMemoryDocuments", () => {
       startMs: 0,
       endMs: 1000,
       content: "Let's fix onboarding.",
-      metadata: {}
+      metadata: { meetingTitle: "Planning" }
     })
 
     expect(documents[1]).toEqual({
@@ -51,7 +53,7 @@ describe("extractMemoryDocuments", () => {
       meetingId: "m1",
       kind: "meeting_summary",
       content: "# Summary\nIt was a good meeting.\n# Action Items\n- Fix onboarding",
-      metadata: {}
+      metadata: { meetingTitle: "Planning" }
     })
   })
 })

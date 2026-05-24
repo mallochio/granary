@@ -4,6 +4,7 @@ import type { MemoryDocument } from "./memory-store"
 
 export function extractMemoryDocuments(input: {
   meetingId: string
+  meetingTitle?: string
   transcript: SpeakerTranscript
   socialSignals?: NormalizedSocialSignal[]
   notes?: string
@@ -19,7 +20,7 @@ export function extractMemoryDocuments(input: {
       startMs: segment.startMs,
       endMs: segment.endMs,
       content: segment.text,
-      metadata: {},
+      metadata: meetingMetadata(input.meetingTitle),
     })
   }
 
@@ -31,8 +32,8 @@ export function extractMemoryDocuments(input: {
       speakerId: signal.speakerId,
       startMs: signal.startMs,
       endMs: signal.endMs,
-      content: `[${signal.signal}] during ${signal.speakerId} turn${signal.rationale ? `: ${signal.rationale}` : ""}`,
-      metadata: { probability: signal.probability },
+      content: buildSignalContent(signal),
+      metadata: meetingMetadata(input.meetingTitle, { probability: signal.probability }),
     })
   }
 
@@ -42,15 +43,19 @@ export function extractMemoryDocuments(input: {
       meetingId: input.meetingId,
       kind: "meeting_summary",
       content: input.notes,
-      metadata: {},
+      metadata: meetingMetadata(input.meetingTitle),
     })
-    documents.push(...extractNoteSectionDocuments(input.meetingId, input.notes))
+    documents.push(...extractNoteSectionDocuments(input.meetingId, input.notes, input.meetingTitle))
   }
 
   return documents
 }
 
-export function extractNoteSectionDocuments(meetingId: string, notes: string): MemoryDocument[] {
+function meetingMetadata(meetingTitle?: string, metadata: Record<string, unknown> = {}): Record<string, unknown> {
+  return meetingTitle ? { meetingTitle, ...metadata } : metadata
+}
+
+export function extractNoteSectionDocuments(meetingId: string, notes: string, meetingTitle?: string): MemoryDocument[] {
   const documents: MemoryDocument[] = []
   const sections = notes.split(/^##\s+/m).filter(Boolean)
 
@@ -60,22 +65,29 @@ export function extractNoteSectionDocuments(meetingId: string, notes: string): M
     const content = bodyLines.join("\n").trim()
     if (!content) continue
 
-    const kind = heading.includes("decision")
-      ? "decision"
-      : heading.includes("action")
-        ? "action_item"
-        : heading.includes("question")
-          ? "open_question"
-          : "note_section"
+    const kind = classifyNoteSectionKind(heading)
 
     documents.push({
       id: `${meetingId}-note-section-${index}`,
       meetingId,
       kind,
       content: `${headingLine.trim()}: ${content}`,
-      metadata: { sectionHeading: headingLine.trim() },
+      metadata: meetingMetadata(meetingTitle, { sectionHeading: headingLine.trim() }),
     })
   }
 
   return documents
 }
+
+function buildSignalContent(signal: NormalizedSocialSignal): string {
+  const rationale = signal.rationale ? `: ${signal.rationale}` : ""
+  return `[${signal.signal}] during ${signal.speakerId} turn${rationale}`
+}
+
+function classifyNoteSectionKind(heading: string): string {
+  if (heading.includes("decision")) return "decision"
+  if (heading.includes("action")) return "action_item"
+  if (heading.includes("question")) return "open_question"
+  return "note_section"
+}
+

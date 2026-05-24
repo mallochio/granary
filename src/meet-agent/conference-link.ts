@@ -1,8 +1,8 @@
 const CONFERENCE_PATTERNS = [
-  /https:\/\/meet\.google\.com\/[\w-]+/i,
-  /https:\/\/[\w.-]*zoom\.us\/(?:j|my)\/[\d?&=\w-]+/i,
-  /https:\/\/teams\.microsoft\.com\/l\/meetup-join\/[^\s]+/i,
-  /https:\/\/[\w.-]+\.webex\.com\/[^\s]+/i,
+  /https:\/\/meet\.google\.com\/[\w-]+/,
+  /https:\/\/[\w.-]*zoom\.us\/(?:j|my)\/[0-9?&=A-Za-z-]+/,
+  /https:\/\/teams\.microsoft\.com\/l\/meetup-join\/[^\s]+/,
+  /https:\/\/[\w.-]+\.webex\.com\/[^\s]+/,
 ]
 
 export function findConferenceUrl(text: string): string | undefined {
