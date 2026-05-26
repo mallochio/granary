@@ -232,3 +232,4 @@ $RECYCLE.BIN/
 .granary/
 legacy/
 *.bun-build
+.junie/
