@@ -2,10 +2,10 @@ import { appendFile, mkdir, rm } from "node:fs/promises"
 import { join } from "node:path"
 
 import type { ProcessFromStage } from "../cli/parse-process-args"
-import type { NormalizedSocialSignal, RawSocialSignal } from "../domain/social-signal"
+import type { NormalizedSocialSignal } from "../domain/social-signal"
 import type { SpeakerTranscript } from "../domain/transcript"
 import type { ExtensionHost } from "../extension-api/extension-host"
-import type { LlmCompletionInput, LlmCompletionResult } from "../extension-api/extension-registry"
+import type { LlmCompletionInput, LlmCompletionResult, SocialAnalysisProvider } from "../extension-api/extension-registry"
 import { hybridMemorySearch } from "../memory/hybrid-search"
 import { extractMemoryDocuments } from "../memory/index-meeting-memory"
 import type { MeetingMemoryStore, MemorySearchResult } from "../memory/memory-store"
@@ -29,11 +29,13 @@ import { planSpeakerVideoClips } from "./segment-speaker-video"
 import { parseStructuredNotes } from "./structured-notes"
 import { synthesizeTimeline } from "./synthesize-timeline"
 
+type ProcessingStageStatus = "started" | "completed" | "failed"
+
 export async function processMeeting(input: {
   meetingPath: string
   runCommand(command: string[]): Promise<void>
   transcriptionProvider: { transcribe(audioPath: string): Promise<SpeakerTranscript> }
-  socialAnalysisProvider: { analyzeClip(clipPath: string): Promise<{ signals: RawSocialSignal[] }> }
+  socialAnalysisProvider: SocialAnalysisProvider
   llmProvider: { complete(input: LlmCompletionInput): Promise<LlmCompletionResult> }
   memoryStore?: MeetingMemoryStore
   extensionHost?: ExtensionHost
@@ -50,7 +52,7 @@ export async function processMeeting(input: {
 
   let currentStage = "importing"
 
-  async function logStage(stage: string, status: "started" | "completed" | "failed", details?: Record<string, unknown>) {
+  async function logStage(stage: string, status: ProcessingStageStatus, details?: Record<string, unknown>) {
     const entry = { stage, status, timestamp: new Date().toISOString(), ...details }
     await appendFile(logPath, `${JSON.stringify(entry)}\n`)
     if (input.extensionHost) {
@@ -79,7 +81,7 @@ export async function processMeeting(input: {
 
     const media = resolveMeetingMedia(meetingData)
     const originalMediaPath = join(input.meetingPath, media.originalPath)
-    const audioPath = media.kind === "audio" ? originalMediaPath : paths.audioPath
+    const audioPath = resolveAudioPath(media.kind, originalMediaPath, paths.audioPath)
 
     const hasAudio = media.kind === "audio" || (await fileExists(paths.audioPath))
     const hasTranscript = await fileExists(paths.transcriptPath)
@@ -213,7 +215,7 @@ async function processExtractAudioStage({
   originalMediaPath: string
   audioPath: string
   setStage: (stage: string) => void
-  logStage: (stage: string, status: "started" | "completed" | "failed", details?: Record<string, unknown>) => Promise<void>
+  logStage: (stage: string, status: ProcessingStageStatus, details?: Record<string, unknown>) => Promise<void>
 }): Promise<void> {
   if (shouldRunExtractAudio(from, hasAudio, isVideo)) {
     setStage("extracting_audio")
@@ -243,7 +245,7 @@ async function processTranscribeStage({
   audioPath: string
   transcriptPath: string
   setStage: (stage: string) => void
-  logStage: (stage: string, status: "started" | "completed" | "failed", details?: Record<string, unknown>) => Promise<void>
+  logStage: (stage: string, status: ProcessingStageStatus, details?: Record<string, unknown>) => Promise<void>
 }): Promise<SpeakerTranscript> {
   if (shouldRunTranscribe(from, hasTranscript)) {
     setStage("transcribing")
@@ -285,14 +287,13 @@ async function processSocialStage({
   transcript,
   originalMediaPath,
   isVideo,
-  audioPath,
   paths,
   setStage,
   logStage,
 }: {
   input: {
     runCommand(command: string[]): Promise<void>
-    socialAnalysisProvider: { analyzeClip(clipPath: string): Promise<{ signals: RawSocialSignal[] }> }
+    socialAnalysisProvider: SocialAnalysisProvider
     maxParallelSocialUploads?: number
   }
   meetingPath: string
@@ -302,10 +303,9 @@ async function processSocialStage({
   transcript: SpeakerTranscript
   originalMediaPath: string
   isVideo: boolean
-  audioPath: string
   paths: ReturnType<typeof artifactPaths>
   setStage: (stage: string) => void
-  logStage: (stage: string, status: "started" | "completed" | "failed", details?: Record<string, unknown>) => Promise<void>
+  logStage: (stage: string, status: ProcessingStageStatus, details?: Record<string, unknown>) => Promise<void>
 }): Promise<{ signals: NormalizedSocialSignal[]; socialPartial: boolean }> {
   let signals: NormalizedSocialSignal[] = []
   let socialPartial = false
@@ -357,7 +357,6 @@ async function processSocialStage({
 }
 
 async function processTimelineStage({
-  input,
   from,
   meetingData,
   transcript,
@@ -366,14 +365,13 @@ async function processTimelineStage({
   setStage,
   logStage,
 }: {
-  input: { meetingPath: string }
   from: ProcessFromStage
   meetingData: { id: string }
   transcript: SpeakerTranscript
   signals: NormalizedSocialSignal[]
   paths: ReturnType<typeof artifactPaths>
   setStage: (stage: string) => void
-  logStage: (stage: string, status: "started" | "completed" | "failed", details?: Record<string, unknown>) => Promise<void>
+  logStage: (stage: string, status: ProcessingStageStatus, details?: Record<string, unknown>) => Promise<void>
 }) {
   let timeline = (await Bun.file(paths.timelinePath).json().catch(() => null)) as Awaited<ReturnType<typeof synthesizeTimeline>> | null
 
@@ -414,7 +412,7 @@ async function processNotesStage({
   timeline: Awaited<ReturnType<typeof synthesizeTimeline>>
   paths: ReturnType<typeof artifactPaths>
   setStage: (stage: string) => void
-  logStage: (stage: string, status: "started" | "completed" | "failed", details?: Record<string, unknown>) => Promise<void>
+  logStage: (stage: string, status: ProcessingStageStatus, details?: Record<string, unknown>) => Promise<void>
 }): Promise<void> {
   if (!shouldRunNotes(from, hasNotes)) {
     await logStage("generating_notes", "completed", { skipped: true })
@@ -481,7 +479,7 @@ async function processMemoryIndexStage({
   durationMs: number | undefined
   paths: ReturnType<typeof artifactPaths>
   setStage: (stage: string) => void
-  logStage: (stage: string, status: "started" | "completed" | "failed", details?: Record<string, unknown>) => Promise<void>
+  logStage: (stage: string, status: ProcessingStageStatus, details?: Record<string, unknown>) => Promise<void>
 }): Promise<void> {
   if (!input.memoryStore) return
 
@@ -545,11 +543,17 @@ function resolveMeetingMedia(meeting: { media?: MeetingMedia }): MeetingMedia {
   return meeting.media ?? { kind: "video", originalPath: "media/original.mp4" }
 }
 
-function mapSectionKind(kind: string): "decision" | "action_item" | "risk" | "open_question" | "summary" {
+type NotesSectionKind = "decision" | "action_item" | "risk" | "open_question" | "summary"
+
+function mapSectionKind(kind: string): NotesSectionKind {
   if (kind === "decisions") return "decision"
   if (kind === "action_items") return "action_item"
   if (kind === "risks") return "risk"
   if (kind === "open_questions") return "open_question"
   return "summary"
+}
+
+function resolveAudioPath(kind: MeetingMedia["kind"], originalMediaPath: string, extractedAudioPath: string): string {
+  return kind === "audio" ? originalMediaPath : extractedAudioPath
 }
 

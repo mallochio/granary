@@ -36,17 +36,16 @@ function groupSpeakerTurns(turns: SpeakerTurn[], mergeGapMs: number): SpeakerTur
   const groups: SpeakerTurn[][] = []
 
   for (const turn of turns) {
-    const current = groups[groups.length - 1]
-    const previous = current?.[current.length - 1]
+    const current = groups.at(-1)
+    const previous = current?.at(-1)
+    const canMerge = Boolean(current && previous && previous.speakerId === turn.speakerId && turn.startMs - previous.endMs <= mergeGapMs)
 
-    if (
-      previous?.speakerId === turn.speakerId &&
-      turn.startMs - previous.endMs <= mergeGapMs
-    ) {
-      current!.push(turn)
-    } else {
-      groups.push([turn])
+    if (canMerge) {
+      current.push(turn)
+      continue
     }
+
+    groups.push([turn])
   }
 
   return groups
@@ -58,7 +57,8 @@ function planClipsForGroup(
   resolved: ClipPlanningOptions,
 ): SpeakerVideoClipPlan[] {
   const first = group[0]
-  const last = group[group.length - 1]
+  const last = group.at(-1)
+  if (!first || !last) return []
 
   const padded = clampPaddedWindow(first.speakerId, first.startMs, last.endMs, allTurns, resolved.paddingMs)
   const chunks = splitByMaxDuration(padded.startMs, padded.endMs, resolved.maxClipDurationMs)

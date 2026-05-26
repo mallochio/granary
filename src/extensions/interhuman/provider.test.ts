@@ -12,14 +12,21 @@ describe("createInterhumanExtension", () => {
       apiKey: "test-key",
       fetch: async (url, init) => {
         requests.push({ url, init })
-        return new Response(JSON.stringify({ signals: [{ signal: "hesitation", timestamp_start_ms: 1000, timestamp_end_ms: 2000, probability: "high" }] }), { status: 200 })
+        return new Response(JSON.stringify({
+          signals: [{ type: "hesitation", start: 1, end: 2, probability: "high" }],
+          engagement_state: [{ start: 2, end: 3, state: "engaged" }],
+        }), { status: 200 })
       },
       readFile: async () => new Blob(["video"], { type: "video/mp4" }),
     }))
 
     const result = await registry.socialAnalysisProviders.get("interhuman")?.analyzeClip("clip.mp4")
 
+    expect(requests[0].url).toBe("https://api.interhuman.ai/v1/upload/analyze")
     expect(requests[0].init.headers.Authorization).toBe("Bearer test-key")
-    expect(result?.signals).toEqual([{ signal: "hesitation", startMs: 1000, endMs: 2000, probability: "high", rationale: undefined, modality: undefined }])
+    expect(result?.signals).toEqual([
+      { signal: "hesitation", startMs: 1000, endMs: 2000, probability: "high", rationale: undefined },
+      { signal: "engaged", startMs: 2000, endMs: 3000, probability: undefined, rationale: undefined, modality: "multimodal" },
+    ])
   })
 })

@@ -70,7 +70,7 @@ describe("processMeeting raw social persistence", () => {
     expect(lines.map((line) => JSON.parse(line).response.requestId)).toEqual(["raw-1", "raw-2"])
   })
 
-  test("writes valid JSONL objects with response.requestId", async () => {
+  test("writes valid JSONL objects with response metadata when present", async () => {
     tempDir = await mkdtemp(join(tmpdir(), `granary-raw-social-append-jsonl-${randomUUID()}-`))
     const meetingPath = join(tempDir, "m1")
     await mkdir(join(meetingPath, "media"), { recursive: true })
@@ -98,7 +98,7 @@ describe("processMeeting raw social persistence", () => {
       },
       socialAnalysisProvider: {
         async analyzeClip() {
-          return { requestId: crypto.randomUUID(), signals: [] }
+          return { requestId: randomUUID(), quality: { score: 80 }, raw: { source: "test" }, signals: [] }
         },
       },
       llmProvider: { async complete() { return { text: "Notes" } } },
@@ -110,9 +110,10 @@ describe("processMeeting raw social persistence", () => {
     expect(objects.length).toBeGreaterThan(0)
     for (const obj of objects) {
       expect(obj).toHaveProperty("response")
-      expect(obj.response).toHaveProperty("requestId")
       expect(typeof obj.response.requestId).toBe("string")
       expect(obj.response.requestId.length).toBeGreaterThan(0)
+      expect(obj.response.quality.score).toBe(80)
+      expect(obj.response.raw.source).toBe("test")
     }
   })
 })

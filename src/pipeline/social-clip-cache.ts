@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 
-import type { RawSocialSignal } from "../domain/social-signal"
+import type { SocialAnalysisResult } from "../extension-api/extension-registry"
 
 export async function hashClipFile(clipPath: string): Promise<string> {
   const file = Bun.file(clipPath)
@@ -13,8 +13,8 @@ export async function hashClipFile(clipPath: string): Promise<string> {
 export async function analyzeClipWithCache(input: {
   clipPath: string
   cacheDir: string
-  analyze: () => Promise<{ signals: RawSocialSignal[]; requestId?: string }>
-}): Promise<{ signals: RawSocialSignal[]; requestId?: string; cached: boolean }> {
+  analyze: () => Promise<SocialAnalysisResult>
+}): Promise<SocialAnalysisResult & { cached: boolean }> {
   await mkdir(input.cacheDir, { recursive: true })
 
   if (!(await Bun.file(input.clipPath).exists())) {
@@ -26,7 +26,7 @@ export async function analyzeClipWithCache(input: {
   const cachePath = join(input.cacheDir, `${hash}.json`)
 
   try {
-    const cached = await Bun.file(cachePath).json() as { signals: RawSocialSignal[]; requestId?: string }
+    const cached = await Bun.file(cachePath).json() as SocialAnalysisResult
     return { ...cached, cached: true }
   } catch {
     const response = await input.analyze()

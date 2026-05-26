@@ -20,6 +20,7 @@ describe("createBuiltInExtensions", () => {
 
     await registry.socialAnalysisProviders.get("interhuman")?.analyzeClip("clip.mp4")
 
+    expect(requests[0].url).toBe("https://api.interhuman.ai/v1/upload/analyze")
     expect(requests[0].init.headers.Authorization).toBe("Bearer key")
   })
 

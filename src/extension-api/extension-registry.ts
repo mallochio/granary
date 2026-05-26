@@ -2,8 +2,23 @@ import type { RawSocialSignal } from "../domain/social-signal"
 import type { SpeakerTranscript } from "../domain/transcript"
 import type { MeetingEventHandler, MeetingEventName, MeetingExporter } from "./meeting-events"
 
+export type SocialAnalysisResult = {
+  signals: RawSocialSignal[]
+  requestId?: string
+  quality?: {
+    score?: number
+    dimensions?: Record<string, number>
+    timeline?: Array<{
+      startMs: number
+      endMs: number
+      values: Record<string, number>
+    }>
+  }
+  raw?: unknown
+}
+
 export type SocialAnalysisProvider = {
-  analyzeClip(path: string): Promise<{ signals: RawSocialSignal[] }>
+  analyzeClip(path: string): Promise<SocialAnalysisResult>
 }
 
 export type TranscriptionProvider = {

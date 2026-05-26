@@ -2,7 +2,7 @@ import { appendFile, stat } from "node:fs/promises"
 import { join } from "node:path"
 
 import type { NormalizedSocialSignal } from "../domain/social-signal"
-import type { SocialAnalysisProvider } from "../extension-api/extension-registry"
+import type { SocialAnalysisProvider, SocialAnalysisResult } from "../extension-api/extension-registry"
 import { remapClipSignalsToMeeting } from "./remap-social-signals"
 import type { SpeakerVideoClipPlan } from "./segment-speaker-video"
 import { analyzeClipWithCache } from "./social-clip-cache"
@@ -79,7 +79,7 @@ async function analyzeClipWithRetry(
   provider: SocialAnalysisProvider,
   clipPath: string,
   retries = 3,
-): Promise<{ signals: import("../domain/social-signal").RawSocialSignal[] }> {
+): Promise<SocialAnalysisResult> {
   let lastError: unknown
   for (let attempt = 0; attempt < retries; attempt++) {
     try {
