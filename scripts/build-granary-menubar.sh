@@ -13,6 +13,9 @@ VERSION="$(cd "$ROOT" && bun -e 'console.log(require("./package.json").version)'
 
 mkdir -p "$APP/Contents/MacOS" "$RESOURCES"
 
+bash "$ROOT/scripts/build-app-icon.sh"
+cp "$DIST/AppIcon.icns" "$RESOURCES/AppIcon.icns"
+
 # 1. Build CLI binary
 echo "Building granary CLI binary ($ARCH)..."
 cd "$ROOT"
@@ -43,13 +46,18 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
   <key>CFBundleExecutable</key><string>GranaryMenubar</string>
   <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>LSUIElement</key><true/>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>NSMicrophoneUsageDescription</key><string>Granary records meeting audio for transcription.</string>
 </dict></plist>
 PLIST
 
-codesign --force --deep --sign - "$APP"
+if [[ -n "${APPLE_DEVELOPER_IDENTITY:-}" ]]; then
+  codesign --force --deep --options runtime --timestamp --sign "$APPLE_DEVELOPER_IDENTITY" "$APP"
+else
+  codesign --force --deep --sign - "$APP"
+fi
 
 echo "Built: $APP"
 ls -lh "$APP/Contents/Resources/granary"

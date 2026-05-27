@@ -14,6 +14,10 @@ bash "$ROOT/scripts/build-granary-menubar.sh" "$ARCH"
 # 2. Create DMG
 bash "$ROOT/scripts/make-granary-dmg.sh"
 
+if [[ -n "${APPLE_NOTARY_APPLE_ID:-}" ]]; then
+  bash "$ROOT/scripts/notarize-dmg.sh" "$ROOT/dist/Granary-$(cd "$ROOT" && bun -e 'console.log(require("./package.json").version)').dmg"
+fi
+
 echo ""
 echo "=== Release build complete ==="
 echo "App: $ROOT/dist/Granary.app"
