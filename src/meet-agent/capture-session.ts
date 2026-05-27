@@ -84,6 +84,7 @@ export async function startCaptureSession(
 
     child.on("error", (err) => {
       console.error(`Failed to start capture: ${err.message}`)
+      activeProcesses.delete(session.id)
     })
 
     child.on("exit", (code) => {
@@ -99,11 +100,32 @@ export async function stopCaptureSession(
   sessionId: string,
   input: { meetingPath: string; endedAt: string },
 ): Promise<{ capture: { title: string; startedAt: string; endedAt: string; outputPath: string } }> {
-  const session = activeSessions.get(sessionId)
-  if (!session) throw new Error(`capture session ${sessionId} not found`)
+  let session = activeSessions.get(sessionId)
+  if (!session) {
+    try {
+      const granaryHome = join(input.meetingPath, "..", "..")
+      const captureData = await Bun.file(join(granaryHome, "active-capture.json")).json() as {
+        title: string
+        startedAt: string
+      }
+      const hasMp4 = await Bun.file(join(input.meetingPath, "media", "capture.mp4")).exists()
+      const extension = hasMp4 ? "mp4" : "wav"
+      session = {
+        id: sessionId,
+        meetingId: sessionId.split("-").slice(0, 5).join("-"),
+        meetingPath: input.meetingPath,
+        title: captureData.title || "Meeting",
+        outputPath: join(input.meetingPath, "media", `capture.${extension}`),
+        includeVideo: hasMp4,
+        startedAt: captureData.startedAt || new Date().toISOString(),
+      }
+    } catch {
+      throw new Error(`capture session ${sessionId} not found and could not be recovered`)
+    }
+  }
 
   const child = activeProcesses.get(sessionId)
-  if (child) {
+  if (child && child.exitCode === null && child.signalCode === null) {
     await new Promise<void>((resolve) => {
       child.on("exit", () => resolve())
       
@@ -115,6 +137,8 @@ export async function stopCaptureSession(
       child.on("exit", () => clearTimeout(timer))
       child.kill("SIGINT")
     })
+    activeProcesses.delete(sessionId)
+  } else {
     activeProcesses.delete(sessionId)
   }
 

@@ -41,4 +41,53 @@ describe("capture session", () => {
     const meta = await Bun.file(join(meetingPath, "capture.json")).json() as { title: string }
     expect(meta.title).toBe("Standup")
   })
+
+  test("handles spawn error (missing ffmpeg) and resolves immediately on stop", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "granary-capture-err-"))
+    const meetingPath = join(tempDir, "m2")
+    await mkdir(join(meetingPath, "media"), { recursive: true })
+
+    const session = createCaptureSession({
+      meetingId: "m2",
+      meetingPath,
+      title: "Standup Error Test",
+      platform: process.platform,
+      includeVideo: false,
+    })
+
+    const originalPath = process.env.PATH
+    process.env.PATH = ""
+
+    try {
+      await startCaptureSession(session)
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      
+      const start = Date.now()
+      const result = await stopCaptureSession(session.id, { meetingPath, endedAt: "2026-01-01T00:00:00.000Z" })
+      const elapsed = Date.now() - start
+      
+      expect(elapsed).toBeLessThan(1000)
+      expect(result.capture.title).toBe("Standup Error Test")
+    } finally {
+      process.env.PATH = originalPath
+    }
+  })
+
+  test("recovers capture session from active-capture.json when missing from memory", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "granary-capture-recover-"))
+    const meetingPath = join(tempDir, "meetings", "m3")
+    await mkdir(join(meetingPath, "media"), { recursive: true })
+
+    const activeCapturePath = join(tempDir, "active-capture.json")
+    await Bun.write(activeCapturePath, JSON.stringify({
+      meetingId: "m3",
+      sessionId: "m3-12345",
+      title: "Recovered standup",
+      startedAt: "2026-01-01T00:00:00.000Z",
+    }))
+
+    const result = await stopCaptureSession("m3-12345", { meetingPath, endedAt: "2026-01-01T00:05:00.000Z" })
+    expect(result.capture.title).toBe("Recovered standup")
+    expect(result.capture.startedAt).toBe("2026-01-01T00:00:00.000Z")
+  })
 })

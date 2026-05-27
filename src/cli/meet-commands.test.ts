@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { runMeetCommand } from "./meet-commands"
+import { getActiveMeetSession } from "../meet-agent/active-meet-store"
 
 describe("meet commands", () => {
   let tempDir = ""
@@ -42,5 +43,32 @@ describe("meet commands", () => {
     })
     expect(stop.exitCode).toBe(0)
     expect(writes.some((line) => line.includes("Stopped capture"))).toBe(true)
+  })
+
+  test("stop handles finalization failure gracefully and clears active state", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "granary-meet-cli-fail-"))
+    const writes: string[] = []
+
+    const start = await runMeetCommand({
+      granaryHome: tempDir,
+      env: {},
+      args: ["meet", "start", "Standup"],
+      stdout: { write: (text) => { writes.push(text) } },
+      runCommand: async () => {},
+      platform: "linux",
+    })
+    expect(start.exitCode).toBe(0)
+
+    await expect(runMeetCommand({
+      granaryHome: tempDir,
+      env: {},
+      args: ["meet", "stop"],
+      stdout: { write: (text) => { writes.push(text) } },
+      runCommand: async () => {},
+      platform: "linux",
+      autoProcess: false,
+    })).rejects.toThrow("finalization failed")
+
+    expect(getActiveMeetSession()).toBeUndefined()
   })
 })

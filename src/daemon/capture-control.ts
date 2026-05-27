@@ -86,13 +86,28 @@ export async function stopMeetingCapture(input: {
   await stopCaptureSession(active.sessionId, { meetingPath, endedAt: new Date().toISOString() })
 
   const meeting = await Bun.file(join(meetingPath, "meeting.json")).json() as { media: { kind: "video" | "audio" } }
-  await finalizeCapturedMeeting({ meetingPath, mediaKind: meeting.media.kind })
-  await updateMeetingIndex(meetingPath, { status: "imported" })
+  
+  let finalizeError: Error | undefined
+  try {
+    await finalizeCapturedMeeting({ meetingPath, mediaKind: meeting.media.kind })
+  } catch (err) {
+    finalizeError = err instanceof Error ? err : new Error(String(err))
+  }
+
+  if (finalizeError) {
+    await updateMeetingIndex(meetingPath, {
+      status: "failed",
+      lastError: { message: `Capture finalization failed: ${finalizeError.message}`, stage: "processing" },
+    })
+  } else {
+    await updateMeetingIndex(meetingPath, { status: "imported" })
+  }
+
   clearActiveMeetSession()
   await clearActiveCapture(input.granaryHome)
 
-  const runCommand = input.runCommand ?? createShellCommandRunner()
-  if (input.autoProcess !== false) {
+  if (!finalizeError && input.autoProcess !== false) {
+    const runCommand = input.runCommand ?? createShellCommandRunner()
     const host = await loadExtensionHost(input.env, input.granaryHome)
     const config = await loadGranaryConfig(input.granaryHome)
     void runCli(["process", active.meetingId], {
@@ -105,6 +120,10 @@ export async function stopMeetingCapture(input: {
     }).catch((err) => {
       console.error(`Background processing failed for ${active.meetingId}:`, err)
     })
+  }
+
+  if (finalizeError) {
+    throw new Error(`Stopped recording but finalization failed: ${finalizeError.message}`)
   }
 
   return { meetingId: active.meetingId }

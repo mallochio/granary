@@ -1,4 +1,5 @@
 import { loadGranaryConfig } from "../config/granary-config"
+import { setActiveMeetSession } from "../meet-agent/active-meet-store"
 import { readActiveCapture } from "./active-capture-file"
 import { loadConferenceEvents } from "./agenda"
 import { startMeetingCapture, stopMeetingCapture } from "./capture-control"
@@ -18,6 +19,11 @@ export async function runGranaryDaemon(input: {
     env: input.env,
     shutdown,
   })
+
+  const active = await readActiveCapture(input.granaryHome)
+  if (active) {
+    setActiveMeetSession(active.meetingId, active.sessionId)
+  }
 
   await Bun.write(daemonPidPath(input.granaryHome), `${process.pid}\n`)
 

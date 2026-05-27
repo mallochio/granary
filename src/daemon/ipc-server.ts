@@ -24,6 +24,9 @@ export async function startIpcServer(host: DaemonHost): Promise<Server> {
   }
 
   const server = createServer((socket) => {
+    socket.on("error", (err) => {
+      console.error(`Socket connection error: ${err.message}`)
+    })
     let buffer = ""
     socket.on("data", (chunk) => {
       buffer += chunk.toString()
