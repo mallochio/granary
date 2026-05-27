@@ -43,12 +43,13 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
   <key>CFBundleExecutable</key><string>GranaryMenubar</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>LSUIElement</key><true/>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>NSMicrophoneUsageDescription</key><string>Granary records meeting audio for transcription.</string>
 </dict></plist>
 PLIST
+
+codesign --force --deep --sign - "$APP"
 
 echo "Built: $APP"
 ls -lh "$APP/Contents/Resources/granary"
