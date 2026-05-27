@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build GranaryMenubar.app with embedded CLI binary.
+# Build Granary.app with embedded CLI binary.
 # Usage: bash scripts/build-granary-menubar.sh [arm64|x64]
 set -euo pipefail
 

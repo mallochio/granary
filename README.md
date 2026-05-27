@@ -6,17 +6,17 @@ Built with Bun, TypeScript, SQLite, and OpenTUI. Data stays under `GRANARY_HOME`
 
 ## Install
 
-**One-liner** (macOS: DMG + menubar app; Linux: CLI binary):
+**One-liner** (macOS):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/mallochio/granary/main/scripts/install.sh | bash
 ```
 
-macOS: Downloads `Granary.dmg`, installs `Granary.app` to `/Applications`. First launch auto-installs `granary` CLI to `~/.local/bin`.
+Downloads `Granary.dmg`, installs `Granary.app` to `/Applications`, and on first launch auto-installs `granary` CLI to `~/.local/bin`.
 
-Linux: Installs CLI binary to `~/.local/bin`.
+The DMG includes a green drag-to-Applications background, and the menubar uses a custom wheat icon.
 
-Options: `bash -s -- --help`, `--with-daemon`, `--install-ffmpeg`. Pin a version: `GRANARY_VERSION=v0.2.0`.
+Options: `bash -s -- --help`, `--with-daemon`, `--install-ffmpeg`. Pin a version: `GRANARY_VERSION=v0.2.1`.
 
 **After install** (calendar + daemon):
 
@@ -38,7 +38,7 @@ granary version
 Download from [GitHub Releases](https://github.com/mallochio/granary/releases):
 
 - **macOS**: Open `Granary-*.dmg`, drag `Granary.app` to Applications. CLI installs on first launch.
-- **Linux**: Extract `granary-linux-x64.tar.gz` to `~/.local/bin/granary`.
+- **Linux / other platforms**: use the source install path for now.
 
 While recording, use the **system microphone indicator**. Stop from the menubar or `granary stop`.
 

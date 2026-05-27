@@ -145,11 +145,7 @@ func openChat() {
     let script = """
     tell application "Terminal"
       activate
-      if (count of windows) is 0 then
-        do script "granary chat --tui" in window 1
-      else
-        do script "granary chat --tui" in window 1
-      end if
+      do script "granary chat --tui"
     end tell
     """
     if let appleScript = NSAppleScript(source: script) {
@@ -158,18 +154,53 @@ func openChat() {
     }
 }
 
+func wheatIcon() -> NSImage {
+    let size = NSSize(width: 18, height: 18)
+    let image = NSImage(size: size)
+    image.lockFocus()
+
+    let stroke = NSBezierPath()
+    stroke.lineWidth = 1.6
+    stroke.lineCapStyle = .round
+    stroke.move(to: NSPoint(x: 8.5, y: 2.5))
+    stroke.line(to: NSPoint(x: 9.7, y: 15.5))
+    NSColor.labelColor.setStroke()
+    stroke.stroke()
+
+    func grain(_ x: CGFloat, _ y: CGFloat, _ angle: CGFloat) {
+        let path = NSBezierPath(roundedRect: NSRect(x: x, y: y, width: 3.0, height: 1.9), xRadius: 1.0, yRadius: 1.0)
+        var transform = AffineTransform()
+        transform.translate(x: x + 1.5, y: y + 0.95)
+        transform.rotate(byDegrees: angle)
+        transform.translate(x: -(x + 1.5), y: -(y + 0.95))
+        path.transform(using: transform)
+        path.fill()
+    }
+
+    NSColor.labelColor.setFill()
+    grain(9.8, 4.0, 34)
+    grain(10.3, 6.4, 28)
+    grain(10.6, 8.9, 22)
+    grain(10.5, 11.4, 16)
+    grain(5.5, 4.8, -34)
+    grain(5.1, 7.2, -28)
+    grain(4.8, 9.7, -22)
+    grain(4.9, 12.0, -16)
+
+    image.unlockFocus()
+    image.isTemplate = true
+    return image
+}
+
 final class MenubarController: NSObject {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private var timer: Timer?
 
     func start() {
         if let button = statusItem.button {
-            if let icon = NSImage(systemSymbolName: "mic.fill", accessibilityDescription: "Granary") {
-                icon.isTemplate = true
-                button.image = icon
-            } else {
-                button.title = "G"
-            }
+            button.image = wheatIcon()
+            button.imagePosition = .imageOnly
+            button.title = ""
         }
         rebuildMenu()
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in

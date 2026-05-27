@@ -1,4 +1,4 @@
-name: Release Granary TS DMG
+name: Release Granary DMG
 
 on:
   release:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version tag without v prefix, e.g. 0.2.0
+        description: Version tag without v prefix, e.g. 0.2.1
         required: true
 
 jobs:
@@ -16,30 +16,20 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-
       - uses: oven-sh/setup-bun@v1
-
       - name: Install
         run: bun install --frozen-lockfile
-
       - name: Test
         run: bun run test:coverage
-
-      - name: Build binaries
-        run: |
-          chmod +x scripts/build-granary-binary.sh scripts/build-granary-app.sh scripts/make-granary-dmg.sh
-          ./scripts/build-granary-binary.sh dist
-          ./scripts/build-granary-app.sh arm64
-          ./scripts/make-granary-dmg.sh
-
+      - name: Build DMG
+        run: bash scripts/build-release.sh arm64
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Granary-ts-dmg
-          path: dist/Granary-ts.dmg
-
+          name: Granary-dmg
+          path: dist/Granary-*.dmg
       - name: Attach to release
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" dist/Granary-ts.dmg --clobber
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/Granary-*.dmg --clobber

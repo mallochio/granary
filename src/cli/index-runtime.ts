@@ -8,10 +8,15 @@ export function buildCliRuntime(input: {
   runCli(args: string[], options: { granaryHome: string }): Promise<{ exitCode: number }>
   openText?: CliHandler
   openTui?: CliHandler
+  help?: CliHandler
   handlers?: CliHandlers
 }) {
   return {
     async run(args: string[]): Promise<{ exitCode: number }> {
+      if (args.length === 1 && ["help", "--help", "-h"].includes(args[0])) {
+        return input.help ? input.help(args) : { exitCode: 0 }
+      }
+
       const route = resolveCliRoute(args)
       if (route.kind === "unknown") return { exitCode: 1 }
 

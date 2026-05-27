@@ -4,26 +4,31 @@ All notable changes are documented here. Version numbers follow [package.json](p
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-05-27
+
 ### Added
 
 - **`scripts/install.sh`**: one-liner install from GitHub Releases (`curl … | bash`); macOS DMG + auto-install CLI, Linux CLI; checksum verification; optional `--with-daemon` and `--install-ffmpeg`
 - **`scripts/install-local.sh`**: developer install — symlinks `granary` CLI to `~/.local/bin`
 - **`scripts/build-release.sh`**: unified build — menubar + embedded CLI + DMG
+- Styled DMG background with drag-to-Applications guidance
+- Top-level `granary --help` / `granary -h` / `granary help`
 
 ### Changed
 
 - **DMG-first distribution**: `Granary.app` is the primary artifact; CLI binary embedded in app bundle Resources
-- **Menubar icon**: `mic.fill` SF Symbol (template image) replaces text title
+- **Menubar icon**: custom wheat glyph replaces text title
 - **Auto-install CLI**: menubar app installs `granary` to `~/.local/bin` on first launch
 - `install.sh` downloads DMG on macOS (no longer needs separate CLI + menubar archives)
-- `release.yml` publishes DMG + Linux binary
+- `release.yml` publishes the DMG release artifact
+- Daemon creates `GRANARY_HOME` before binding `granary.sock`
 
 ### Removed
 
 - Redundant CI workflow `test.yml` (covered by `ci.yml`)
 - Dead code: legacy `parse-cli`, plain TUI stack (`opentui-surface`, `render-meeting`, etc.), superseded `pipeline/chat*`, `load-external-extensions`, `recording/` module, unused provider stubs, `rich-opentui-mount`, `docs-check`
 
-### Changed
+### Internal
 
 - Internal refactor: unified CLI runtime (`buildGranaryRuntime` only); deleted duplicate `build-runtime.ts`
 - Table-driven CLI routing via `command-routes.ts`
@@ -31,9 +36,7 @@ All notable changes are documented here. Version numbers follow [package.json](p
 - TUI session effects consolidated in `session-effects.ts`
 - Memory search CLI output resolves meeting titles via `format-memory-search.ts`
 - Shared `parseTimestampMs` utility for media timestamp parsing
-- Test count: 209 (up from 189); coverage ~86%
-
-No user-facing CLI behavior changes.
+- Test count: 189; coverage ~85%
 
 ## [0.2.0] - 2026-05-23
 

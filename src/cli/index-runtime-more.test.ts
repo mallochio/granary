@@ -108,6 +108,22 @@ describe("buildCliRuntime", () => {
     expect(calls).toEqual(["daemon", "skip", "snooze"])
   })
 
+  test("dispatches top-level help", async () => {
+    const calls: string[] = []
+    const runtime = buildCliRuntime({
+      granaryHome: "/tmp/granary",
+      runCli: async () => ({ exitCode: 0 }),
+      help: async () => {
+        calls.push("help")
+        return { exitCode: 0 }
+      },
+    })
+    expect(await runtime.run(["--help"])).toEqual({ exitCode: 0 })
+    expect(await runtime.run(["-h"])).toEqual({ exitCode: 0 })
+    expect(await runtime.run(["help"])).toEqual({ exitCode: 0 })
+    expect(calls).toEqual(["help", "help", "help"])
+  })
+
   test("returns exit code 1 for unknown commands", async () => {
     const runtime = buildCliRuntime({
       granaryHome: "/tmp/granary",

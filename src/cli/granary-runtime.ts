@@ -139,6 +139,10 @@ export function buildGranaryRuntime(input: {
     granaryHome: input.granaryHome,
     openText,
     openTui: runInteractiveTui,
+    help: async () => {
+      input.stdout.write(`${topLevelHelpText()}\n`)
+      return { exitCode: 0 }
+    },
     async runCli(args, options) {
       const extensionHost = await loadExtensionHost(input.env, input.granaryHome)
       const parsed = parseProcessArgs(args)
@@ -333,5 +337,46 @@ function resolveInitialScope(positionalValue: string | undefined): "all" | "meet
   if (positionalValue === "--all") return "all"
   if (positionalValue) return "meeting"
   return "all"
+}
+
+function topLevelHelpText(): string {
+  return [
+    "Granary — local-first meeting intelligence",
+    "",
+    "Usage:",
+    "  granary                    Show daemon status",
+    "  granary --help             Show this help",
+    "",
+    "Core commands:",
+    "  status                     Daemon + recording status",
+    "  daemon run|install|uninstall|stop",
+    "  record [title]             Start ad hoc recording via daemon",
+    "  stop                       Stop active recording",
+    "  skip <event-id>            Skip calendar event",
+    "  snooze <event-id> [mins]   Snooze calendar event",
+    "",
+    "Library:",
+    "  import <path> [title]      Import media",
+    "  process <id> [--demo]      Process meeting",
+    "  list                       List meetings",
+    "  delete <id>                Delete meeting",
+    "  export <id> <output.md>    Export markdown bundle",
+    "  logs <id>                  Show processing log",
+    "",
+    "Chat + memory:",
+    "  chat --tui                 Open chat UI",
+    "  chat <id> <query>          Ask about one meeting",
+    "  chat --all <query>         Ask across meetings",
+    "  memory search <query>      Search indexed memory",
+    "",
+    "Other:",
+    "  doctor                     Check dependencies/providers",
+    "  version                    Print version",
+    "  browse | open [id]         Legacy meeting UI",
+    "  config get|set ...         Read/write config",
+    "  meet ...                   Meet capture helpers",
+    "  import-ics ...             Import calendar event",
+    "  open-media ...             Open meeting media",
+  ].join("\n")
 }
 

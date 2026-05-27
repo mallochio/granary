@@ -3,14 +3,14 @@
 #
 # macOS: Downloads DMG, installs Granary.app to /Applications.
 #        First launch auto-installs `granary` CLI to ~/.local/bin.
-# Linux: Downloads CLI binary to ~/.local/bin.
+# Linux: local/dev artifact install only for now.
 #
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/mallochio/granary/main/scripts/install.sh | bash
 #   bash scripts/install.sh [--help] [--with-daemon] [--install-ffmpeg]
 #
 # Environment:
-#   GRANARY_VERSION=v0.2.0     Pin release tag (default: latest)
+#   GRANARY_VERSION=v0.2.1     Pin release tag (default: latest)
 #   GRANARY_INSTALL_DIR=...     Install directory (default: ~/.local/bin)
 #   GRANARY_INSTALL_FROM_DIR=dist   Use local artifacts (CI); skip GitHub download
 #
@@ -23,7 +23,7 @@ INSTALL_FFMPEG=0
 
 usage() {
   cat <<EOF
-Install Granary (macOS: DMG + menubar app; Linux: CLI binary).
+Install Granary (macOS: DMG + menubar app).
 
 Usage:
   curl -fsSL https://raw.githubusercontent.com/${REPO}/main/scripts/install.sh | bash
@@ -35,7 +35,7 @@ Options:
   --help             Show this help
 
 Environment:
-  GRANARY_VERSION=v0.2.0       Pin release tag instead of latest
+  GRANARY_VERSION=v0.2.1       Pin release tag instead of latest
   GRANARY_INSTALL_DIR=PATH     Install directory for CLI (default: ~/.local/bin)
   GRANARY_INSTALL_FROM_DIR=dir Use local release artifacts (CI)
 EOF
@@ -225,13 +225,8 @@ else
     verify_checksum "${WORKDIR}/checksums.txt" "${WORKDIR}/${DMG_NAME}"
     install_dmg "${WORKDIR}/${DMG_NAME}"
   else
-    BINARY_NAME="granary-linux-x64.tar.gz"
-    download_file "${BASE_URL}/${BINARY_NAME}" "${WORKDIR}/${BINARY_NAME}"
-    verify_checksum "${WORKDIR}/checksums.txt" "${WORKDIR}/${BINARY_NAME}"
-    tmp="$(mktemp -d)"
-    tar -xzf "${WORKDIR}/${BINARY_NAME}" -C "$tmp"
-    install_linux_binary "${tmp}/granary-linux-x64"
-    rm -rf "$tmp"
+    echo "Linux release installer not published yet. Use the source install path for now." >&2
+    exit 1
   fi
 fi
 

@@ -1,6 +1,6 @@
 # Granary — Project specification
 
-**Version:** 0.2.0 (spec revision 2026-05-27)
+**Version:** 0.2.1 (spec revision 2026-05-27)
 **Canonical doc:** This file is the only document under `docs/`. It is written for a context-wiped LLM or a new human contributor.
 
 ---
@@ -73,12 +73,12 @@ Product metaphor: “supercharged Granola” — calendar-aware capture, timelin
     meet-agent/           # Calendar source, capture session, conference-link detection
     recording/            # ffmpeg recording provider
     utils/                # ffprobe runner, shared utilities
-  macos/GranaryMenubar/   # Swift menubar app with embedded CLI binary, mic.fill icon
+  macos/GranaryMenubar/   # Swift menubar app with embedded CLI binary, wheat icon
   examples/               # Sample extensions (noop-stt, notion)
   scripts/                # install.sh, install-local.sh, build-release.sh, DMG/menubar build
   docs/                   # PROJECT_SPEC.md only
   legacy/                 # Historical Swift app (read-only reference)
-  .github/workflows/      # ci.yml, release.yml (DMG + Linux binary)
+  .github/workflows/      # ci.yml, release.yml (DMG release)
 ```
 
 **Entry point:** `src/cli/index.ts` (`package.json` → `bin.granary`).
@@ -294,7 +294,7 @@ The background daemon (`src/daemon/run-daemon.ts`) polls a Google Calendar priva
 | `on` | Daemon auto-starts recording when a conference event enters the lead window |
 | `off` | Daemon polls calendar only; no capture or prompts |
 
-**GranaryMenubar.app** (`macos/GranaryMenubar/main.swift`): Minimal macOS menubar with `mic.fill` SF Symbol icon. Polls daemon IPC every 30s for agenda. Shows upcoming meetings with Record/Skip/Snooze per event, Stop, Ad hoc record, Open chat (launches `granary chat --tui` in Terminal), and Quit (sends `shutdown` IPC, terminates app). On first launch, auto-installs the `granary` CLI binary to `~/.local/bin` from the embedded resource. Build via `bun run build:menubar`.
+**Granary.app** (`macos/GranaryMenubar/main.swift`): Minimal macOS menubar with a custom wheat icon. Polls daemon IPC every 30s for agenda. Shows upcoming meetings with Record/Skip/Snooze per event, Stop, Ad hoc record, Open chat (launches `granary chat --tui` in Terminal), and Quit (sends `shutdown` IPC, terminates app). On first launch, auto-installs the `granary` CLI binary to `~/.local/bin` from the embedded resource. DMG includes a styled drag-to-Applications background. Build via `bun run build:menubar` or `bun run build:dmg`. 
 
 **Capture lifecycle:** `startMeetingCapture` creates meeting directory, starts ffmpeg recording session, writes `active-capture.json`. `stopMeetingCapture` stops recording, finalizes media, auto-runs pipeline. Daemon auto-stops capture when event end time is reached.
 
@@ -391,14 +391,14 @@ Template: repo root `.env.example`.
 
 Download `Granary-*.dmg` from [GitHub Releases](https://github.com/mallochio/granary/releases), open it, drag **Granary.app** to Applications. First launch auto-installs `granary` CLI to `~/.local/bin`.
 
-**One-liner (macOS/Linux):**
+**One-liner (macOS):**
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/mallochio/granary/main/scripts/install.sh | bash
 ```
 
 macOS: downloads DMG, installs app, CLI auto-installed on first launch.
-Linux: installs CLI binary to `~/.local/bin`.
+Linux: source install only for now.
 
 See [`scripts/install.sh`](../scripts/install.sh) for flags (`--with-daemon`, `--install-ffmpeg`, `GRANARY_VERSION`, local `GRANARY_INSTALL_FROM_DIR` for CI).
 
@@ -418,7 +418,7 @@ bun run build:dmg           # build Granary.app + DMG (macOS)
 
 **Stack:** Bun 1.x, TypeScript 5.x, `@opentui/core`, Biome linter, ffmpeg/ffprobe on PATH for real media.
 
-**CI:** `.github/workflows/ci.yml` (lint, test, coverage, menubar compile check on macOS), `.github/workflows/release.yml` (tag `v*` → DMG + Linux binary).
+**CI:** `.github/workflows/ci.yml` (lint, test, coverage, menubar compile check on macOS), `.github/workflows/release.yml` (tag `v*` → DMG release).
 
 ---
 
@@ -533,7 +533,7 @@ No automatic cloud backup of `memory.db` or meeting folders.
 | Daemon module: calendar polling, auto-stop at event end | Done |
 | IPC server: agenda, record, skip, stop, shutdown ops | Done |
 | Capture control: start/stop ffmpeg + auto-process | Done |
-| GranaryMenubar.app: NSStatusItem menu, Unix socket IPC client | Done |
+| Granary.app: NSStatusItem menu, Unix socket IPC client, embedded CLI installer | Done |
 | `granary chat --tui`: on-demand OpenTUI chat REPL | Done |
 | `granary status` (default), `record`, `stop`, `skip` CLI commands | Done |
 | Conference-link detection in calendar ICS | Done |

@@ -74,6 +74,19 @@ describe("buildGranaryRuntime CLI", () => {
     expect(output).toMatch(/granary \d+\.\d+\.\d+/)
   })
 
+  test("--help prints top-level help", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "granary-help-"))
+    const runtime = buildGranaryRuntime({
+      granaryHome: tempDir,
+      env: {},
+      stdout: { write(text) { output += text } },
+    })
+    const result = await runtime.run(["--help"])
+    expect(result.exitCode).toBe(0)
+    expect(output).toContain("Usage:")
+    expect(output).toContain("chat --tui")
+  })
+
   test("chat --all uses demo LLM", async () => {
     tempDir = await mkdtemp(join(tmpdir(), "granary-chat-"))
     const runtime = buildGranaryRuntime({

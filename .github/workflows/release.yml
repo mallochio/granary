@@ -26,32 +26,26 @@ jobs:
       - name: Build DMG (menubar + embedded CLI)
         run: bash scripts/build-release.sh arm64
 
-      - name: Build Linux CLI binary
-        run: |
-          mkdir -p dist
-          bun build --compile --minify --target=bun-linux-x64 src/cli/index.ts --outfile dist/granary-linux-x64
-
-      - name: Package Linux artifact
+      - name: Package checksums
         run: |
           cd dist
-          tar -czvf granary-linux-x64.tar.gz granary-linux-x64
-          shasum -a 256 Granary-*.dmg granary-linux-x64.tar.gz > checksums.txt
+          shasum -a 256 Granary-*.dmg > checksums.txt
 
       - name: Smoke test install script
         run: |
           shellcheck scripts/install.sh
           GRANARY_INSTALL_FROM_DIR=dist \
-          GRANARY_INSTALL_DIR="$RUNNER_TEMP/granary-bin" \
           GITHUB_REF_NAME="${GITHUB_REF#refs/tags/}" \
-          bash scripts/install.sh --cli-only
-          "$RUNNER_TEMP/granary-bin/granary" version
+          bash scripts/install.sh
+          sleep 3
+          test -x "$HOME/.local/bin/granary"
+          "$HOME/.local/bin/granary" version
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v1
         with:
           files: |
             dist/Granary-*.dmg
-            dist/granary-linux-x64.tar.gz
             dist/checksums.txt
           generate_release_notes: true
         env:
