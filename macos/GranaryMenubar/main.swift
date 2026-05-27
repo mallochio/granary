@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 struct IpcRequest: Codable {
@@ -100,6 +101,46 @@ func formatStartsIn(_ ms: Int) -> String {
     return "in \(minutes / 60)h"
 }
 
+func installCLIIfNeeded() {
+    let fm = FileManager.default
+    let binDir = fm.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin")
+    let binPath = binDir.appendingPathComponent("granary")
+
+    // Already installed
+    if fm.fileExists(atPath: binPath.path) { return }
+
+    // Find embedded binary in app bundle
+    guard let resourcePath = Bundle.main.resourcePath else { return }
+    let embeddedBinary = (resourcePath as NSString).appendingPathComponent("granary")
+    guard fm.fileExists(atPath: embeddedBinary) else { return }
+
+    // Create ~/.local/bin
+    try? fm.createDirectory(at: binDir, withIntermediateDirectories: true)
+
+    // Copy binary
+    do {
+        try fm.copyItem(atPath: embeddedBinary, toPath: binPath.path)
+        // Make executable
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binPath.path)
+    } catch {
+        // Silent fail — user can install manually
+        return
+    }
+
+    // Ensure ~/.local/bin is in PATH via shell rc
+    let pathLine = "export PATH=\"$HOME/.local/bin:$PATH\""
+    for rcFile in [".zshrc", ".bash_profile"] {
+        let rcPath = fm.homeDirectoryForCurrentUser.appendingPathComponent(rcFile).path
+        guard fm.fileExists(atPath: rcPath) else { continue }
+        if let contents = try? String(contentsOfFile: rcPath, encoding: .utf8), contents.contains(".local/bin") { continue }
+        if let handle = FileHandle(forWritingAtPath: rcPath) {
+            handle.seekToEndOfFile()
+            handle.write("\n# Added by Granary\n\(pathLine)\n".data(using: .utf8) ?? Data())
+            handle.closeFile()
+        }
+    }
+}
+
 func openChat() {
     let script = """
     tell application "Terminal"
@@ -119,7 +160,12 @@ final class MenubarController: NSObject {
 
     func start() {
         if let button = statusItem.button {
-            button.title = "Granary"
+            if let icon = NSImage(systemSymbolName: "mic.fill", accessibilityDescription: "Granary") {
+                icon.isTemplate = true
+                button.image = icon
+            } else {
+                button.title = "G"
+            }
         }
         rebuildMenu()
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
@@ -219,6 +265,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        installCLIIfNeeded()
         controller.start()
     }
 }

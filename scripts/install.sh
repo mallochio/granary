@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # Install Granary from GitHub Releases (or local dist/ for CI).
 #
+# macOS: Downloads DMG, installs Granary.app to /Applications.
+#        First launch auto-installs `granary` CLI to ~/.local/bin.
+# Linux: Downloads CLI binary to ~/.local/bin.
+#
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/mallochio/granary/main/scripts/install.sh | bash
-#   bash scripts/install.sh [--help] [--cli-only] [--with-daemon] [--install-ffmpeg]
+#   bash scripts/install.sh [--help] [--with-daemon] [--install-ffmpeg]
 #
 # Environment:
 #   GRANARY_VERSION=v0.2.0     Pin release tag (default: latest)
@@ -14,34 +18,31 @@ set -euo pipefail
 
 REPO="mallochio/granary"
 INSTALL_DIR="${GRANARY_INSTALL_DIR:-$HOME/.local/bin}"
-CLI_ONLY=0
 WITH_DAEMON=0
 INSTALL_FFMPEG=0
 
 usage() {
   cat <<EOF
-Install Granary CLI (and macOS menubar app by default).
+Install Granary (macOS: DMG + menubar app; Linux: CLI binary).
 
 Usage:
   curl -fsSL https://raw.githubusercontent.com/${REPO}/main/scripts/install.sh | bash
   bash scripts/install.sh [options]
 
 Options:
-  --cli-only         Skip GranaryMenubar.app (macOS only)
   --with-daemon      Run "granary daemon install" after install (macOS)
   --install-ffmpeg   Run "brew install ffmpeg" when brew exists and ffmpeg is missing
   --help             Show this help
 
 Environment:
   GRANARY_VERSION=v0.2.0       Pin release tag instead of latest
-  GRANARY_INSTALL_DIR=PATH     Install directory (default: ~/.local/bin)
+  GRANARY_INSTALL_DIR=PATH     Install directory for CLI (default: ~/.local/bin)
   GRANARY_INSTALL_FROM_DIR=dir Use local release artifacts (CI)
 EOF
 }
 
 for arg in "$@"; do
   case "$arg" in
-    --cli-only) CLI_ONLY=1 ;;
     --with-daemon) WITH_DAEMON=1 ;;
     --install-ffmpeg) INSTALL_FFMPEG=1 ;;
     --help|-h) usage; exit 0 ;;
@@ -63,17 +64,14 @@ detect_platform() {
   os="$(uname -s)"
   arch="$(uname -m)"
   case "${os}:${arch}" in
-    Darwin:arm64) BINARY_ARCHIVE="granary-macos-arm64.tar.gz" ;;
-    Darwin:x86_64) BINARY_ARCHIVE="granary-macos-x64.tar.gz" ;;
-    Linux:x86_64) BINARY_ARCHIVE="granary-linux-x64.tar.gz" ;;
+    Darwin:*) IS_MACOS=1; ARCH="$arch" ;;
+    Linux:x86_64) IS_MACOS=0; ARCH="x64" ;;
     *)
       echo "Unsupported platform: ${os} ${arch}" >&2
       echo "Supported: macOS arm64/x64, Linux x64" >&2
       exit 1
       ;;
   esac
-  IS_MACOS=0
-  [[ "$os" == "Darwin" ]] && IS_MACOS=1
 }
 
 resolve_version() {
@@ -104,55 +102,51 @@ download_file() {
 }
 
 verify_checksum() {
-  local checksums_file="$1" archive_path="$2"
-  local archive_name line expected actual
-  archive_name="$(basename "$archive_path")"
-  line="$(grep " ${archive_name}$" "$checksums_file" || true)"
+  local checksums_file="$1" file_path="$2"
+  local file_name line expected actual
+  file_name="$(basename "$file_path")"
+  line="$(grep " ${file_name}$" "$checksums_file" || true)"
   if [[ -z "$line" ]]; then
-    echo "Checksum entry not found for ${archive_name}" >&2
+    echo "Checksum entry not found for ${file_name}" >&2
     exit 1
   fi
   expected="${line%% *}"
   if command -v shasum >/dev/null 2>&1; then
-    actual="$(shasum -a 256 "$archive_path" | awk '{print $1}')"
+    actual="$(shasum -a 256 "$file_path" | awk '{print $1}')"
   else
-    actual="$(sha256sum "$archive_path" | awk '{print $1}')"
+    actual="$(sha256sum "$file_path" | awk '{print $1}')"
   fi
   if [[ "$expected" != "$actual" ]]; then
-    echo "Checksum mismatch for ${archive_name}" >&2
+    echo "Checksum mismatch for ${file_name}" >&2
     exit 1
   fi
 }
 
-install_binary_from_archive() {
-  local archive_path="$1" tmp
-  tmp="$(mktemp -d)"
-  tar -xzf "$archive_path" -C "$tmp"
-  local bin_name="${BINARY_ARCHIVE%.tar.gz}"
+install_dmg() {
+  local dmg_path="$1"
+  local mount_point
+  mount_point="$(mktemp -d)"
+
+  echo "Mounting DMG..."
+  hdiutil attach "$dmg_path" -mountpoint "$mount_point" -nobrowse -quiet
+
+  echo "Installing Granary.app to /Applications..."
+  cp -R "$mount_point/Granary.app" /Applications/
+
+  hdiutil detach "$mount_point" -quiet 2>/dev/null || true
+  rm -rf "$mount_point"
+
+  # Launch app — it will auto-install CLI to ~/.local/bin on first run
+  open -a Granary 2>/dev/null || true
+  sleep 2
+
+  echo "Installed Granary.app → /Applications/Granary.app"
+}
+
+install_linux_binary() {
+  local binary_path="$1"
   mkdir -p "$INSTALL_DIR"
-  install -m 755 "${tmp}/${bin_name}" "${INSTALL_DIR}/granary"
-  rm -rf "$tmp"
-}
-
-install_binary_direct() {
-  local bin_path="$1"
-  mkdir -p "$INSTALL_DIR"
-  install -m 755 "$bin_path" "${INSTALL_DIR}/granary"
-}
-
-install_menubar_from_archive() {
-  local archive_path="$1" tmp
-  tmp="$(mktemp -d)"
-  tar -xzf "$archive_path" -C "$tmp"
-  rm -rf "/Applications/GranaryMenubar.app"
-  mv "${tmp}/GranaryMenubar.app" "/Applications/GranaryMenubar.app"
-  rm -rf "$tmp"
-}
-
-install_menubar_direct() {
-  local app_path="$1"
-  rm -rf "/Applications/GranaryMenubar.app"
-  cp -R "$app_path" "/Applications/GranaryMenubar.app"
+  install -m 755 "$binary_path" "${INSTALL_DIR}/granary"
 }
 
 ensure_path() {
@@ -192,81 +186,70 @@ maybe_install_ffmpeg() {
 }
 
 detect_platform
-
 TAG="$(resolve_version)"
 WORKDIR="$(mktemp -d)"
 trap 'rm -rf "$WORKDIR"' EXIT
 
 if [[ -n "${GRANARY_INSTALL_FROM_DIR:-}" ]]; then
+  # Local install (CI)
   LOCAL_DIR="${GRANARY_INSTALL_FROM_DIR}"
   if [[ ! -d "$LOCAL_DIR" ]]; then
     echo "GRANARY_INSTALL_FROM_DIR is not a directory: ${LOCAL_DIR}" >&2
     exit 1
   fi
-  CHECKSUMS="${LOCAL_DIR}/checksums.txt"
-  if [[ -f "${LOCAL_DIR}/${BINARY_ARCHIVE}" ]]; then
-    cp "${LOCAL_DIR}/${BINARY_ARCHIVE}" "${WORKDIR}/${BINARY_ARCHIVE}"
-    if [[ -f "$CHECKSUMS" ]]; then
-      verify_checksum "$CHECKSUMS" "${WORKDIR}/${BINARY_ARCHIVE}"
-    fi
-    install_binary_from_archive "${WORKDIR}/${BINARY_ARCHIVE}"
-  elif [[ -f "${LOCAL_DIR}/${BINARY_ARCHIVE%.tar.gz}" ]]; then
-    install_binary_direct "${LOCAL_DIR}/${BINARY_ARCHIVE%.tar.gz}"
-  else
-    echo "Local binary not found: ${LOCAL_DIR}/${BINARY_ARCHIVE}" >&2
-    exit 1
-  fi
-  if [[ "$IS_MACOS" -eq 1 && "$CLI_ONLY" -eq 0 ]]; then
-    if [[ -f "${LOCAL_DIR}/GranaryMenubar-macos.tar.gz" ]]; then
-      cp "${LOCAL_DIR}/GranaryMenubar-macos.tar.gz" "${WORKDIR}/GranaryMenubar-macos.tar.gz"
-      if [[ -f "$CHECKSUMS" ]]; then
-        verify_checksum "$CHECKSUMS" "${WORKDIR}/GranaryMenubar-macos.tar.gz"
-      fi
-      install_menubar_from_archive "${WORKDIR}/GranaryMenubar-macos.tar.gz"
-    elif [[ -d "${LOCAL_DIR}/GranaryMenubar.app" ]]; then
-      install_menubar_direct "${LOCAL_DIR}/GranaryMenubar.app"
+
+  if [[ "$IS_MACOS" -eq 1 ]]; then
+    # Find DMG in local dir
+    DMG_FILE="$(ls "$LOCAL_DIR"/Granary-*.dmg 2>/dev/null | head -1)"
+    if [[ -n "$DMG_FILE" ]]; then
+      install_dmg "$DMG_FILE"
     else
-      echo "Local menubar not found in ${LOCAL_DIR}" >&2
-      exit 1
+      echo "No DMG found in ${LOCAL_DIR}, falling back to CLI-only" >&2
+      BINARY_FILE="$LOCAL_DIR/granary-darwin-${ARCH}"
+      [[ -f "$BINARY_FILE" ]] || { echo "Binary not found: $BINARY_FILE" >&2; exit 1; }
+      install_linux_binary "$BINARY_FILE"
     fi
+  else
+    BINARY_FILE="$LOCAL_DIR/granary-linux-x64"
+    [[ -f "$BINARY_FILE" ]] || { echo "Binary not found: $BINARY_FILE" >&2; exit 1; }
+    install_linux_binary "$BINARY_FILE"
   fi
 else
+  # Remote install from GitHub Releases
   BASE_URL="https://github.com/${REPO}/releases/download/${TAG}"
   download_file "${BASE_URL}/checksums.txt" "${WORKDIR}/checksums.txt"
-  download_file "${BASE_URL}/${BINARY_ARCHIVE}" "${WORKDIR}/${BINARY_ARCHIVE}"
-  verify_checksum "${WORKDIR}/checksums.txt" "${WORKDIR}/${BINARY_ARCHIVE}"
-  install_binary_from_archive "${WORKDIR}/${BINARY_ARCHIVE}"
 
-  if [[ "$IS_MACOS" -eq 1 && "$CLI_ONLY" -eq 0 ]]; then
-    MENUBAR_ARCHIVE="GranaryMenubar-macos.tar.gz"
-    download_file "${BASE_URL}/${MENUBAR_ARCHIVE}" "${WORKDIR}/${MENUBAR_ARCHIVE}"
-    verify_checksum "${WORKDIR}/checksums.txt" "${WORKDIR}/${MENUBAR_ARCHIVE}"
-    install_menubar_from_archive "${WORKDIR}/${MENUBAR_ARCHIVE}"
+  if [[ "$IS_MACOS" -eq 1 ]]; then
+    DMG_NAME="Granary-${TAG#v}.dmg"
+    download_file "${BASE_URL}/${DMG_NAME}" "${WORKDIR}/${DMG_NAME}"
+    verify_checksum "${WORKDIR}/checksums.txt" "${WORKDIR}/${DMG_NAME}"
+    install_dmg "${WORKDIR}/${DMG_NAME}"
+  else
+    BINARY_NAME="granary-linux-x64.tar.gz"
+    download_file "${BASE_URL}/${BINARY_NAME}" "${WORKDIR}/${BINARY_NAME}"
+    verify_checksum "${WORKDIR}/checksums.txt" "${WORKDIR}/${BINARY_NAME}"
+    tmp="$(mktemp -d)"
+    tar -xzf "${WORKDIR}/${BINARY_NAME}" -C "$tmp"
+    install_linux_binary "${tmp}/granary-linux-x64"
+    rm -rf "$tmp"
   fi
 fi
 
-GRANARY_BIN="${INSTALL_DIR}/granary"
-VERSION_OUT="$("$GRANARY_BIN" version 2>/dev/null || echo "${TAG}")"
-
-echo "Installed granary ${VERSION_OUT} → ${GRANARY_BIN}"
-if [[ "$IS_MACOS" -eq 1 && "$CLI_ONLY" -eq 0 ]]; then
-  echo "Installed GranaryMenubar → /Applications/GranaryMenubar.app"
-  open -a GranaryMenubar 2>/dev/null || true
+if [[ "$IS_MACOS" -eq 1 ]]; then
+  echo ""
+  echo "Granary.app installed to /Applications."
+  echo "First launch auto-installs 'granary' CLI to ~/.local/bin."
+  echo "Reopen the app if CLI was not installed."
+else
+  GRANARY_BIN="${INSTALL_DIR}/granary"
+  VERSION_OUT="$("$GRANARY_BIN" version 2>/dev/null || echo "${TAG}")"
+  echo "Installed granary ${VERSION_OUT} → ${GRANARY_BIN}"
+  ensure_path
 fi
 
-ensure_path
 maybe_install_ffmpeg
 
-"$GRANARY_BIN" doctor || true
-
-if [[ "$WITH_DAEMON" -eq 1 ]]; then
-  if [[ "$IS_MACOS" -eq 1 ]]; then
-    "$GRANARY_BIN" daemon install
-  else
-    echo "--with-daemon is macOS-only; run: granary daemon run" >&2
-  fi
-fi
-
+# Create .env template
 if [[ ! -f "$HOME/.granary/.env" ]]; then
   mkdir -p "$HOME/.granary"
   if curl -fsSL "https://raw.githubusercontent.com/${REPO}/main/.env.example" -o "$HOME/.granary/.env" 2>/dev/null; then
@@ -274,10 +257,14 @@ if [[ ! -f "$HOME/.granary/.env" ]]; then
   fi
 fi
 
+if [[ "$WITH_DAEMON" -eq 1 && "$IS_MACOS" -eq 1 ]]; then
+  "${INSTALL_DIR}/granary" daemon install 2>/dev/null || true
+fi
+
 cat <<EOF
 
 Next:
-  1. Ensure ${INSTALL_DIR} is on your PATH (restart terminal if ~/.zshrc was updated)
+  1. Open Granary from /Applications (macOS) or ensure ${INSTALL_DIR} is on PATH (Linux)
   2. brew install ffmpeg   # if granary doctor reports missing ffmpeg
   3. Edit ~/.granary/.env with API keys (created from .env.example if missing)
   4. granary config set daemon.calendarIcsUrl "<your-google-calendar-private-ics-url>"
