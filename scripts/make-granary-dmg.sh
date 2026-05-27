@@ -50,8 +50,7 @@ svg.write_text('''<svg xmlns="http://www.w3.org/2000/svg" width="660" height="42
 </svg>''')
 PY
 
-qlmanage -t -s 1320 -o "$DIST" "$BG_SVG" >/dev/null 2>&1
-mv "$BG_SVG".png "$BG_PNG"
+sips -s format png "$BG_SVG" --out "$BG_PNG" >/dev/null
 
 rm -rf "$STAGING"
 mkdir -p "$STAGING/$BG_DIR_NAME"
