@@ -1,5 +1,5 @@
 import { loadGranaryConfig } from "../config/granary-config"
-import { setActiveMeetSession } from "../meet-agent/active-meet-store"
+import { getActiveMeetSession, setActiveMeetSession } from "../meet-agent/active-meet-store"
 import { readActiveCapture } from "./active-capture-file"
 import { loadConferenceEvents } from "./agenda"
 import { startMeetingCapture, stopMeetingCapture } from "./capture-control"
@@ -37,6 +37,14 @@ export async function runGranaryDaemon(input: {
       console.error("[daemon] tick error:", err)
     }
     await sleep(pollMs)
+  }
+
+  if (getActiveMeetSession()) {
+    try {
+      await stopMeetingCapture({ granaryHome: input.granaryHome, env: input.env })
+    } catch (err) {
+      console.error("[daemon] failed to stop active capture during shutdown:", err)
+    }
   }
 
   await stopIpcServer(server, input.granaryHome)

@@ -13,7 +13,7 @@ export type CaptureSession = {
 }
 
 const activeSessions = new Map<string, CaptureSession>()
-const activeProcesses = new Map<string, ChildProcess>()
+export const activeProcesses = new Map<string, ChildProcess>()
 
 export function buildCaptureCommand(input: {
   outputPath: string
@@ -153,3 +153,23 @@ export async function stopCaptureSession(
   activeSessions.delete(sessionId)
   return { capture }
 }
+
+export function cleanupProcesses() {
+  for (const child of activeProcesses.values()) {
+    try {
+      child.kill("SIGKILL")
+    } catch {
+      // ignore
+    }
+  }
+}
+
+process.on("exit", cleanupProcesses)
+process.on("SIGINT", () => {
+  cleanupProcesses()
+  process.exit(130)
+})
+process.on("SIGTERM", () => {
+  cleanupProcesses()
+  process.exit(143)
+})

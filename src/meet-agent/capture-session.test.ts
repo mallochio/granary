@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { buildCaptureCommand, createCaptureSession, startCaptureSession, stopCaptureSession } from "./capture-session"
+import { buildCaptureCommand, createCaptureSession, startCaptureSession, stopCaptureSession, activeProcesses } from "./capture-session"
 
 describe("capture session", () => {
   let tempDir = ""
@@ -89,5 +89,28 @@ describe("capture session", () => {
     const result = await stopCaptureSession("m3-12345", { meetingPath, endedAt: "2026-01-01T00:05:00.000Z" })
     expect(result.capture.title).toBe("Recovered standup")
     expect(result.capture.startedAt).toBe("2026-01-01T00:00:00.000Z")
+  })
+
+  test("kills all active processes on process exit", () => {
+    let killed = false
+    const mockChild = {
+      exitCode: null,
+      signalCode: null,
+      on: () => {},
+      kill: (signal: string) => {
+        if (signal === "SIGKILL") killed = true
+      },
+    } as any
+
+    activeProcesses.set("m4-session", mockChild)
+
+    const exitListeners = process.listeners("exit")
+    for (const listener of exitListeners) {
+      // Trigger the listener
+      listener(0)
+    }
+
+    expect(killed).toBe(true)
+    activeProcesses.delete("m4-session")
   })
 })
