@@ -4,6 +4,13 @@ All notable changes are documented here. Version numbers follow [package.json](p
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-05-27
+
+### Fixed
+
+- Properly sign the final `Granary.app` bundle during DMG builds so macOS no longer reports the app as damaged
+- DMG background image now renders sharply (direct SVG → PNG conversion instead of thumbnail generation)
+
 ## [0.2.1] - 2026-05-27
 
 ### Added

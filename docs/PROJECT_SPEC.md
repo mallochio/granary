@@ -1,6 +1,6 @@
 # Granary — Project specification
 
-**Version:** 0.2.1 (spec revision 2026-05-27)
+**Version:** 0.2.2 (spec revision 2026-05-27)
 **Canonical doc:** This file is the only document under `docs/`. It is written for a context-wiped LLM or a new human contributor.
 
 ---

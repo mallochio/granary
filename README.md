@@ -16,7 +16,7 @@ Downloads `Granary.dmg`, installs `Granary.app` to `/Applications`, and on first
 
 The DMG includes a green drag-to-Applications background, and the menubar uses a custom wheat icon.
 
-Options: `bash -s -- --help`, `--with-daemon`, `--install-ffmpeg`. Pin a version: `GRANARY_VERSION=v0.2.1`.
+Options: `bash -s -- --help`, `--with-daemon`, `--install-ffmpeg`. Pin a version: `GRANARY_VERSION=v0.2.2`.
 
 **After install** (calendar + daemon):
 

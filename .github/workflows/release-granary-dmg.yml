@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version tag without v prefix, e.g. 0.2.1
+        description: Version tag without v prefix, e.g. 0.2.2
         required: true
 
 jobs:
