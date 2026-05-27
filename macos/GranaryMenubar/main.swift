@@ -145,7 +145,11 @@ func openChat() {
     let script = """
     tell application "Terminal"
       activate
-      do script "granary chat --tui"
+      if (count of windows) is 0 then
+        do script "granary chat --tui" in window 1
+      else
+        do script "granary chat --tui" in window 1
+      end if
     end tell
     """
     if let appleScript = NSAppleScript(source: script) {

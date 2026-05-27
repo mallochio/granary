@@ -1,4 +1,4 @@
-import { unlink } from "node:fs/promises"
+import { mkdir, unlink } from "node:fs/promises"
 import { type Server, type Socket, createServer } from "node:net"
 
 import { loadGranaryConfig } from "../config/granary-config"
@@ -16,6 +16,7 @@ export type DaemonHost = {
 
 export async function startIpcServer(host: DaemonHost): Promise<Server> {
   const socketPath = daemonSocketPath(host.granaryHome)
+  await mkdir(host.granaryHome, { recursive: true })
   try {
     await unlink(socketPath)
   } catch {
