@@ -30,7 +30,7 @@ export async function runMeet(ctx: CmdCtx, args: string[]) {
     granaryHome: ctx.granaryHome,
     args,
     stdout: ctx.stdout,
-    runCommand: ctx.runShellCommand ?? createShellCommandRunner(),
+    runCommand: ctx.runShellCommand,
     platform: process.platform,
     extensionHost: host,
     registry: host.registry,

@@ -234,3 +234,4 @@ legacy/
 *.bun-build
 .junie/
 AGENTS.md
+.antigravitycli

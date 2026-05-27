@@ -55,8 +55,7 @@ export async function startMeetingCapture(input: {
     platform: process.platform,
     includeVideo,
   })
-  const runCommand = input.runCommand ?? createShellCommandRunner()
-  await startCaptureSession(session, runCommand)
+  await startCaptureSession(session, input.runCommand)
   setActiveMeetSession(meetingId, session.id)
 
   const host = await loadExtensionHost(input.env, input.granaryHome)
@@ -96,13 +95,15 @@ export async function stopMeetingCapture(input: {
   if (input.autoProcess !== false) {
     const host = await loadExtensionHost(input.env, input.granaryHome)
     const config = await loadGranaryConfig(input.granaryHome)
-    await runCli(["process", active.meetingId], {
+    void runCli(["process", active.meetingId], {
       granaryHome: input.granaryHome,
       runCommand,
       registry: host.registry,
       extensionHost: host,
       providerConfig: resolveProviderConfig(input.env, config),
       memoryStore: new SqliteMemoryStore(new Database(join(input.granaryHome, "memory.db"))),
+    }).catch((err) => {
+      console.error(`Background processing failed for ${active.meetingId}:`, err)
     })
   }
 

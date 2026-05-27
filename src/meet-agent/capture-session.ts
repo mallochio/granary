@@ -1,3 +1,4 @@
+import { type ChildProcess, spawn } from "node:child_process"
 import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
@@ -12,6 +13,7 @@ export type CaptureSession = {
 }
 
 const activeSessions = new Map<string, CaptureSession>()
+const activeProcesses = new Map<string, ChildProcess>()
 
 export function buildCaptureCommand(input: {
   outputPath: string
@@ -56,14 +58,41 @@ export function getCaptureSession(sessionId: string): CaptureSession | undefined
 
 export async function startCaptureSession(
   session: CaptureSession,
-  runCommand: (command: string[]) => Promise<void>,
+  runCommand?: (command: string[]) => Promise<void>,
 ): Promise<void> {
   const command = buildCaptureCommand({
     outputPath: session.outputPath,
     platform: process.platform,
     includeVideo: session.includeVideo,
   })
-  await runCommand(command)
+
+  if (runCommand) {
+    await runCommand(command)
+  } else {
+    const ffmpegArgs = [...command.slice(1), "-nostdin"]
+    const child = spawn(command[0], ffmpegArgs, {
+      stdio: ["ignore", "ignore", "pipe"],
+      detached: true,
+    })
+
+    activeProcesses.set(session.id, child)
+
+    let stderr = ""
+    child.stderr?.on("data", (chunk) => {
+      stderr += chunk.toString()
+    })
+
+    child.on("error", (err) => {
+      console.error(`Failed to start capture: ${err.message}`)
+    })
+
+    child.on("exit", (code) => {
+      activeProcesses.delete(session.id)
+      if (code !== null && code !== 0 && code !== 255) {
+        console.error(`Capture process exited with code ${code}: ${stderr}`)
+      }
+    })
+  }
 }
 
 export async function stopCaptureSession(
@@ -72,6 +101,22 @@ export async function stopCaptureSession(
 ): Promise<{ capture: { title: string; startedAt: string; endedAt: string; outputPath: string } }> {
   const session = activeSessions.get(sessionId)
   if (!session) throw new Error(`capture session ${sessionId} not found`)
+
+  const child = activeProcesses.get(sessionId)
+  if (child) {
+    await new Promise<void>((resolve) => {
+      child.on("exit", () => resolve())
+      
+      const timer = setTimeout(() => {
+        child.kill("SIGKILL")
+        resolve()
+      }, 5000)
+      
+      child.on("exit", () => clearTimeout(timer))
+      child.kill("SIGINT")
+    })
+    activeProcesses.delete(sessionId)
+  }
 
   const capture = {
     title: session.title,
