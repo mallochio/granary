@@ -74,6 +74,30 @@ describe("runChat", () => {
     expect(result.sources?.[0]?.meetingTitle).toBe("Q3 Roadmap")
   })
 
+  test("passes configured system prompt and conversation history to the LLM", async () => {
+    const granaryHome = await mkdtemp(join(tmpdir(), "granary-chat-settings-"))
+    await Bun.write(join(granaryHome, "config.json"), JSON.stringify({ llm: { systemPrompt: "Answer like a terse chief of staff." } }))
+    const db = new Database(join(granaryHome, "memory.db"))
+    const memoryStore = new SqliteMemoryStore(db)
+    await memoryStore.upsertMeeting({ id: "roadmap", title: "Q3 Roadmap", status: "processed" })
+    await memoryStore.upsertDocuments([{ id: "r1", meetingId: "roadmap", kind: "note_section", content: "Budget was approved", metadata: { meetingTitle: "Q3 Roadmap" } }])
+
+    let seen: { prompt?: string; system?: string } = {}
+    const store = new FileMeetingStore(join(granaryHome, "meetings"))
+    await runChat({
+      granaryHome,
+      store,
+      llm: { async complete(input) { seen = input; return { text: "ok" } } },
+      scope: "all",
+      query: "What did I ask before?",
+      history: [{ role: "user", content: "Was the budget approved?" }, { role: "assistant", content: "Yes." }],
+    })
+
+    expect(seen.system).toBe("Answer like a terse chief of staff.")
+    expect(seen.prompt).toContain("User: Was the budget approved?")
+    expect(seen.prompt).toContain("Granary: Yes.")
+  })
+
   test("meeting scope writes chat.jsonl", async () => {
     const granaryHome = await mkdtemp(join(tmpdir(), "granary-chat-meet-"))
     const meetingId = "m1"

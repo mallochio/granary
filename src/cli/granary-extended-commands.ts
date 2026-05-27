@@ -25,6 +25,7 @@ export type CmdCtx = {
 
 export async function runMeet(ctx: CmdCtx, args: string[]) {
   const host = await loadExtensionHost(ctx.env, ctx.granaryHome)
+  const config = await loadGranaryConfig(ctx.granaryHome)
   return runMeetCommand({
     granaryHome: ctx.granaryHome,
     args,
@@ -33,7 +34,7 @@ export async function runMeet(ctx: CmdCtx, args: string[]) {
     platform: process.platform,
     extensionHost: host,
     registry: host.registry,
-    providerConfig: resolveProviderConfig(ctx.env),
+    providerConfig: resolveProviderConfig(ctx.env, config),
     memoryStore: new SqliteMemoryStore(new Database(join(ctx.granaryHome, "memory.db"))),
     env: ctx.env,
   })
@@ -92,5 +93,4 @@ export async function runImportIcs(ctx: CmdCtx, args: string[]) {
   ctx.stdout.write(`${meeting.id}\n`)
   return { exitCode: 0 }
 }
-
 

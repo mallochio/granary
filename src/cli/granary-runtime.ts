@@ -3,11 +3,13 @@ import { spawnSync } from "node:child_process"
 import { join } from "node:path"
 import { stdout as processStdout } from "node:process"
 
+import { loadGranaryConfig } from "../config/granary-config"
 import type { LlmProvider } from "../extension-api/extension-registry"
 import { loadExtensionHost } from "../extension-api/load-extension-host"
 import { hybridMemorySearch } from "../memory/hybrid-search"
 import { SqliteMemoryStore } from "../memory/sqlite-memory-store"
 import { computeProcessingProgress, formatProcessingProgress } from "../pipeline/processing-progress"
+import { DEFAULT_OPENROUTER_MODEL } from "../providers/llm/openrouter-llm-provider"
 import { deleteMeeting } from "../storage/delete-meeting"
 import { FileMeetingStore } from "../storage/file-meeting-store"
 import { renameSpeakerAcrossArtifacts } from "../storage/rename-speaker-artifacts"
@@ -146,11 +148,12 @@ export function buildGranaryRuntime(input: {
     async runCli(args, options) {
       const extensionHost = await loadExtensionHost(input.env, input.granaryHome)
       const parsed = parseProcessArgs(args)
+      const config = await loadGranaryConfig(input.granaryHome)
       return (input.runCli ?? runCli)(args, {
         ...options,
         registry: extensionHost.registry,
         extensionHost,
-        providerConfig: resolveProviderConfig(input.env),
+        providerConfig: resolveProviderConfig(input.env, config),
         // --demo mode intentionally disables the shell runner (runCommand is undefined)
         runCommand: input.runShellCommand ?? (parsed?.demo ? undefined : createShellCommandRunner()),
         memoryStore: new SqliteMemoryStore(new Database(join(input.granaryHome, "memory.db"))),
@@ -237,12 +240,17 @@ export function buildGranaryRuntime(input: {
               input.stdout.write("Error: No LLM provider configured.\n")
               return 1
             }
+            const config = await loadGranaryConfig(input.granaryHome)
+            const providerConfig = resolveProviderConfig(input.env, config)
             const positional = args.filter((value) => !value.startsWith("--"))
             const meetingId = positional[1] !== "--all" ? positional[1] : undefined
             return runChatOpenTui({
               granaryHome: input.granaryHome,
               meetingId,
               initialScope: resolveInitialScope(positional[1]),
+              modelLabel: providerConfig.llmProviderId === "openrouter"
+                ? providerConfig.openRouterModel ?? DEFAULT_OPENROUTER_MODEL
+                : providerConfig.llmProviderId,
               listMeetings: async () => store().listMeetings(),
               onSubmit: async (submit) => {
                 const result = await runChat({
@@ -252,6 +260,7 @@ export function buildGranaryRuntime(input: {
                   scope: submit.scope,
                   meetingId: submit.meetingId,
                   query: submit.text,
+                  history: submit.history,
                 })
                 return { role: "assistant" as const, content: result.text, sources: result.sources }
               },
@@ -379,4 +388,3 @@ function topLevelHelpText(): string {
     "  open-media ...             Open meeting media",
   ].join("\n")
 }
-

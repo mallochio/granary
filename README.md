@@ -12,18 +12,19 @@ Built with Bun, TypeScript, SQLite, and OpenTUI. Data stays under `GRANARY_HOME`
 curl -fsSL https://raw.githubusercontent.com/mallochio/granary/main/scripts/install.sh | bash
 ```
 
-Downloads `Granary.dmg`, installs `Granary.app` to `/Applications`, and on first launch auto-installs `granary` CLI to `~/.local/bin`.
+Downloads `Granary.dmg`, installs `Granary.app` to `/Applications`, and on launch refreshes the `granary` CLI in `~/.local/bin` from the app bundle.
 
 The DMG includes a green drag-to-Applications background, and the menubar uses a custom wheat icon.
 
 Options: `bash -s -- --help`, `--with-daemon`, `--install-ffmpeg`. Pin a version: `GRANARY_VERSION=v0.2.2`.
 
-**After install** (calendar + daemon):
+**After install** (calendar):
 
 ```bash
 granary config set daemon.calendarIcsUrl "<your-google-calendar-private-ics-url>"
-granary daemon install
 ```
+
+Open `Granary.app` to start the menubar app. It starts the local daemon automatically and stops it when you quit Granary. If you prefer a standalone background agent, run `granary daemon install` instead.
 
 **From source** (developers):
 
@@ -57,14 +58,31 @@ granary process <meeting-id> --demo
 granary chat --tui
 ```
 
-Configure providers: copy `.env.example` → `~/.granary/.env`. Full reference: **[docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md)**.
+If chat answers with `demo summary`, Granary is using the built-in demo LLM. Configure a real provider in `~/.granary/.env`:
+
+```bash
+GRANARY_LLM_PROVIDER=openrouter
+OPENROUTER_API_KEY=your_openrouter_api_key
+OPENROUTER_MODEL=deepseek/deepseek-v4-flash
+```
+
+Provider env is loaded from `~/.granary/.env`; shell environment variables override that file. Full reference: **[docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md)**.
+
+Chat defaults to OpenRouter model `deepseek/deepseek-v4-flash` when OpenRouter is configured. Users can change model and system prompt without editing shell files:
+
+```bash
+granary config set llm.model openai/gpt-4o-mini
+granary config set llm.systemPrompt "You are Granary, a concise meeting chief of staff."
+```
+
+The chat TUI sends recent turns as conversation history, so follow-up questions can refer to the previous exchange.
 
 ## Commands
 
 - `granary` / `granary status` — Daemon + recording status, upcoming meetings
 - `granary chat --tui` — OpenTUI chat (per-meeting or `/all`)
 - `granary chat` / `chat --all` — One-shot Q&A
-- `granary daemon run|install|uninstall|stop` — Background calendar + capture agent
+- `granary daemon run|install|uninstall|stop` — Background calendar + capture agent; the menubar app starts `daemon run` automatically
 - `granary record` / `granary stop` / `granary skip <event-id>` — IPC to daemon
 - `granary snooze <event-id> [minutes]` — Snooze calendar event (default 10m)
 - `granary import` / `process` / `list` / `delete` — Meeting library

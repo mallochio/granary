@@ -1,6 +1,7 @@
 import { homedir } from "node:os"
 import { join } from "node:path"
 
+import { DEFAULT_CHAT_SYSTEM_PROMPT } from "../pipeline/build-chat-prompt"
 import { DEFAULT_CLIP_PLANNING_CONFIG } from "../pipeline/clip-planning-config"
 import { DEFAULT_OPENROUTER_MODEL } from "../providers/llm/openrouter-llm-provider"
 import { DEFAULT_VOXTRAL_MODEL } from "../providers/transcription/mistral-voxtral-transcription-provider"
@@ -20,6 +21,7 @@ export type GranaryConfig = {
   llm?: {
     provider?: string
     model?: string
+    systemPrompt?: string
   }
   daemon?: {
     calendarIcsUrl?: string
@@ -41,7 +43,7 @@ export function defaultGranaryConfig(granaryHome: string): Required<GranaryConfi
       minClipDurationMs: DEFAULT_CLIP_PLANNING_CONFIG.minDurationMs,
       maxClipDurationMs: DEFAULT_CLIP_PLANNING_CONFIG.maxClipDurationMs,
     },
-    llm: { provider: "openrouter", model: DEFAULT_OPENROUTER_MODEL },
+    llm: { provider: "openrouter", model: DEFAULT_OPENROUTER_MODEL, systemPrompt: DEFAULT_CHAT_SYSTEM_PROMPT },
     daemon: {
       calendarIcsUrl: "",
       leadMinutes: 2,

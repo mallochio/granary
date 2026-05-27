@@ -22,6 +22,7 @@ export type OpenTuiInteractiveDeps = {
     meetingId: string
     text: string
     scope: ChatScope
+    history?: ChatMessageLine[]
   }) => Promise<ChatMessageLine>
   initialMeetingId?: string
   testing?: boolean
@@ -116,11 +117,12 @@ export async function runOpenTuiInteractive(deps: OpenTuiInteractiveDeps): Promi
         if (!deps.onChatSubmit || !state.meetingId || chatPending) return
         const { scope, query } = parseChatSubmit(text, state.chatScope)
         if (!query.trim()) return
+        const history = chatHistory.slice()
         chatHistory.push({ role: "user", content: text })
         chatPending = true
         await refresh(shell)
         chatHistory.push(
-          await deps.onChatSubmit({ meetingId: state.meetingId, text: query, scope }),
+          await deps.onChatSubmit({ meetingId: state.meetingId, text: query, scope, history }),
         )
         chatPending = false
         shell.clearChatInput()

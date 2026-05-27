@@ -106,9 +106,6 @@ func installCLIIfNeeded() {
     let binDir = fm.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin")
     let binPath = binDir.appendingPathComponent("granary")
 
-    // Already installed
-    if fm.fileExists(atPath: binPath.path) { return }
-
     // Find embedded binary in app bundle
     guard let resourcePath = Bundle.main.resourcePath else { return }
     let embeddedBinary = (resourcePath as NSString).appendingPathComponent("granary")
@@ -119,6 +116,9 @@ func installCLIIfNeeded() {
 
     // Copy binary
     do {
+        if fm.fileExists(atPath: binPath.path) {
+            try fm.removeItem(atPath: binPath.path)
+        }
         try fm.copyItem(atPath: embeddedBinary, toPath: binPath.path)
         // Make executable
         try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binPath.path)
@@ -141,16 +141,71 @@ func installCLIIfNeeded() {
     }
 }
 
+func shellQuote(_ value: String) -> String {
+    return "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
+}
+
+func granaryCLIPath() -> String {
+    let fm = FileManager.default
+    if let resourcePath = Bundle.main.resourcePath {
+        let embeddedBinary = (resourcePath as NSString).appendingPathComponent("granary")
+        if fm.fileExists(atPath: embeddedBinary) { return embeddedBinary }
+    }
+
+    let installedBinary = fm.homeDirectoryForCurrentUser
+        .appendingPathComponent(".local/bin/granary")
+        .path
+    if fm.fileExists(atPath: installedBinary) { return installedBinary }
+
+    return "granary"
+}
+
+func appSupportDir() -> URL? {
+    guard let supportDir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+        .appendingPathComponent("Granary", isDirectory: true) else { return nil }
+    try? FileManager.default.createDirectory(at: supportDir, withIntermediateDirectories: true)
+    return supportDir
+}
+
+func startDaemonIfNeeded() {
+    if daemonRequest(IpcRequest(op: "agenda")) != nil { return }
+    guard let supportDir = appSupportDir() else { return }
+
+    let logFile = supportDir.appendingPathComponent("daemon.log")
+    FileManager.default.createFile(atPath: logFile.path, contents: nil)
+
+    do {
+        let logHandle = try FileHandle(forWritingTo: logFile)
+        logHandle.seekToEndOfFile()
+
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: granaryCLIPath())
+        process.arguments = ["daemon", "run"]
+        var environment = ProcessInfo.processInfo.environment
+        environment["GRANARY_HOME"] = granaryHome()
+        process.environment = environment
+        process.standardOutput = logHandle
+        process.standardError = logHandle
+        try process.run()
+        Thread.sleep(forTimeInterval: 0.5)
+    } catch {
+        return
+    }
+}
+
 func openChat() {
-    let script = """
-    tell application "Terminal"
-      activate
-      do script "granary chat --tui"
-    end tell
-    """
-    if let appleScript = NSAppleScript(source: script) {
-        var error: NSDictionary?
-        appleScript.executeAndReturnError(&error)
+    let fm = FileManager.default
+    guard let supportDir = appSupportDir() else { return }
+
+    let commandFile = supportDir.appendingPathComponent("open-chat.command")
+    let launchCommand = "exec \(shellQuote(granaryCLIPath())) chat --tui"
+    let command = "#!/bin/zsh\nexec /bin/zsh -lic \(shellQuote(launchCommand))\n"
+    do {
+        try command.write(to: commandFile, atomically: true, encoding: .utf8)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: commandFile.path)
+        NSWorkspace.shared.open(commandFile)
+    } catch {
+        return
     }
 }
 
@@ -301,6 +356,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         installCLIIfNeeded()
+        startDaemonIfNeeded()
         controller.start()
     }
 }

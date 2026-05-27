@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { resolveProviderConfig } from "../cli/provider-config"
 import { runCli } from "../cli/run-cli"
 import { createShellCommandRunner } from "../cli/shell-command-runner"
+import { loadGranaryConfig } from "../config/granary-config"
 import { loadExtensionHost } from "../extension-api/load-extension-host"
 import { clearActiveMeetSession, getActiveMeetSession, setActiveMeetSession } from "../meet-agent/active-meet-store"
 import { createCaptureSession, startCaptureSession, stopCaptureSession } from "../meet-agent/capture-session"
@@ -94,12 +95,13 @@ export async function stopMeetingCapture(input: {
   const runCommand = input.runCommand ?? createShellCommandRunner()
   if (input.autoProcess !== false) {
     const host = await loadExtensionHost(input.env, input.granaryHome)
+    const config = await loadGranaryConfig(input.granaryHome)
     await runCli(["process", active.meetingId], {
       granaryHome: input.granaryHome,
       runCommand,
       registry: host.registry,
       extensionHost: host,
-      providerConfig: resolveProviderConfig(input.env),
+      providerConfig: resolveProviderConfig(input.env, config),
       memoryStore: new SqliteMemoryStore(new Database(join(input.granaryHome, "memory.db"))),
     })
   }

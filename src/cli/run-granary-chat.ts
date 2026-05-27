@@ -3,12 +3,14 @@ import { appendFile } from "node:fs/promises"
 import { join } from "node:path"
 
 import type { ChatScope } from "../chat-scope"
+import { loadGranaryConfig } from "../config/granary-config"
 import type { LlmProvider } from "../extension-api/extension-registry"
 import { hybridMemorySearch } from "../memory/hybrid-search"
 import type { MemorySearchResult } from "../memory/memory-store"
 import { SqliteMemoryStore } from "../memory/sqlite-memory-store"
-import { buildMeetingChatPrompt, buildMemoryChatPrompt } from "../pipeline/build-chat-prompt"
+import { DEFAULT_CHAT_SYSTEM_PROMPT, buildMeetingChatPrompt, buildMemoryChatPrompt } from "../pipeline/build-chat-prompt"
 import type { FileMeetingStore } from "../storage/file-meeting-store"
+import type { ChatMessageLine } from "../tui/meeting-app-model"
 
 export type { ChatScope } from "../chat-scope"
 
@@ -38,9 +40,14 @@ export async function runChat(input: {
   scope: ChatScope
   meetingId?: string
   query: string
+  history?: ChatMessageLine[]
 }): Promise<ChatResult> {
   const built = await buildChatPrompt(input)
-  const text = (await input.llm.complete({ prompt: built.prompt })).text
+  const config = await loadGranaryConfig(input.granaryHome)
+  const text = (await input.llm.complete({
+    prompt: built.prompt,
+    system: config.llm?.systemPrompt ?? DEFAULT_CHAT_SYSTEM_PROMPT,
+  })).text
   if (built.chatPath) await appendChatTurn(built.chatPath, input.query, text)
   const sources = input.scope === "all" ? formatChatSources(built.memory) : undefined
   return { text, sources }
@@ -52,11 +59,12 @@ async function buildChatPrompt(input: {
   scope: ChatScope
   meetingId?: string
   query: string
+  history?: ChatMessageLine[]
 }): Promise<{ prompt: string; chatPath?: string; memory: MemorySearchResult[] }> {
   if (input.scope === "all") {
     const memoryStore = new SqliteMemoryStore(new Database(join(input.granaryHome, "memory.db")))
     const memory = await hybridMemorySearch(memoryStore, { query: input.query, limit: MEMORY_LIMIT })
-    return { prompt: buildMemoryChatPrompt({ query: input.query, memory }), memory }
+    return { prompt: buildMemoryChatPrompt({ query: input.query, memory, history: input.history }), memory }
   }
   const meetingId = input.meetingId
   if (!meetingId) throw new Error("Meeting id is required for per-meeting chat.")
@@ -72,6 +80,7 @@ async function buildChatPrompt(input: {
       timeline: artifacts.timeline,
       notes: artifacts.notes,
       query: input.query,
+      history: input.history,
     }),
     chatPath: join(input.granaryHome, "meetings", meetingId, "chat.jsonl"),
     memory: [],

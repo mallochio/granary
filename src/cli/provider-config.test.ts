@@ -26,4 +26,27 @@ describe("resolveProviderConfig", () => {
       mistralTranscriptionModel: "voxtral-mini-latest",
     })
   })
+
+  test("uses OpenRouter for chat when an OpenRouter key is configured", () => {
+    const config = resolveProviderConfig({ OPENROUTER_API_KEY: "or-key" })
+
+    expect(config.llmProviderId).toBe("openrouter")
+  })
+
+  test("uses configured LLM provider and model when env does not override them", () => {
+    const config = resolveProviderConfig({ OPENROUTER_API_KEY: "or-key" }, {
+      llm: { provider: "openrouter", model: "openai/gpt-4o-mini" },
+    })
+
+    expect(config.llmProviderId).toBe("openrouter")
+    expect(config.openRouterModel).toBe("openai/gpt-4o-mini")
+  })
+
+  test("env model overrides configured LLM model", () => {
+    const config = resolveProviderConfig({ OPENROUTER_MODEL: "anthropic/claude-3.5-sonnet" }, {
+      llm: { model: "openai/gpt-4o-mini" },
+    })
+
+    expect(config.openRouterModel).toBe("anthropic/claude-3.5-sonnet")
+  })
 })

@@ -6,7 +6,7 @@ import { readActiveCapture } from "../daemon/active-capture-file"
 import { daemonPidPath } from "../daemon/daemon-state"
 import type { IpcRequest, IpcResponse } from "../daemon/ipc-protocol"
 import { runGranaryDaemon } from "../daemon/run-daemon"
-import { daemonRequest, fetchAgenda, isDaemonConnectionError } from "./daemon-client"
+import { daemonRequest, isDaemonConnectionError } from "./daemon-client"
 
 async function withDaemonRequest(input: {
   granaryHome: string
@@ -99,9 +99,10 @@ export async function runStatusCommand(input: {
   granaryHome: string
   stdout: { write(text: string): void }
 }): Promise<{ exitCode: number }> {
-  const pid = await Bun.file(daemonPidPath(input.granaryHome)).text().catch(() => "")
+  const pid = (await Bun.file(daemonPidPath(input.granaryHome)).text().catch(() => "")).trim()
   const capture = await readActiveCapture(input.granaryHome)
-  const daemonStatus = pid.trim() ? `running (pid ${pid.trim()})` : "stopped"
+  const response = await daemonRequest(input.granaryHome, { op: "agenda" }).catch(() => undefined)
+  const daemonStatus = response?.ok ? (pid ? `running (pid ${pid})` : "running") : "stopped"
   input.stdout.write(`daemon: ${daemonStatus}\n`)
   if (capture) {
     input.stdout.write(`recording: ${capture.title} (${capture.meetingId})\n`)
@@ -109,7 +110,7 @@ export async function runStatusCommand(input: {
     input.stdout.write("recording: idle\n")
   }
 
-  const agenda = await fetchAgenda(input.granaryHome)
+  const agenda = response?.ok ? response.agenda : undefined
   if (agenda?.events.length) {
     input.stdout.write("upcoming:\n")
     for (const event of agenda.events.slice(0, 5)) {

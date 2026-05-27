@@ -1,4 +1,5 @@
 import type { ChatScope } from "../chat-scope"
+import { loadGranaryConfig } from "../config/granary-config"
 import type { LlmProvider } from "../extension-api/extension-registry"
 import { loadExtensionHost } from "../extension-api/load-extension-host"
 import type { FileMeetingStore } from "../storage/file-meeting-store"
@@ -10,7 +11,7 @@ export async function resolveLlm(
   granaryHome: string,
 ): Promise<LlmProvider | undefined> {
   const host = await loadExtensionHost(env, granaryHome)
-  const id = resolveProviderConfig(env).llmProviderId
+  const id = resolveProviderConfig(env, await loadGranaryConfig(granaryHome)).llmProviderId
   return host.registry.llmProviders.get(id) ?? host.registry.llmProviders.get("demo")
 }
 
@@ -80,9 +81,9 @@ export function makeChatSubmit(input: {
   store: FileMeetingStore
   llm: LlmProvider
 }) {
-  return async (submit: { meetingId: string; text: string; scope: ChatScope }) => {
+  return async (submit: { meetingId: string; text: string; scope: ChatScope; history?: Array<{ role: "user" | "assistant"; content: string }> }) => {
     try {
-      const result = await runChat({ ...input, ...submit, query: submit.text })
+      const result = await runChat({ ...input, ...submit, query: submit.text, history: submit.history })
       return { role: "assistant" as const, content: result.text, sources: result.sources }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err)

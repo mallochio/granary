@@ -1,12 +1,16 @@
 import type { MeetingTimeline, SocialSignalTimelineEvent, TranscriptTimelineEvent } from "../domain/timeline"
 import type { MemorySearchResult } from "../memory/memory-store"
+import type { ChatMessageLine } from "../tui/meeting-app-model"
 import { attachSignalsToTranscriptRows } from "./attach-transcript-signals"
+
+export const DEFAULT_CHAT_SYSTEM_PROMPT = "You are Granary, an AI meeting assistant. Answer using only the provided meeting context and conversation history. If the context doesn't have the answer, say so. Do not make things up."
 
 export type BuildMeetingChatPromptInput = {
   meeting: { id: string; title: string }
   timeline: MeetingTimeline
   notes?: string
   query: string
+  history?: ChatMessageLine[]
 }
 
 export function buildMeetingChatPrompt(input: BuildMeetingChatPromptInput): string {
@@ -39,9 +43,11 @@ export function buildMeetingChatPrompt(input: BuildMeetingChatPromptInput): stri
     })
     .join("\n")
 
-  return `You are Granary, an AI meeting assistant. Answer the user's query using the following context from the meeting "${input.meeting.title}".
-If the context doesn't have the answer, say so. Do not make things up.
+  return `Answer the user's query using the following context from the meeting "${input.meeting.title}".
 You must cite timestamps (e.g. [12:34]) for any claims derived from the meeting timeline.
+
+Conversation so far:
+${formatChatHistory(input.history)}
 
 Meeting Notes:
 ${input.notes || "None available."}
@@ -56,6 +62,7 @@ Query: ${input.query}
 export type BuildMemoryChatPromptInput = {
   query: string
   memory: MemorySearchResult[]
+  history?: ChatMessageLine[]
 }
 
 export function buildMemoryChatPrompt(input: BuildMemoryChatPromptInput): string {
@@ -65,15 +72,24 @@ export function buildMemoryChatPrompt(input: BuildMemoryChatPromptInput): string
     context += `[Meeting: ${meetingTitle}] (${res.kind})\n${res.content}\n\n`
   }
 
-  return `You are Granary, an AI meeting assistant. Answer the user's query using the following context from past meetings. 
-If the context doesn't have the answer, say so. Do not make things up.
-When referencing context, cite the Meeting Title.
+  return `Answer the user's query using the following context from past meetings. When referencing context, cite the Meeting Title.
+
+Conversation so far:
+${formatChatHistory(input.history)}
 
 Context:
 ${context}
 
 Query: ${input.query}
 `
+}
+
+function formatChatHistory(history: ChatMessageLine[] = []): string {
+  if (!history.length) return "None yet."
+  return history.slice(-10).map((message) => {
+    const label = message.role === "user" ? "User" : "Granary"
+    return `${label}: ${message.content}`
+  }).join("\n")
 }
 
 function formatTime(ms: number): string {
