@@ -1,6 +1,5 @@
 import type { GranaryExtension } from "../extension-api/extension-registry"
 import { createOpenRouterLlmProvider } from "../providers/llm/openrouter-llm-provider"
-import { createDeepgramTranscriptionProvider } from "../providers/transcription/deepgram-transcription-provider"
 import { createMistralVoxtralTranscriptionProvider } from "../providers/transcription/mistral-voxtral-transcription-provider"
 import demoExtension from "./demo"
 import interhumanExtension, { createInterhumanExtension } from "./interhuman"
@@ -11,7 +10,6 @@ export function createBuiltInExtensions(input: {
   openRouterModel?: string
   mistralApiKey?: string
   mistralTranscriptionModel?: string
-  deepgramApiKey?: string
   fetch?: typeof fetch
   readFile?: (path: string) => Promise<Blob>
 } = {}): GranaryExtension[] {
@@ -34,24 +32,16 @@ export function createBuiltInExtensions(input: {
     })
   }
 
-  if (input.mistralApiKey) {
-    const apiKey = input.mistralApiKey
+  if (input.mistralApiKey || input.openRouterApiKey) {
+    const apiKey = input.mistralApiKey ?? input.openRouterApiKey
+    const isOpenRouter = !input.mistralApiKey
     extensions.push((registry) => {
       registry.registerTranscriptionProvider("mistral", createMistralVoxtralTranscriptionProvider({
         apiKey,
         model: input.mistralTranscriptionModel,
         fetch: input.fetch,
         readFile: input.readFile,
-      }))
-    })
-  }
-
-  if (input.deepgramApiKey) {
-    const apiKey = input.deepgramApiKey
-    extensions.push((registry) => {
-      registry.registerTranscriptionProvider("deepgram", createDeepgramTranscriptionProvider({
-        apiKey,
-        fetch: input.fetch,
+        isOpenRouter,
       }))
     })
   }

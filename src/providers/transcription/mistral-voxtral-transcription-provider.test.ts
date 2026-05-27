@@ -48,4 +48,34 @@ describe("Mistral Voxtral transcription provider", () => {
 
     await expect(provider.transcribe("audio.wav")).rejects.toThrow("Mistral transcription API error: 401")
   })
+
+  test("transcribes audio via OpenRouter Speech-to-Text when isOpenRouter is true", async () => {
+    let capturedUrl = ""
+    let capturedBody: any = null
+
+    const provider = createMistralVoxtralTranscriptionProvider({
+      apiKey: "openrouter-test-key",
+      isOpenRouter: true,
+      fetch: async (url, init) => {
+        capturedUrl = String(url)
+        expect(init?.method).toBe("POST")
+        expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer openrouter-test-key")
+        expect((init?.headers as Record<string, string>)["Content-Type"]).toBe("application/json")
+        capturedBody = JSON.parse(init?.body as string)
+        return new Response(JSON.stringify({
+          text: "Transcribed audio message via OpenRouter",
+        }))
+      },
+      readFile: async () => new Uint8Array([1, 2, 3]),
+    })
+
+    const result = await provider.transcribe("/tmp/meeting-audio.wav")
+
+    expect(capturedUrl).toBe("https://openrouter.ai/api/v1/audio/transcriptions")
+    expect(capturedBody.model).toBe("mistralai/voxtral-mini-transcribe")
+    expect(capturedBody.input_audio.data).toBe(Buffer.from([1, 2, 3]).toString("base64"))
+    expect(capturedBody.input_audio.format).toBe("wav")
+    expect(result.segments).toHaveLength(1)
+    expect(result.segments[0]).toMatchObject({ speakerId: "speaker_a", startMs: 0, text: "Transcribed audio message via OpenRouter" })
+  })
 })

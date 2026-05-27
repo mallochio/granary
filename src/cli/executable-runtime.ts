@@ -1,14 +1,77 @@
-import { readFileSync } from "node:fs"
+import { readFileSync, writeFileSync } from "node:fs"
+import { spawnSync } from "node:child_process"
 import { homedir } from "node:os"
 import { join } from "node:path"
+
+const TARGET_API_KEYS = [
+  "OPENROUTER_API_KEY",
+  "MISTRAL_API_KEY",
+  "INTERHUMAN_API_KEY",
+]
 
 export function createExecutableRuntimeConfig(input: {
   env: Record<string, string | undefined>
   readTextFile?: (path: string) => string | undefined
+  writeTextFile?: (path: string, content: string) => void
+  platform?: string
+  runCommandSync?: (command: string, args: string[]) => { status: number | null; stdout: string; stderr: string }
 }): { granaryHome: string; env: Record<string, string | undefined> } {
   const granaryHome = input.env.GRANARY_HOME ?? join(homedir(), ".granary")
-  const envFile = readGranaryEnvFile(join(granaryHome, ".env"), input.readTextFile)
-  return { granaryHome, env: { ...envFile, ...input.env } }
+  const envPath = join(granaryHome, ".env")
+  const envFile = readGranaryEnvFile(envPath, input.readTextFile)
+  
+  const mergedEnv = { ...envFile, ...input.env }
+  const platform = input.platform ?? process.platform
+  const runCommandSync = input.runCommandSync ?? ((cmd, args) => {
+    const res = spawnSync(cmd, args, { encoding: "utf8" })
+    return { status: res.status, stdout: res.stdout || "", stderr: res.stderr || "" }
+  })
+
+  let envUpdated = false
+
+  for (const key of TARGET_API_KEYS) {
+    const inputValue = input.env[key]
+    if (inputValue !== undefined && inputValue !== envFile[key]) {
+      envFile[key] = inputValue
+      mergedEnv[key] = inputValue
+      envUpdated = true
+      
+      if (platform === "darwin") {
+        runCommandSync("security", ["add-generic-password", "-U", "-s", "ai.granary", "-a", key, "-w", inputValue])
+      }
+    }
+  }
+
+  for (const key of TARGET_API_KEYS) {
+    if (mergedEnv[key] === undefined && platform === "darwin") {
+      const res = runCommandSync("security", ["find-generic-password", "-s", "ai.granary", "-a", key, "-w"])
+      if (res.status === 0) {
+        const val = res.stdout.trim()
+        if (val) {
+          envFile[key] = val
+          mergedEnv[key] = val
+          envUpdated = true
+        }
+      }
+    }
+  }
+
+  if (envUpdated) {
+    const content = Object.entries(envFile)
+      .map(([k, v]) => `${k}=${v}`)
+      .join("\n") + "\n"
+    if (input.writeTextFile) {
+      input.writeTextFile(envPath, content)
+    } else {
+      try {
+        writeFileSync(envPath, content, { encoding: "utf8", mode: 0o600 })
+      } catch {
+        // Ignore write failures if the directory/file isn't writable
+      }
+    }
+  }
+
+  return { granaryHome, env: mergedEnv }
 }
 
 function readGranaryEnvFile(path: string, readTextFile?: (path: string) => string | undefined) {

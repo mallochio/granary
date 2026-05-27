@@ -52,9 +52,10 @@ function providerChecks(config: ProviderConfig): DoctorCheck[] {
   }
 
   if (config.transcriptionProviderId !== "demo") {
+    const isMistralBackedByOpenRouter = config.transcriptionProviderId === "mistral" && !config.mistralApiKey && config.openRouterApiKey
     checks.push({
-      name: "MISTRAL_API_KEY",
-      ok: Boolean(config.mistralApiKey),
+      name: isMistralBackedByOpenRouter ? "OPENROUTER_API_KEY" : "MISTRAL_API_KEY",
+      ok: isMistralBackedByOpenRouter ? true : Boolean(config.mistralApiKey),
       required: config.transcriptionProviderId === "mistral",
     })
   }

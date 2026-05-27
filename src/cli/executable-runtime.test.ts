@@ -27,6 +27,87 @@ describe("createExecutableRuntimeConfig", () => {
 
     expect(config.env.GRANARY_LLM_PROVIDER).toBe("demo")
   })
+
+  test("syncs key when present in input env but not in .env", () => {
+    let writtenPath = ""
+    let writtenContent = ""
+    const commandsRun: string[][] = []
+
+    const config = createExecutableRuntimeConfig({
+      env: { GRANARY_HOME: "/tmp/granary-home", OPENROUTER_API_KEY: "new-key" },
+      readTextFile: () => "",
+      writeTextFile: (path, content) => {
+        writtenPath = path
+        writtenContent = content
+      },
+      platform: "darwin",
+      runCommandSync: (cmd, args) => {
+        commandsRun.push([cmd, ...args])
+        return { status: 0, stdout: "", stderr: "" }
+      },
+    })
+
+    expect(config.env.OPENROUTER_API_KEY).toBe("new-key")
+    expect(writtenPath).toBe("/tmp/granary-home/.env")
+    expect(writtenContent).toContain("OPENROUTER_API_KEY=new-key")
+    const addCommand = commandsRun.find(cmd => cmd.includes("add-generic-password") && cmd.includes("OPENROUTER_API_KEY"))
+    expect(addCommand).toEqual([
+      "security", "add-generic-password", "-U", "-s", "ai.granary", "-a", "OPENROUTER_API_KEY", "-w", "new-key"
+    ])
+  })
+
+  test("retrieves missing key from Keychain", () => {
+    let writtenPath = ""
+    let writtenContent = ""
+    const commandsRun: string[][] = []
+
+    const config = createExecutableRuntimeConfig({
+      env: { GRANARY_HOME: "/tmp/granary-home" },
+      readTextFile: () => "",
+      writeTextFile: (path, content) => {
+        writtenPath = path
+        writtenContent = content
+      },
+      platform: "darwin",
+      runCommandSync: (cmd, args) => {
+        commandsRun.push([cmd, ...args])
+        if (args.includes("find-generic-password") && args.includes("MISTRAL_API_KEY")) {
+          return { status: 0, stdout: "mistral-key\n", stderr: "" }
+        }
+        return { status: 44, stdout: "", stderr: "" }
+      },
+    })
+
+    expect(config.env.MISTRAL_API_KEY).toBe("mistral-key")
+    expect(writtenPath).toBe("/tmp/granary-home/.env")
+    expect(writtenContent).toContain("MISTRAL_API_KEY=mistral-key")
+    expect(commandsRun.some(cmd => cmd.includes("MISTRAL_API_KEY"))).toBe(true)
+  })
+
+  test("does not spawn security tool if key matches .env", () => {
+    let writtenPath = ""
+    let writtenContent = ""
+    const commandsRun: string[][] = []
+
+    const config = createExecutableRuntimeConfig({
+      env: { GRANARY_HOME: "/tmp/granary-home", OPENROUTER_API_KEY: "existing-key" },
+      readTextFile: () => "OPENROUTER_API_KEY=existing-key\n",
+      writeTextFile: (path, content) => {
+        writtenPath = path
+        writtenContent = content
+      },
+      platform: "darwin",
+      runCommandSync: (cmd, args) => {
+        commandsRun.push([cmd, ...args])
+        return { status: 0, stdout: "", stderr: "" }
+      },
+    })
+
+    expect(config.env.OPENROUTER_API_KEY).toBe("existing-key")
+    expect(writtenPath).toBe("")
+    const opKeyCommands = commandsRun.filter(cmd => cmd.includes("OPENROUTER_API_KEY"))
+    expect(opKeyCommands).toEqual([])
+  })
 })
 
 describe("parseEnvFile", () => {

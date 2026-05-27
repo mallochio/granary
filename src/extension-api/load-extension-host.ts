@@ -15,7 +15,6 @@ export async function loadExtensionHost(env: Record<string, string | undefined>,
     openRouterModel: providerConfig.openRouterModel,
     mistralApiKey: providerConfig.mistralApiKey,
     mistralTranscriptionModel: providerConfig.mistralTranscriptionModel,
-    deepgramApiKey: providerConfig.deepgramApiKey,
   }))
 
   await loadDiscoveredExtensions(host, { granaryHome, env })
