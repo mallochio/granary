@@ -1,6 +1,6 @@
 # Granary — Project specification
 
-**Version:** 0.2.0 (spec revision 2026-05-23)
+**Version:** 0.2.0 (spec revision 2026-05-27)
 **Canonical doc:** This file is the only document under `docs/`. It is written for a context-wiped LLM or a new human contributor.
 
 ---
@@ -73,12 +73,12 @@ Product metaphor: “supercharged Granola” — calendar-aware capture, timelin
     meet-agent/           # Calendar source, capture session, conference-link detection
     recording/            # ffmpeg recording provider
     utils/                # ffprobe runner, shared utilities
-  macos/GranaryMenubar/   # Minimal Swift menubar app (calendar prompts, IPC client)
+  macos/GranaryMenubar/   # Swift menubar app with embedded CLI binary, mic.fill icon
   examples/               # Sample extensions (noop-stt, notion)
-  scripts/                # install.sh, coverage gate, DMG/binary/menubar build
+  scripts/                # install.sh, install-local.sh, build-release.sh, DMG/menubar build
   docs/                   # PROJECT_SPEC.md only
   legacy/                 # Historical Swift app (read-only reference)
-  .github/workflows/      # ci.yml, release.yml
+  .github/workflows/      # ci.yml, release.yml (DMG + Linux binary)
 ```
 
 **Entry point:** `src/cli/index.ts` (`package.json` → `bin.granary`).
@@ -294,7 +294,7 @@ The background daemon (`src/daemon/run-daemon.ts`) polls a Google Calendar priva
 | `on` | Daemon auto-starts recording when a conference event enters the lead window |
 | `off` | Daemon polls calendar only; no capture or prompts |
 
-**GranaryMenubar.app** (`macos/GranaryMenubar/main.swift`): Minimal macOS menubar that polls daemon IPC every 30s for agenda. Shows upcoming meetings with Record/Skip/Snooze per event, Stop, Ad hoc record, Open chat (launches `granary chat --tui` in Terminal), and Quit (sends `shutdown` IPC, terminates app). Build via `bun run build:menubar`.
+**GranaryMenubar.app** (`macos/GranaryMenubar/main.swift`): Minimal macOS menubar with `mic.fill` SF Symbol icon. Polls daemon IPC every 30s for agenda. Shows upcoming meetings with Record/Skip/Snooze per event, Stop, Ad hoc record, Open chat (launches `granary chat --tui` in Terminal), and Quit (sends `shutdown` IPC, terminates app). On first launch, auto-installs the `granary` CLI binary to `~/.local/bin` from the embedded resource. Build via `bun run build:menubar`.
 
 **Capture lifecycle:** `startMeetingCapture` creates meeting directory, starts ffmpeg recording session, writes `active-capture.json`. `stopMeetingCapture` stops recording, finalizes media, auto-runs pipeline. Daemon auto-stops capture when event end time is reached.
 
@@ -387,29 +387,38 @@ Template: repo root `.env.example`.
 
 **Install (releases):**
 
+**macOS (DMG — primary):**
+
+Download `Granary-*.dmg` from [GitHub Releases](https://github.com/mallochio/granary/releases), open it, drag **Granary.app** to Applications. First launch auto-installs `granary` CLI to `~/.local/bin`.
+
+**One-liner (macOS/Linux):**
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/mallochio/granary/main/scripts/install.sh | bash
 ```
 
-See [`scripts/install.sh`](../scripts/install.sh) for flags (`--cli-only`, `--with-daemon`, `GRANARY_VERSION`, local `GRANARY_INSTALL_FROM_DIR` for CI).
+macOS: downloads DMG, installs app, CLI auto-installed on first launch.
+Linux: installs CLI binary to `~/.local/bin`.
+
+See [`scripts/install.sh`](../scripts/install.sh) for flags (`--with-daemon`, `--install-ffmpeg`, `GRANARY_VERSION`, local `GRANARY_INSTALL_FROM_DIR` for CI).
 
 **Develop from source:**
 
 ```bash
 bun install
-bun link                    # exposes `granary` CLI
+bash scripts/install-local.sh    # symlinks granary CLI to ~/.local/bin
 
 bun test src                # unit + integration tests
 bun run test:coverage       # ≥80% line coverage (scripts/check-coverage.ts)
 bun run typecheck
 bun run lint
 bun run doctor              # shortcut: bun src/cli/index.ts doctor
-bun run build:standalone    # compile dist/granary
+bun run build:dmg           # build Granary.app + DMG (macOS)
 ```
 
 **Stack:** Bun 1.x, TypeScript 5.x, `@opentui/core`, Biome linter, ffmpeg/ffprobe on PATH for real media.
 
-**CI:** `.github/workflows/ci.yml` (lint, test, coverage, menubar compile check on macOS), `.github/workflows/release.yml` (tag `v*` → binaries + menubar).
+**CI:** `.github/workflows/ci.yml` (lint, test, coverage, menubar compile check on macOS), `.github/workflows/release.yml` (tag `v*` → DMG + Linux binary).
 
 ---
 

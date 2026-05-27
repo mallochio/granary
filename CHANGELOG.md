@@ -6,7 +6,17 @@ All notable changes are documented here. Version numbers follow [package.json](p
 
 ### Added
 
-- **`scripts/install.sh`**: one-liner install from GitHub Releases (`curl … | bash`); macOS CLI + menubar, Linux CLI; checksum verification; optional `--with-daemon` and `--install-ffmpeg`
+- **`scripts/install.sh`**: one-liner install from GitHub Releases (`curl … | bash`); macOS DMG + auto-install CLI, Linux CLI; checksum verification; optional `--with-daemon` and `--install-ffmpeg`
+- **`scripts/install-local.sh`**: developer install — symlinks `granary` CLI to `~/.local/bin`
+- **`scripts/build-release.sh`**: unified build — menubar + embedded CLI + DMG
+
+### Changed
+
+- **DMG-first distribution**: `Granary.app` is the primary artifact; CLI binary embedded in app bundle Resources
+- **Menubar icon**: `mic.fill` SF Symbol (template image) replaces text title
+- **Auto-install CLI**: menubar app installs `granary` to `~/.local/bin` on first launch
+- `install.sh` downloads DMG on macOS (no longer needs separate CLI + menubar archives)
+- `release.yml` publishes DMG + Linux binary
 
 ### Removed
 
@@ -37,7 +47,7 @@ No user-facing CLI behavior changes.
 - Conference-link detection in calendar ICS (`meet.google.com`, Zoom, Teams, …)
 - `active-capture.json` + `daemon-state.json` under `GRANARY_HOME`
 - Default `granary` (no args) shows status; legacy meeting browser via `granary browse`
-- Menubar included in release artifacts (`GranaryMenubar-macos.tar.gz`)
+- Menubar included in release artifacts as DMG (`Granary-*.dmg`)
 - Menubar compile check in CI (macOS job)
 - Daemon/IPC integration tests, chat-opentui tests (189 total, up from 170)
 - Deprecation notice for legacy `granary browse` TUI
