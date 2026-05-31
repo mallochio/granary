@@ -41,6 +41,7 @@ export async function runCli(args: string[], options: RunCliOptions): Promise<{ 
     from: parsed.from,
     clipPlanning,
     maxParallelSocialUploads: fileConfig.interhuman?.maxParallelUploads ?? 2,
+    notesSystemPrompt: fileConfig.llm?.systemPrompt,
     activeSpeakerCrop: {
       enabled: fileConfig.interhuman?.cropActiveSpeaker ?? false,
       confidenceThreshold: fileConfig.interhuman?.tileConfidenceThreshold ?? 0.65,

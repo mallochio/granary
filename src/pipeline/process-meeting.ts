@@ -48,6 +48,7 @@ export async function processMeeting(input: {
   clipPlanning?: ClipPlanningConfig
   maxParallelSocialUploads?: number
   activeSpeakerCrop?: ActiveSpeakerCropConfig
+  notesSystemPrompt?: string
 }): Promise<void> {
   const from = input.from ?? "scratch"
   const clipPlanning = input.clipPlanning ?? DEFAULT_CLIP_PLANNING_CONFIG
@@ -485,6 +486,7 @@ async function processNotesStage({
   input: {
     memoryStore?: MeetingMemoryStore
     llmProvider: { complete(input: LlmCompletionInput): Promise<LlmCompletionResult> }
+    notesSystemPrompt?: string
   }
   from: ProcessFromStage
   hasNotes: boolean
@@ -517,9 +519,14 @@ async function processNotesStage({
     title: meetingData.title,
     timeline,
     memory: memoryContext,
+    speakers: transcript.speakers,
   })
 
-  const notes = await input.llmProvider.complete({ prompt })
+  const notes = await input.llmProvider.complete({
+    prompt,
+    system: input.notesSystemPrompt,
+    temperature: 0.2,
+  })
   const structuredNotes = parseStructuredNotes(notes.text)
   const speechEvents = timeline.events.filter((event) => event.type !== "note")
 

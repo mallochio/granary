@@ -1,4 +1,5 @@
 import type { MeetingTimeline, SocialSignalTimelineEvent, TranscriptTimelineEvent } from "../domain/timeline"
+import type { TranscriptSpeaker } from "../domain/transcript"
 import type { MemorySearchResult } from "../memory/memory-store"
 import { attachSignalsToTranscriptRows } from "./attach-transcript-signals"
 
@@ -7,11 +8,13 @@ export type BuildProductionNotesPromptInput = {
   title: string
   timeline: MeetingTimeline
   memory: MemorySearchResult[]
+  speakers?: TranscriptSpeaker[]
 }
 
 export function buildProductionNotesPrompt(input: BuildProductionNotesPromptInput): string {
   const transcriptEvents = input.timeline.events.filter((event): event is TranscriptTimelineEvent => event.type === "transcript")
   const socialEvents = input.timeline.events.filter((event): event is SocialSignalTimelineEvent => event.type === "social_signal")
+  const speakerLabels = new Map((input.speakers ?? []).map((speaker) => [speaker.id, speaker.label]))
 
   const attached = attachSignalsToTranscriptRows(
     transcriptEvents.map((seg) => ({
@@ -34,7 +37,8 @@ export function buildProductionNotesPrompt(input: BuildProductionNotesPromptInpu
     .map((seg) => {
       const time = formatTime(seg.startMs)
       const badges = seg.signalLabels.map((signal) => `[${signal}]`).join(" ")
-      return `[${time}] ${seg.speakerId}: ${seg.text} ${badges}`.trim()
+      const speakerLabel = speakerLabels.get(seg.speakerId) ?? seg.speakerId
+      return `[${time}] ${speakerLabel}: ${seg.text} ${badges}`.trim()
     })
     .join("\n")
 
@@ -43,11 +47,16 @@ export function buildProductionNotesPrompt(input: BuildProductionNotesPromptInpu
     return `[Past Context: ${title} / ${m.kind}] ${m.content}`
   }).join("\n")
 
-  return `You are a terminal-native meeting assistant.
+  return `You are Granary, a local-first meeting intelligence assistant. Produce Granola-like notes, but richer: combine what was said from the Mistral diarized transcript with Interhuman video/social analysis signals and relevant past memory.
 
 Meeting: ${input.title}
 
-Create concise, structured meeting notes grouped strictly by the following sections:
+Source hierarchy:
+- Transcript text is the factual source of truth for what participants said.
+- Interhuman social/video signals are supporting evidence for engagement, hesitation, emphasis, or other nonverbal context.
+- Past context can connect decisions and recurring themes across meetings, but must not override the current meeting.
+
+Create concise, structured executive meeting notes grouped strictly by the following sections:
 - Summary
 - Decisions
 - Action Items
@@ -61,8 +70,12 @@ Rules:
 2. Use cautious language for social signals (e.g. "Speaker A may have indicated hesitation"). Never state emotions as absolute facts.
 3. Keep factual claims strictly separate from social interpretations.
 4. Integrate any relevant past context to connect current decisions to past ones.
+5. Write in a crisp chief-of-staff style: specific, skimmable, and useful for someone who missed the meeting.
+6. If Interhuman signals are sparse or generic, say less about social observations rather than inventing meaning.
+7. Prefer named speakers when labels are available; otherwise use speaker ids consistently.
+8. Speaker labels may come from diarization defaults or user corrections; do not infer real names unless provided in the transcript metadata.
 
-Transcript & Social Signals:
+Mistral Transcript With Interhuman Signals Attached:
 ${formattedTranscript}
 
 Relevant Past Context:

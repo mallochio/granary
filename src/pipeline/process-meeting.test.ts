@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { mkdtemp, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -40,5 +40,38 @@ describe("processMeeting", () => {
     expect(timeline.events.some((event: MeetingTimelineEvent) => event.type === "note" && event.section === "summary")).toBe(true)
     expect(storedDocs.length).toBeGreaterThan(0)
     expect(storedDocs[0].kind).toBe("transcript_segment")
+  })
+
+  test("passes configured notes system prompt to the analysis model", async () => {
+    const tempDir = await mkdtemp(join(tmpdir(), "granary-process-notes-system-"))
+    const meetingPath = join(tempDir, "m1")
+    let seenSystem: string | undefined
+    try {
+      await mkdir(join(meetingPath, "media"), { recursive: true })
+      await Bun.write(join(meetingPath, "media", "original.mp4"), "video")
+      await Bun.write(join(meetingPath, "meeting.json"), JSON.stringify({ id: "m1", title: "Planning", status: "imported", sourceMediaPath: "source.mp4", localPath: meetingPath, createdAt: "now", updatedAt: "now", speakers: [] }))
+
+      await processMeeting({
+        meetingPath,
+        notesSystemPrompt: "Analyze like Granary.",
+        runCommand: async () => {},
+        transcriptionProvider: {
+          async transcribe() {
+            return { speakers: [{ id: "speaker_a", label: "Speaker A", source: "diarization" }], segments: [{ id: "t1", speakerId: "speaker_a", startMs: 1000, endMs: 5000, text: "Hello" }] }
+          },
+        },
+        socialAnalysisProvider: { async analyzeClip() { return { signals: [] } } },
+        llmProvider: {
+          async complete(input) {
+            seenSystem = input.system
+            return { text: "# Summary\nDone" }
+          },
+        },
+      })
+
+      expect(seenSystem).toBe("Analyze like Granary.")
+    } finally {
+      await rm(tempDir, { recursive: true, force: true })
+    }
   })
 })
