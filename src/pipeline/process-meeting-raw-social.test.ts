@@ -67,7 +67,10 @@ describe("processMeeting raw social persistence", () => {
     })
 
     const lines = (await Bun.file(join(meetingPath, "analysis", "interhuman.raw.jsonl")).text()).trim().split("\n")
-    expect(lines.map((line) => JSON.parse(line).response.requestId)).toEqual(["raw-1", "raw-2"])
+    expect(lines.map((line) => JSON.parse(line).clipId)).toEqual([
+      "speaker_a_000000500_000004500",
+      "speaker_b_000006500_000010500",
+    ])
   })
 
   test("writes valid JSONL objects with response metadata when present", async () => {

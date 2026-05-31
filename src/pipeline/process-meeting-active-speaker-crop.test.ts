@@ -18,7 +18,7 @@ describe("processMeeting active speaker crop", () => {
 
     await processMeeting({
       meetingPath,
-      activeSpeakerCrop: { enabled: true, confidenceThreshold: 0.65, cropPaddingPx: 8 },
+      activeSpeakerCrop: { enabled: true, confidenceThreshold: 0.65, cropPaddingPx: 8, tileSampleFps: 1 },
       runCommand: async () => {},
       transcriptionProvider: {
         async transcribe() {

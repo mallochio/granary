@@ -2,6 +2,23 @@ export function buildExtractAudioCommand(inputPath: string, outputPath: string):
   return ["ffmpeg", "-y", "-i", inputPath, "-vn", "-acodec", "pcm_s16le", "-ar", "16000", "-ac", "1", outputPath]
 }
 
+export function buildSampleVideoFramesCommand(input: {
+  inputPath: string
+  outputPattern: string
+  fps: number
+  maxFrames: number
+}): string[] {
+  return ["ffmpeg", "-y", "-i", input.inputPath, "-vf", `fps=${input.fps}`, "-frames:v", String(input.maxFrames), "-pix_fmt", "rgb24", input.outputPattern]
+}
+
+export function buildSampleVideoFrameAtCommand(input: {
+  inputPath: string
+  outputPath: string
+  timestampMs: number
+}): string[] {
+  return ["ffmpeg", "-y", "-ss", seconds(input.timestampMs), "-i", input.inputPath, "-frames:v", "1", "-pix_fmt", "rgb24", input.outputPath]
+}
+
 export function buildSpeakerClipCommand(input: {
   inputPath: string
   outputPath: string

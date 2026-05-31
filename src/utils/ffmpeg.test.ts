@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { buildExtractAudioCommand, buildSpeakerClipCommand } from "./ffmpeg"
+import { buildExtractAudioCommand, buildSampleVideoFrameAtCommand, buildSampleVideoFramesCommand, buildSpeakerClipCommand } from "./ffmpeg"
 
 describe("ffmpeg command builders", () => {
   test("builds a normalized wav extraction command", () => {
@@ -13,6 +13,23 @@ describe("ffmpeg command builders", () => {
     expect(buildSpeakerClipCommand({ inputPath: "meeting.mp4", outputPath: "clip.mp4", startMs: 12000, endMs: 21500 })).toEqual([
       "ffmpeg", "-y", "-ss", "12.000", "-to", "21.500", "-i", "meeting.mp4", "-vf", "scale='min(1280,iw)':-2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-c:a", "aac", "-b:a", "96k", "clip.mp4",
     ])
+  })
+
+  test("builds a frame sampling command", () => {
+    expect(buildSampleVideoFramesCommand({
+      inputPath: "meeting.mp4",
+      outputPattern: "frames/frame_%04d.ppm",
+      fps: 1,
+      maxFrames: 12,
+    })).toEqual(["ffmpeg", "-y", "-i", "meeting.mp4", "-vf", "fps=1", "-frames:v", "12", "-pix_fmt", "rgb24", "frames/frame_%04d.ppm"])
+  })
+
+  test("builds a timestamped frame sampling command", () => {
+    expect(buildSampleVideoFrameAtCommand({
+      inputPath: "meeting.mp4",
+      outputPath: "frames/frame_0001.ppm",
+      timestampMs: 12500,
+    })).toEqual(["ffmpeg", "-y", "-ss", "12.500", "-i", "meeting.mp4", "-frames:v", "1", "-pix_fmt", "rgb24", "frames/frame_0001.ppm"])
   })
 
   test("builds a cropped speaker clip command", () => {

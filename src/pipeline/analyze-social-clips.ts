@@ -35,6 +35,7 @@ export async function analyzeSocialClips(input: {
   const maxParallel = input.maxParallelUploads ?? 2
   const maxBytes = input.maxClipBytes ?? DEFAULT_MAX_BYTES
   const cropPlansByClipId = new Map((input.cropPlans ?? []).map((plan) => [plan.clipId, plan]))
+  const rawRecords: Array<string | undefined> = []
 
   let index = 0
   async function worker() {
@@ -65,7 +66,7 @@ export async function analyzeSocialClips(input: {
               analyze: () => analyzeClipWithRetry(input.socialProvider, outputPath),
             }))
           : await analyzeClipWithRetry(input.socialProvider, outputPath)
-        await appendFile(input.rawSocialPath, `${JSON.stringify({ clipId: clip.id, clipPath: outputPath, response: social })}\n`)
+        rawRecords[clipIndex] = JSON.stringify({ clipId: clip.id, clipPath: outputPath, response: social })
         signals.push(...remapClipSignalsToMeeting({
           clipId: clip.id,
           speakerId: clip.speakerId,
@@ -82,6 +83,8 @@ export async function analyzeSocialClips(input: {
   }
 
   await Promise.all(Array.from({ length: Math.min(maxParallel, input.clips.length) }, () => worker()))
+  const rawText = rawRecords.filter((record) => record !== undefined).join("\n")
+  if (rawText) await appendFile(input.rawSocialPath, `${rawText}\n`)
   return { signals, partial: failedClipIds.length > 0, failedClipIds }
 }
 

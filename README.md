@@ -295,7 +295,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Current Interhuman integration on `main` is speaker-aware in time, but not person-isolated in pixels. In gallery layouts (for example Zoom with four tiles), the stable path sends a time-windowed full-frame clip, so multiple faces can still be visible during analysis.
 
-The `feat/active-speaker-cropping` branch adds an opt-in v1 scaffold for active-speaker tile cropping. It is disabled by default and keeps full-frame clips as the fallback path.
+The `feat/active-speaker-cropping` branch adds opt-in active-speaker tile cropping. It is disabled by default and keeps full-frame clips as the fallback path.
 
 Enable it in `~/.granary/config.json`:
 
@@ -304,6 +304,7 @@ Enable it in `~/.granary/config.json`:
   "interhuman": {
     "cropActiveSpeaker": true,
     "tileConfidenceThreshold": 0.65,
+    "tileSampleFps": 1,
     "cropPaddingPx": 8
   }
 }
@@ -319,18 +320,17 @@ Crop plans with enough confidence produce cropped Interhuman uploads through ffm
 
 What exists in the branch today:
 
-1. Static gallery grid detection from video dimensions and diarized speaker count.
-2. Tile rectangle rounding/smoothing for stable crop commands.
-3. Speaker-to-tile assignment by stable speaker order.
-4. Confidence-gated crop plans.
-5. Crop-aware ffmpeg extraction.
-6. Processing log stages: `detecting_tiles`, `tracking_tiles`, `assigning_speaker_tiles`.
+1. Sampled-frame tile detection from ffmpeg PPM frames for side-by-side, 2x2, and 3x3 gallery layouts.
+2. Static gallery grid fallback from video dimensions and diarized speaker count when frame sampling is unavailable.
+3. IoU-based tile tracking, layout-change splitting, and coordinate smoothing for stable crop commands.
+4. Speaker-to-tile assignment using active-speaker border cues first, then per-tile motion energy, then confidence fallback.
+5. Confidence-gated crop plans.
+6. Crop-aware ffmpeg extraction.
+7. Processing log stages: `detecting_tiles`, `tracking_tiles`, `assigning_speaker_tiles`.
 
-What still needs real visual intelligence:
+Current limitations:
 
-1. Detect participant tiles from sampled frames instead of assuming a static grid.
-2. Track layout changes over time.
-3. Assign active speakers using visual cues such as active-speaker borders, mouth motion, or platform metadata.
-4. Persist confidence reasons that distinguish no tile, low confidence, layout change, and visual ambiguity.
-
-This keeps current behavior reliable while creating the plumbing needed for higher-quality single-person feeds once tile tracking confidence is high.
+1. Visual assignment is heuristic, not a face-recognition or identity model.
+2. It is tuned for common gallery layouts with visible gutters or active-speaker borders.
+3. Ambiguous layouts, weak motion cues, or low confidence fall back to full-frame clips.
+This keeps current behavior reliable while producing single-person feeds only when tile tracking confidence is high.

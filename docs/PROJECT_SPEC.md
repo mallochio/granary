@@ -51,7 +51,7 @@ Product metaphor: “supercharged Granola” — calendar-aware capture, timelin
 |---------|--------|
 | Meet tab detection without calendar | Tier 3+ heuristics |
 | Linux menubar | Daemon + CLI work; menubar macOS-only |
-| Active-speaker tile cropping for social analysis | In progress on `feat/active-speaker-cropping`; v1 scaffold is feature-flagged, writes tile/crop artifacts, and falls back to full-frame windows when confidence is low |
+| Active-speaker tile cropping for social analysis | In progress on `feat/active-speaker-cropping`; feature-flagged sampled-frame tile detection writes tile/crop artifacts and falls back to full-frame windows when confidence is low |
 
 ---
 
@@ -316,7 +316,7 @@ Every stage appends JSON lines into `analysis/processing-log.jsonl`, so operatio
 
 Interhuman is driven by clip planning. If transcript timestamps are missing or zero-length, clip planning can produce `clipCount: 0`, and no Interhuman calls are made. In that case processing can still complete, but social output will be empty.
 
-On `feat/active-speaker-cropping`, the social stage can optionally create crop plans before Interhuman upload. When `interhuman.cropActiveSpeaker` is enabled, `processMeeting` runs `detecting_tiles`, `tracking_tiles`, and `assigning_speaker_tiles` before `analyzing_social`. Confident crop plans add an ffmpeg crop rectangle to the clip extraction command; low-confidence plans keep the existing full-frame extraction path.
+On `feat/active-speaker-cropping`, the social stage can optionally create crop plans before Interhuman upload. When `interhuman.cropActiveSpeaker` is enabled, `processMeeting` runs `detecting_tiles`, `tracking_tiles`, and `assigning_speaker_tiles` before `analyzing_social`. Tile detection samples PPM frames with ffmpeg, detects common side-by-side, 2x2, and 3x3 gallery gutters, tracks rectangles by IoU, and assigns speakers using active-speaker border cues or per-tile motion energy. Confident crop plans add an ffmpeg crop rectangle to the clip extraction command; low-confidence or ambiguous plans keep the existing full-frame extraction path.
 
 ### 6.4 Extension API (summary)
 
@@ -383,7 +383,7 @@ Stages include: `processing`, `extracting_audio`, `transcribing`, `segmenting_vi
 
 - Merge same-speaker gaps &lt; 750 ms; padding 500 ms; min 3 s; max 120 s; max 50 clips per meeting
 - Clip ID: `{speakerId}_{startMs}_{endMs}` zero-padded
-- Active-speaker cropping is opt-in via `interhuman.cropActiveSpeaker`; v1 static-grid artifacts are `tile-tracks.json`, `speaker-tile-assignments.json`, and `crop-plans.json`
+- Active-speaker cropping is opt-in via `interhuman.cropActiveSpeaker`; sampled-frame artifacts are `tile-tracks.json`, `speaker-tile-assignments.json`, and `crop-plans.json`
 
 ---
 
@@ -406,7 +406,7 @@ Optional `~/.granary/config.json` — transcription/LLM model IDs, Interhuman co
 Active-speaker crop branch config under `interhuman`:
 - `cropActiveSpeaker`: boolean, default false
 - `tileConfidenceThreshold`: number, default 0.65
-- `tileSampleFps`: number, currently reserved
+- `tileSampleFps`: number, default 1
 - `cropPaddingPx`: number, default 8
 
 Runtime resolution order for provider secrets on macOS is:
