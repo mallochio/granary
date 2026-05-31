@@ -14,7 +14,7 @@ export function createMistralVoxtralTranscriptionProvider(input: {
   apiKey: string
   model?: string
   fetch?: typeof fetch
-  readFile?: typeof readFile
+  readFile?: typeof readFile | ((path: string) => Promise<Blob>)
   endpoint?: string
   isOpenRouter?: boolean
 }): TranscriptionProvider {
@@ -25,7 +25,7 @@ export function createMistralVoxtralTranscriptionProvider(input: {
 
   return {
     async transcribe(audioPath: string) {
-      const fileBytes = await doReadFile(audioPath)
+      const fileBytes = await readAudioBytes(doReadFile, audioPath)
 
       if (input.isOpenRouter) {
         const base64Data = Buffer.from(fileBytes).toString("base64")
@@ -74,4 +74,10 @@ export function createMistralVoxtralTranscriptionProvider(input: {
       }
     },
   }
+}
+
+async function readAudioBytes(doReadFile: typeof readFile | ((path: string) => Promise<Blob>), audioPath: string): Promise<Uint8Array> {
+  const file = await doReadFile(audioPath)
+  if (file instanceof Blob) return new Uint8Array(await file.arrayBuffer())
+  return new Uint8Array(file)
 }

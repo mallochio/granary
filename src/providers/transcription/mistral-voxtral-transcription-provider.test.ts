@@ -78,4 +78,21 @@ describe("Mistral Voxtral transcription provider", () => {
     expect(result.segments).toHaveLength(1)
     expect(result.segments[0]).toMatchObject({ speakerId: "speaker_a", startMs: 0, text: "Transcribed audio message via OpenRouter" })
   })
+
+  test("accepts Blob readers for OpenRouter Speech-to-Text", async () => {
+    const provider = createMistralVoxtralTranscriptionProvider({
+      apiKey: "openrouter-test-key",
+      isOpenRouter: true,
+      fetch: async (_url, init) => {
+        const body = JSON.parse(init?.body as string)
+        expect(body.input_audio.data).toBe(Buffer.from([1, 2, 3]).toString("base64"))
+        return new Response(JSON.stringify({ text: "Blob audio" }))
+      },
+      readFile: async () => new Blob([new Uint8Array([1, 2, 3])]),
+    })
+
+    const result = await provider.transcribe("/tmp/meeting-audio.wav")
+
+    expect(result.segments[0].text).toBe("Blob audio")
+  })
 })

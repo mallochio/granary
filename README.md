@@ -144,6 +144,8 @@ For a successful Interhuman run, `granary logs` should show `segmenting_video` w
 
 Artifacts are written to `~/.granary/meetings/<meeting-id>/analysis/`. The most important files are `transcript.normalized.json`, `interhuman.raw.jsonl`, `social.normalized.json`, and `processing-log.jsonl`.
 
+For long recordings, prefer native Mistral transcription with `MISTRAL_API_KEY`. OpenRouter Speech-to-Text can work for short audio, but the selected Voxtral model may reject larger audio inputs. A local 16-minute Zoom recording was verified with native Mistral transcription, Interhuman social analysis, OpenRouter notes, and memory indexing; active-speaker crop planning ran but fell back to full-frame clips because the sampled frames were visually ambiguous.
+
 If you need to rerun only the social stage after changing provider keys or settings, use:
 
 ```bash
