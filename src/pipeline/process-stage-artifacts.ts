@@ -8,6 +8,9 @@ export type StageArtifacts = {
   socialPath: string
   timelinePath: string
   notesPath: string
+  tileTracksPath: string
+  speakerTileAssignmentsPath: string
+  cropPlansPath: string
 }
 
 export function artifactPaths(meetingPath: string): StageArtifacts {
@@ -18,6 +21,9 @@ export function artifactPaths(meetingPath: string): StageArtifacts {
     socialPath: join(analysisPath, "social.normalized.json"),
     timelinePath: join(analysisPath, "timeline.json"),
     notesPath: join(analysisPath, "notes.md"),
+    tileTracksPath: join(analysisPath, "tile-tracks.json"),
+    speakerTileAssignmentsPath: join(analysisPath, "speaker-tile-assignments.json"),
+    cropPlansPath: join(analysisPath, "crop-plans.json"),
   }
 }
 

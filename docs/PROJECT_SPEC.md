@@ -51,6 +51,7 @@ Product metaphor: “supercharged Granola” — calendar-aware capture, timelin
 |---------|--------|
 | Meet tab detection without calendar | Tier 3+ heuristics |
 | Linux menubar | Daemon + CLI work; menubar macOS-only |
+| Active-speaker tile cropping for social analysis | In progress on `feat/active-speaker-cropping`; v1 scaffold is feature-flagged, writes tile/crop artifacts, and falls back to full-frame windows when confidence is low |
 
 ---
 
@@ -315,6 +316,8 @@ Every stage appends JSON lines into `analysis/processing-log.jsonl`, so operatio
 
 Interhuman is driven by clip planning. If transcript timestamps are missing or zero-length, clip planning can produce `clipCount: 0`, and no Interhuman calls are made. In that case processing can still complete, but social output will be empty.
 
+On `feat/active-speaker-cropping`, the social stage can optionally create crop plans before Interhuman upload. When `interhuman.cropActiveSpeaker` is enabled, `processMeeting` runs `detecting_tiles`, `tracking_tiles`, and `assigning_speaker_tiles` before `analyzing_social`. Confident crop plans add an ffmpeg crop rectangle to the clip extraction command; low-confidence plans keep the existing full-frame extraction path.
+
 ### 6.4 Extension API (summary)
 
 - Version: `EXTENSION_API_VERSION = 2` (`src/extension-api/version.ts`)
@@ -347,6 +350,9 @@ Interhuman is driven by clip planning. If transcript timestamps are missing or z
       notes.md
       processing-log.jsonl
       interhuman.raw.jsonl
+      tile-tracks.json                  # Active-speaker crop branch, optional
+      speaker-tile-assignments.json     # Active-speaker crop branch, optional
+      crop-plans.json                   # Active-speaker crop branch, optional
       clips/<clip-id>.mp4
     chat.jsonl               # At meeting root
 ```
@@ -377,6 +383,7 @@ Stages include: `processing`, `extracting_audio`, `transcribing`, `segmenting_vi
 
 - Merge same-speaker gaps &lt; 750 ms; padding 500 ms; min 3 s; max 120 s; max 50 clips per meeting
 - Clip ID: `{speakerId}_{startMs}_{endMs}` zero-padded
+- Active-speaker cropping is opt-in via `interhuman.cropActiveSpeaker`; v1 static-grid artifacts are `tile-tracks.json`, `speaker-tile-assignments.json`, and `crop-plans.json`
 
 ---
 
@@ -395,6 +402,12 @@ Secrets live in **environment** (or `$GRANARY_HOME/.env`), not in `config.json`.
 | `INTERHUMAN_API_KEY` | Social clip analysis |
 
 Optional `~/.granary/config.json` — transcription/LLM model IDs, Interhuman concurrency and clip bounds (`src/config/granary-config.ts`).
+
+Active-speaker crop branch config under `interhuman`:
+- `cropActiveSpeaker`: boolean, default false
+- `tileConfidenceThreshold`: number, default 0.65
+- `tileSampleFps`: number, currently reserved
+- `cropPaddingPx`: number, default 8
 
 Runtime resolution order for provider secrets on macOS is:
 1) process environment, 2) `$GRANARY_HOME/.env`, 3) keychain lookup via `ai.granary`, with shell-env fallback for Interhuman (`shell-env/INTERHUMAN_API_KEY` and legacy `shell-env/CINTERHUMAN_API_KEY`) in `src/cli/executable-runtime.ts`.

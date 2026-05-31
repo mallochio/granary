@@ -7,7 +7,11 @@ export function buildSpeakerClipCommand(input: {
   outputPath: string
   startMs: number
   endMs: number
+  crop?: { x: number; y: number; width: number; height: number }
 }): string[] {
+  const videoFilter = input.crop
+    ? `crop=${input.crop.width}:${input.crop.height}:${input.crop.x}:${input.crop.y},scale='min(1280,iw)':-2`
+    : "scale='min(1280,iw)':-2"
   return [
     "ffmpeg",
     "-y",
@@ -18,7 +22,7 @@ export function buildSpeakerClipCommand(input: {
     "-i",
     input.inputPath,
     "-vf",
-    "scale='min(1280,iw)':-2",
+    videoFilter,
     "-c:v",
     "libx264",
     "-preset",

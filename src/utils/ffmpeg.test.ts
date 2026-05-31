@@ -14,4 +14,14 @@ describe("ffmpeg command builders", () => {
       "ffmpeg", "-y", "-ss", "12.000", "-to", "21.500", "-i", "meeting.mp4", "-vf", "scale='min(1280,iw)':-2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-c:a", "aac", "-b:a", "96k", "clip.mp4",
     ])
   })
+
+  test("builds a cropped speaker clip command", () => {
+    expect(buildSpeakerClipCommand({
+      inputPath: "meeting.mp4",
+      outputPath: "clip.mp4",
+      startMs: 12000,
+      endMs: 21500,
+      crop: { x: 10, y: 20, width: 300, height: 200 },
+    })).toContain("crop=300:200:10:20,scale='min(1280,iw)':-2")
+  })
 })

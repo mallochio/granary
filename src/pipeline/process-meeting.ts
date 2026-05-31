@@ -12,10 +12,13 @@ import type { MeetingMemoryStore, MemorySearchResult } from "../memory/memory-st
 import type { MeetingMedia } from "../storage/meeting-media"
 import { mergeSpeakersFromTranscript, updateMeetingIndex } from "../storage/update-meeting-index"
 import { buildExtractAudioCommand, buildSpeakerClipCommand } from "../utils/ffmpeg"
+import { createFfprobeRunner } from "../utils/ffprobe-runner"
 import { analyzeSocialClips } from "./analyze-social-clips"
 import { DEFAULT_CLIP_PLANNING_CONFIG } from "./clip-planning-config"
 import type { ClipPlanningConfig } from "./clip-planning-config"
+import { detectVideoTiles } from "./detect-video-tiles"
 import { buildProductionNotesPrompt } from "./generate-notes"
+import { applyAudioDurationToUntimedTranscript } from "./normalize-untimed-transcript"
 import {
   artifactPaths,
   fileExists,
@@ -25,11 +28,11 @@ import {
   shouldRunTimeline,
   shouldRunTranscribe,
 } from "./process-stage-artifacts"
-import { applyAudioDurationToUntimedTranscript } from "./normalize-untimed-transcript"
 import { planSpeakerVideoClips } from "./segment-speaker-video"
+import { assignSpeakerTiles, buildCropPlans, type ActiveSpeakerCropConfig, type CropPlan } from "./speaker-tile-crop"
 import { parseStructuredNotes } from "./structured-notes"
 import { synthesizeTimeline } from "./synthesize-timeline"
-import { createFfprobeRunner } from "../utils/ffprobe-runner"
+import { trackVideoTiles } from "./track-video-tiles"
 
 type ProcessingStageStatus = "started" | "completed" | "failed"
 
@@ -44,6 +47,7 @@ export async function processMeeting(input: {
   from?: ProcessFromStage
   clipPlanning?: ClipPlanningConfig
   maxParallelSocialUploads?: number
+  activeSpeakerCrop?: ActiveSpeakerCropConfig
 }): Promise<void> {
   const from = input.from ?? "scratch"
   const clipPlanning = input.clipPlanning ?? DEFAULT_CLIP_PLANNING_CONFIG
@@ -328,6 +332,14 @@ async function processSocialStage({
 
     const clips = planSpeakerVideoClips(transcript.segments, clipPlanning)
     await logStage("segmenting_video", "completed", { clipCount: clips.length })
+    const cropPlans = await processActiveSpeakerCropStage({
+      input,
+      originalMediaPath,
+      transcript,
+      clips,
+      paths,
+      logStage,
+    })
 
     const socialResult = await analyzeSocialClips({
       clips,
@@ -337,6 +349,7 @@ async function processSocialStage({
       socialProvider: input.socialAnalysisProvider,
       runCommand: input.runCommand,
       buildSpeakerClipCommand: buildSpeakerClipCommand,
+      cropPlans,
       maxParallelUploads: input.maxParallelSocialUploads,
       cacheDir: join(analysisPath, "social-cache"),
       logStage,
@@ -361,6 +374,56 @@ async function processSocialStage({
   await logStage("analyzing_social", "completed", { skipped: true })
 
   return { signals, socialPartial }
+}
+
+async function processActiveSpeakerCropStage({
+  input,
+  originalMediaPath,
+  transcript,
+  clips,
+  paths,
+  logStage,
+}: {
+  input: { activeSpeakerCrop?: ActiveSpeakerCropConfig }
+  originalMediaPath: string
+  transcript: SpeakerTranscript
+  clips: ReturnType<typeof planSpeakerVideoClips>
+  paths: ReturnType<typeof artifactPaths>
+  logStage: (stage: string, status: ProcessingStageStatus, details?: Record<string, unknown>) => Promise<void>
+}): Promise<CropPlan[] | undefined> {
+  const config = input.activeSpeakerCrop
+  if (!config?.enabled || clips.length === 0) return undefined
+
+  await logStage("detecting_tiles", "started")
+  const detectedTiles = await detectVideoTiles({
+    videoPath: originalMediaPath,
+    transcript,
+    ffprobe: createFfprobeRunner(),
+    cropPaddingPx: config.cropPaddingPx,
+  })
+  await logStage("detecting_tiles", "completed", { tileCount: detectedTiles.length })
+
+  await logStage("tracking_tiles", "started")
+  const tileTracks = trackVideoTiles(detectedTiles)
+  await Bun.write(paths.tileTracksPath, JSON.stringify({ tiles: tileTracks }, null, 2))
+  await logStage("tracking_tiles", "completed", { tileCount: tileTracks.length })
+
+  await logStage("assigning_speaker_tiles", "started")
+  const assignments = assignSpeakerTiles({
+    clips,
+    transcript,
+    tileTracks,
+    confidenceThreshold: config.confidenceThreshold,
+  })
+  const cropPlans = buildCropPlans({ assignments, tileTracks })
+  await Bun.write(paths.speakerTileAssignmentsPath, JSON.stringify({ assignments }, null, 2))
+  await Bun.write(paths.cropPlansPath, JSON.stringify({ cropPlans }, null, 2))
+  await logStage("assigning_speaker_tiles", "completed", {
+    assignmentCount: assignments.length,
+    croppedClipCount: cropPlans.filter((plan) => plan.mode === "crop").length,
+    fallbackClipCount: cropPlans.filter((plan) => plan.mode === "full_frame").length,
+  })
+  return cropPlans
 }
 
 async function processTimelineStage({

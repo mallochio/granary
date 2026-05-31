@@ -68,6 +68,52 @@ OPENROUTER_MODEL=deepseek/deepseek-v4-flash
 
 Provider env is loaded from `~/.granary/.env`; shell environment variables override that file. Full reference: **[docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md)**.
 
+## Quick mental model
+
+Think of Granary as five connected parts.
+
+`Capture control` decides when a meeting is recorded (daemon, menubar, `granary record`).
+`Meeting storage` keeps raw media and all derived artifacts under `~/.granary/meetings/<id>/`.
+`Pipeline` transforms media into transcript, social signals, timeline, and notes.
+`Memory index` turns processed meetings into searchable chunks in `memory.db`.
+`Chat` uses those local artifacts and memory results to answer questions.
+
+Most confusion disappears if you inspect one meeting folder while running `granary logs <meeting-id>`, because each pipeline stage writes both artifacts and stage events in order.
+
+## High-level architecture
+
+Granary is two systems that share the same local storage.
+
+The first system is capture and orchestration: daemon, menubar, and CLI commands coordinate when to record and when to process. The second system is analysis and retrieval: the pipeline generates transcript/social/timeline/notes artifacts, then memory indexing powers chat and search.
+
+```mermaid
+flowchart LR
+  user[User]
+  cli[CLI and Menubar]
+  daemon[Daemon]
+  pipeline[Pipeline]
+  localStore[Local Storage under ~/.granary]
+  providers[Optional Providers]
+  chat[Chat and Memory Search]
+
+  user --> cli
+  cli --> daemon
+  cli --> pipeline
+  daemon --> pipeline
+  pipeline --> localStore
+  pipeline --> providers
+  localStore --> chat
+  user --> chat
+```
+
+### What runs where
+
+`granary daemon` and `Granary.app` manage calendar-aware recording and control flow. `granary process` runs the meeting pipeline stages. `granary chat` and `granary memory search` read local artifacts and memory index, then optionally call LLM providers for responses.
+
+### What stays local vs what is sent out
+
+Meeting media, derived artifacts, and memory DB live in `~/.granary`. External API calls happen only when configured: Mistral for transcription, Interhuman for social clip analysis, and OpenRouter for notes/chat completions.
+
 ## Test with your own recordings (real providers)
 
 If you want a true end-to-end run on your own media, use a short recording where people are actually speaking and avoid `--demo`.
@@ -112,6 +158,66 @@ The social stage depends on transcript timing. If transcript segments have no us
 
 Provider loading goes through `src/extension-api/load-extension-host.ts` and `src/extensions/built-ins.ts`. Interhuman is only used when `GRANARY_SOCIAL_PROVIDER=interhuman` and `INTERHUMAN_API_KEY` is available.
 
+### Pipeline stage diagram
+
+```mermaid
+flowchart TD
+  importedMedia[Imported Media]
+  extractAudio[Extract Audio]
+  transcribe[Transcribe Audio]
+  planClips[Plan Speaker Clips]
+  socialAnalysis[Analyze Social Clips]
+  synthTimeline[Synthesize Timeline]
+  generateNotes[Generate Notes]
+  indexMemory[Index Memory]
+  ready[Processed Meeting]
+
+  importedMedia --> extractAudio
+  extractAudio --> transcribe
+  transcribe --> planClips
+  planClips --> socialAnalysis
+  socialAnalysis --> synthTimeline
+  synthTimeline --> generateNotes
+  generateNotes --> indexMemory
+  indexMemory --> ready
+```
+
+### Artifacts produced by stage
+
+`transcribing` writes `analysis/transcript.normalized.json`. `analyzing_social` writes `analysis/interhuman.raw.jsonl` and normalized social signals in `analysis/social.normalized.json`. `synthesizing_timeline` writes `analysis/timeline.json`. `generating_notes` writes `analysis/notes.md`. Each stage appends status entries to `analysis/processing-log.jsonl`.
+
+### Why `--from social` is useful
+
+When transcription is already correct but provider setup changed, `granary process <meeting-id> --from social` reruns clip segmentation and social analysis onward without redoing import and transcription.
+
+### How multi-person video processing works
+
+Granary processes social signals from speaker-aware clips, not from the whole video in one request.
+
+It first uses the transcript speaker turns. Adjacent turns from the same speaker are merged when the silence gap is small (default 750ms). Then each merged window gets padding (default 500ms) but is clamped if another speaker overlaps. Long windows are split (default max 120s) and tiny windows are dropped (default min 3s). Each clip is extracted with ffmpeg, uploaded for social analysis, then mapped back onto meeting time so timeline and chat can use a single global clock.
+
+```mermaid
+flowchart TD
+  transcriptTurns[Transcript Speaker Turns]
+  mergeTurns[Merge Nearby Same-Speaker Turns]
+  padClamp[Pad Window and Clamp Overlaps]
+  splitClips[Split Long Windows and Drop Tiny Clips]
+  extractClips[Extract MP4 Clips]
+  analyzeParallel[Analyze Clips in Parallel]
+  remapSignals[Remap Clip Signals to Meeting Timeline]
+  socialOutput[Write social.normalized.json]
+
+  transcriptTurns --> mergeTurns
+  mergeTurns --> padClamp
+  padClamp --> splitClips
+  splitClips --> extractClips
+  extractClips --> analyzeParallel
+  analyzeParallel --> remapSignals
+  remapSignals --> socialOutput
+```
+
+When multiple people talk over each other, overlap clamping can shorten or skip some windows to avoid mixing speakers in a single clip. That improves signal quality, but can reduce clip count for very noisy cross-talk segments.
+
 ## Troubleshooting
 
 If `granary doctor` shows `warn INTERHUMAN_API_KEY`, put the key in `~/.granary/.env` or in macOS keychain so runtime can read it outside interactive shells.
@@ -121,6 +227,35 @@ If `granary logs <meeting-id>` shows `segmenting_video` with `clipCount: 0`, tra
 If `analyzing_social` has `failed` events and `socialPartial: true`, open `analysis/processing-log.jsonl` for per-clip errors and rerun with `granary process <meeting-id> --from social` after fixing provider setup.
 
 If processing finishes but social signals are empty, check these files together: `analysis/transcript.normalized.json`, `analysis/interhuman.raw.jsonl`, `analysis/social.normalized.json`, `analysis/processing-log.jsonl`.
+
+### Debugging flow
+
+```mermaid
+flowchart TD
+  start[Run granary logs meetingId]
+  doctor[Run granary doctor]
+  keyWarn{warn INTERHUMAN_API_KEY?}
+  clipCount{clipCount is 0?}
+  socialFailed{analyzing_social failed?}
+  fixKey[Fix key in ~/.granary/.env or keychain]
+  fixTranscript[Inspect transcript timing in transcript.normalized.json]
+  inspectErrors[Read per-clip errors in processing-log.jsonl]
+  rerunSocial[Rerun process from social stage]
+  success[Social signals and raw Interhuman responses present]
+
+  start --> doctor
+  doctor --> keyWarn
+  keyWarn -->|yes| fixKey
+  keyWarn -->|no| clipCount
+  fixKey --> rerunSocial
+  clipCount -->|yes| fixTranscript
+  clipCount -->|no| socialFailed
+  fixTranscript --> rerunSocial
+  socialFailed -->|yes| inspectErrors
+  socialFailed -->|no| success
+  inspectErrors --> rerunSocial
+  rerunSocial --> success
+```
 
 Chat defaults to OpenRouter model `deepseek/deepseek-v4-flash` when OpenRouter is configured. Users can change model and system prompt without editing shell files:
 
@@ -155,3 +290,47 @@ bun run build:dmg
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Active-speaker cropping branch
+
+Current Interhuman integration on `main` is speaker-aware in time, but not person-isolated in pixels. In gallery layouts (for example Zoom with four tiles), the stable path sends a time-windowed full-frame clip, so multiple faces can still be visible during analysis.
+
+The `feat/active-speaker-cropping` branch adds an opt-in v1 scaffold for active-speaker tile cropping. It is disabled by default and keeps full-frame clips as the fallback path.
+
+Enable it in `~/.granary/config.json`:
+
+```json
+{
+  "interhuman": {
+    "cropActiveSpeaker": true,
+    "tileConfidenceThreshold": 0.65,
+    "cropPaddingPx": 8
+  }
+}
+```
+
+When enabled, Granary writes:
+
+- `analysis/tile-tracks.json`
+- `analysis/speaker-tile-assignments.json`
+- `analysis/crop-plans.json`
+
+Crop plans with enough confidence produce cropped Interhuman uploads through ffmpeg's `crop=w:h:x:y` filter. Low-confidence plans fall back to the current full-frame clip path.
+
+What exists in the branch today:
+
+1. Static gallery grid detection from video dimensions and diarized speaker count.
+2. Tile rectangle rounding/smoothing for stable crop commands.
+3. Speaker-to-tile assignment by stable speaker order.
+4. Confidence-gated crop plans.
+5. Crop-aware ffmpeg extraction.
+6. Processing log stages: `detecting_tiles`, `tracking_tiles`, `assigning_speaker_tiles`.
+
+What still needs real visual intelligence:
+
+1. Detect participant tiles from sampled frames instead of assuming a static grid.
+2. Track layout changes over time.
+3. Assign active speakers using visual cues such as active-speaker borders, mouth motion, or platform metadata.
+4. Persist confidence reasons that distinguish no tile, low confidence, layout change, and visual ambiguity.
+
+This keeps current behavior reliable while creating the plumbing needed for higher-quality single-person feeds once tile tracking confidence is high.

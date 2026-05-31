@@ -17,6 +17,10 @@ export type GranaryConfig = {
     clipPaddingMs?: number
     minClipDurationMs?: number
     maxClipDurationMs?: number
+    cropActiveSpeaker?: boolean
+    tileConfidenceThreshold?: number
+    tileSampleFps?: number
+    cropPaddingPx?: number
   }
   llm?: {
     provider?: string
@@ -42,6 +46,10 @@ export function defaultGranaryConfig(granaryHome: string): Required<GranaryConfi
       clipPaddingMs: DEFAULT_CLIP_PLANNING_CONFIG.paddingMs,
       minClipDurationMs: DEFAULT_CLIP_PLANNING_CONFIG.minDurationMs,
       maxClipDurationMs: DEFAULT_CLIP_PLANNING_CONFIG.maxClipDurationMs,
+      cropActiveSpeaker: false,
+      tileConfidenceThreshold: 0.65,
+      tileSampleFps: 1,
+      cropPaddingPx: 8,
     },
     llm: { provider: "openrouter", model: DEFAULT_OPENROUTER_MODEL, systemPrompt: DEFAULT_CHAT_SYSTEM_PROMPT },
     daemon: {

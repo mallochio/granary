@@ -6,6 +6,7 @@ import type { SocialAnalysisProvider, SocialAnalysisResult } from "../extension-
 import { remapClipSignalsToMeeting } from "./remap-social-signals"
 import type { SpeakerVideoClipPlan } from "./segment-speaker-video"
 import { analyzeClipWithCache } from "./social-clip-cache"
+import type { CropPlan } from "./speaker-tile-crop"
 
 const DEFAULT_MAX_BYTES = 100 * 1024 * 1024
 
@@ -16,7 +17,14 @@ export async function analyzeSocialClips(input: {
   rawSocialPath: string
   socialProvider: SocialAnalysisProvider
   runCommand(command: string[]): Promise<void>
-  buildSpeakerClipCommand: (clip: { inputPath: string; outputPath: string; startMs: number; endMs: number }) => string[]
+  buildSpeakerClipCommand: (clip: {
+    inputPath: string
+    outputPath: string
+    startMs: number
+    endMs: number
+    crop?: { x: number; y: number; width: number; height: number }
+  }) => string[]
+  cropPlans?: CropPlan[]
   maxParallelUploads?: number
   maxClipBytes?: number
   cacheDir?: string
@@ -26,6 +34,7 @@ export async function analyzeSocialClips(input: {
   const failedClipIds: string[] = []
   const maxParallel = input.maxParallelUploads ?? 2
   const maxBytes = input.maxClipBytes ?? DEFAULT_MAX_BYTES
+  const cropPlansByClipId = new Map((input.cropPlans ?? []).map((plan) => [plan.clipId, plan]))
 
   let index = 0
   async function worker() {
@@ -39,6 +48,7 @@ export async function analyzeSocialClips(input: {
         outputPath,
         startMs: clip.sourceStartMs,
         endMs: clip.sourceEndMs,
+        crop: cropPlansByClipId.get(clip.id)?.mode === "crop" ? cropPlansByClipId.get(clip.id)?.rect : undefined,
       }))
 
       await input.logStage("analyzing_social", "started", { clipId: clip.id })
