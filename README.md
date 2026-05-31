@@ -291,11 +291,11 @@ bun run build:dmg
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Active-speaker cropping branch
+## Active-speaker cropping
 
-Current Interhuman integration on `main` is speaker-aware in time, but not person-isolated in pixels. In gallery layouts (for example Zoom with four tiles), the stable path sends a time-windowed full-frame clip, so multiple faces can still be visible during analysis.
+Granary can optionally crop speaker video clips to the active participant tile before sending them to Interhuman. This is useful for Zoom or Meet gallery recordings where the full frame contains multiple people.
 
-The `feat/active-speaker-cropping` branch adds opt-in active-speaker tile cropping. It is disabled by default and keeps full-frame clips as the fallback path.
+The feature is disabled by default. When it is off, or when tile confidence is low, Granary keeps the existing full-frame Interhuman clip path.
 
 Enable it in `~/.granary/config.json`:
 
@@ -318,7 +318,7 @@ When enabled, Granary writes:
 
 Crop plans with enough confidence produce cropped Interhuman uploads through ffmpeg's `crop=w:h:x:y` filter. Low-confidence plans fall back to the current full-frame clip path.
 
-What exists in the branch today:
+What it does:
 
 1. Sampled-frame tile detection from ffmpeg PPM frames for side-by-side, 2x2, and 3x3 gallery layouts.
 2. Static gallery grid fallback from video dimensions and diarized speaker count when frame sampling is unavailable.
