@@ -201,6 +201,15 @@ granary chat --tui         # On-demand chat REPL
 - `granary process <id> --from <stage>` resumes after partial progress (see pipeline stages).
 - `granary logs <id>` inspects stage status.
 
+### Flow D — Verify Interhuman on your own recording
+
+1. Put real provider keys in `~/.granary/.env` (`MISTRAL_API_KEY`, `OPENROUTER_API_KEY`, optional `INTERHUMAN_API_KEY`) and set `GRANARY_SOCIAL_PROVIDER=interhuman`.
+2. Run `granary doctor` and confirm `ok INTERHUMAN_API_KEY` when testing social analysis.
+3. Import and process without `--demo`: `granary import <path>` then `granary process <id>`.
+4. Inspect `granary logs <id>` and verify `segmenting_video` has `clipCount > 0` and `analyzing_social` has `completed` events.
+5. Verify artifacts in `~/.granary/meetings/<id>/analysis/`: `interhuman.raw.jsonl`, `social.normalized.json`, and `processing-log.jsonl`.
+6. If keys or social config change, rerun from social with `granary process <id> --from social`.
+
 ---
 
 ## 6. Public interfaces
@@ -298,6 +307,14 @@ The background daemon (`src/daemon/run-daemon.ts`) polls a Google Calendar priva
 
 **Capture lifecycle:** `startMeetingCapture` creates meeting directory, starts ffmpeg recording session, writes `active-capture.json`. `stopMeetingCapture` stops recording, finalizes media, auto-runs pipeline. Daemon auto-stops capture when event end time is reached.
 
+### 6.5 Pipeline behavior in plain technical language
+
+The pipeline is a deterministic stage machine in `src/pipeline/process-meeting.ts`. It first extracts `audio.wav`, then transcribes audio, then builds speaker-focused video clips from transcript timestamps, then uploads clips to Interhuman when social analysis is enabled, then synthesizes timeline events, then generates notes, and finally writes memory index rows.
+
+Every stage appends JSON lines into `analysis/processing-log.jsonl`, so operational debugging is mostly log inspection, not guesswork.
+
+Interhuman is driven by clip planning. If transcript timestamps are missing or zero-length, clip planning can produce `clipCount: 0`, and no Interhuman calls are made. In that case processing can still complete, but social output will be empty.
+
 ### 6.4 Extension API (summary)
 
 - Version: `EXTENSION_API_VERSION = 2` (`src/extension-api/version.ts`)
@@ -379,6 +396,11 @@ Secrets live in **environment** (or `$GRANARY_HOME/.env`), not in `config.json`.
 
 Optional `~/.granary/config.json` — transcription/LLM model IDs, Interhuman concurrency and clip bounds (`src/config/granary-config.ts`).
 
+Runtime resolution order for provider secrets on macOS is:
+1) process environment, 2) `$GRANARY_HOME/.env`, 3) keychain lookup via `ai.granary`, with shell-env fallback for Interhuman (`shell-env/INTERHUMAN_API_KEY` and legacy `shell-env/CINTERHUMAN_API_KEY`) in `src/cli/executable-runtime.ts`.
+
+For reliable local setup, prefer storing provider variables in `~/.granary/.env` even if your interactive shell exports them in `.zshrc`.
+
 Template: repo root `.env.example`.
 
 ---
@@ -430,6 +452,14 @@ bun run build:dmg           # build Granary.app + DMG (macOS)
 - **Demo mode:** `--demo` uses built-in demo providers — no external API calls for STT/LLM
 - **Doctor:** checks ffmpeg, API keys, registry provider IDs (`src/cli/doctor.ts`)
 - **Privacy:** Local files + SQLite by default; audio/clips/text chunks sent only to configured providers (see §11)
+
+### 10.1 Troubleshooting signals to actions
+
+- `warn INTERHUMAN_API_KEY` in `granary doctor`: runtime cannot resolve the Interhuman key. Confirm `~/.granary/.env` or keychain entry and rerun doctor.
+- `segmenting_video` with `clipCount: 0`: transcript has no usable timing windows; Interhuman stage is skipped because there are no clips to upload.
+- `analyzing_social` contains `failed` records: clip-level provider failures occurred. Inspect `analysis/processing-log.jsonl` and rerun from social after fix: `granary process <id> --from social`.
+- `socialPartial: true` in final `processing` record: at least one clip failed; check whether `interhuman.raw.jsonl` has partial responses and whether `social.normalized.json` is incomplete.
+- Processing completes but social is empty: verify `transcript.normalized.json`, `interhuman.raw.jsonl`, and `social.normalized.json` together before reprocessing.
 
 ---
 

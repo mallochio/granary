@@ -84,6 +84,52 @@ describe("createExecutableRuntimeConfig", () => {
     expect(commandsRun.some(cmd => cmd.includes("MISTRAL_API_KEY"))).toBe(true)
   })
 
+  test("retrieves missing key from shell-env keychain", () => {
+    const config = createExecutableRuntimeConfig({
+      env: { GRANARY_HOME: "/tmp/granary-home", USER: "sid" },
+      readTextFile: () => "INTERHUMAN_API_KEY=\n",
+      writeTextFile: () => {},
+      platform: "darwin",
+      runCommandSync: (cmd, args) => {
+        if (args.includes("ai.granary") && args.includes("INTERHUMAN_API_KEY")) {
+          return { status: 0, stdout: "\n", stderr: "" }
+        }
+        if (args.includes("shell-env/INTERHUMAN_API_KEY")) {
+          return { status: 0, stdout: "interhuman-key\n", stderr: "" }
+        }
+        return { status: 44, stdout: "", stderr: "" }
+      },
+    })
+
+    expect(config.env.INTERHUMAN_API_KEY).toBe("interhuman-key")
+  })
+
+  test("retrieves missing interhuman key from legacy shell-env alias without account", () => {
+    const commandsRun: string[][] = []
+    const config = createExecutableRuntimeConfig({
+      env: { GRANARY_HOME: "/tmp/granary-home", USER: "sid" },
+      readTextFile: () => "INTERHUMAN_API_KEY=\n",
+      writeTextFile: () => {},
+      platform: "darwin",
+      runCommandSync: (cmd, args) => {
+        commandsRun.push([cmd, ...args])
+        if (args.includes("ai.granary") && args.includes("INTERHUMAN_API_KEY")) {
+          return { status: 44, stdout: "", stderr: "" }
+        }
+        if (args.includes("shell-env/INTERHUMAN_API_KEY")) {
+          return { status: 44, stdout: "", stderr: "" }
+        }
+        if (args.includes("shell-env/CINTERHUMAN_API_KEY") && !args.includes("-a")) {
+          return { status: 0, stdout: "legacy-interhuman-key\n", stderr: "" }
+        }
+        return { status: 44, stdout: "", stderr: "" }
+      },
+    })
+
+    expect(config.env.INTERHUMAN_API_KEY).toBe("legacy-interhuman-key")
+    expect(commandsRun.some((cmd) => cmd.includes("shell-env/CINTERHUMAN_API_KEY"))).toBe(true)
+  })
+
   test("does not spawn security tool if key matches .env", () => {
     let writtenPath = ""
     let writtenContent = ""

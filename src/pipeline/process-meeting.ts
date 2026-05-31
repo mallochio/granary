@@ -25,9 +25,11 @@ import {
   shouldRunTimeline,
   shouldRunTranscribe,
 } from "./process-stage-artifacts"
+import { applyAudioDurationToUntimedTranscript } from "./normalize-untimed-transcript"
 import { planSpeakerVideoClips } from "./segment-speaker-video"
 import { parseStructuredNotes } from "./structured-notes"
 import { synthesizeTimeline } from "./synthesize-timeline"
+import { createFfprobeRunner } from "../utils/ffprobe-runner"
 
 type ProcessingStageStatus = "started" | "completed" | "failed"
 
@@ -250,7 +252,12 @@ async function processTranscribeStage({
   if (shouldRunTranscribe(from, hasTranscript)) {
     setStage("transcribing")
     await logStage("transcribing", "started")
-    const transcript = await input.transcriptionProvider.transcribe(audioPath)
+    let transcript = await input.transcriptionProvider.transcribe(audioPath)
+    const maxEndMs = transcript.segments.reduce((max, segment) => Math.max(max, segment.endMs), 0)
+    if (maxEndMs === 0 && transcript.segments.length > 0) {
+      const probe = await createFfprobeRunner()(audioPath).catch(() => ({ durationMs: undefined }))
+      transcript = applyAudioDurationToUntimedTranscript(transcript, probe.durationMs ?? 0)
+    }
     await Bun.write(transcriptPath, JSON.stringify(transcript, null, 2))
     await logStage("transcribing", "completed", { segmentCount: transcript.segments.length })
     return transcript

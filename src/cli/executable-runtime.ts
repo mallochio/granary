@@ -43,17 +43,12 @@ export function createExecutableRuntimeConfig(input: {
   }
 
   for (const key of TARGET_API_KEYS) {
-    if (mergedEnv[key] === undefined && platform === "darwin") {
-      const res = runCommandSync("security", ["find-generic-password", "-s", "ai.granary", "-a", key, "-w"])
-      if (res.status === 0) {
-        const val = res.stdout.trim()
-        if (val) {
-          envFile[key] = val
-          mergedEnv[key] = val
-          envUpdated = true
-        }
-      }
-    }
+    if (mergedEnv[key] || platform !== "darwin") continue
+    const val = readKeychainApiKey(key, runCommandSync, input.env.USER ?? process.env.USER)
+    if (!val) continue
+    envFile[key] = val
+    mergedEnv[key] = val
+    envUpdated = true
   }
 
   if (envUpdated) {
@@ -72,6 +67,40 @@ export function createExecutableRuntimeConfig(input: {
   }
 
   return { granaryHome, env: mergedEnv }
+}
+
+function readKeychainApiKey(
+  key: string,
+  runCommandSync: (command: string, args: string[]) => { status: number | null; stdout: string; stderr: string },
+  account: string | undefined,
+) {
+  const granaryKeychain = runCommandSync("security", ["find-generic-password", "-s", "ai.granary", "-a", key, "-w"])
+  if (granaryKeychain.status === 0) {
+    const val = granaryKeychain.stdout.trim()
+    if (val) return val
+  }
+
+  const shellEnvServices = key === "INTERHUMAN_API_KEY"
+    ? [`shell-env/${key}`, "shell-env/CINTERHUMAN_API_KEY"]
+    : [`shell-env/${key}`]
+
+  for (const service of shellEnvServices) {
+    if (account) {
+      const shellEnvByAccount = runCommandSync("security", ["find-generic-password", "-a", account, "-s", service, "-w"])
+      if (shellEnvByAccount.status === 0) {
+        const val = shellEnvByAccount.stdout.trim()
+        if (val) return val
+      }
+    }
+
+    const shellEnvNoAccount = runCommandSync("security", ["find-generic-password", "-s", service, "-w"])
+    if (shellEnvNoAccount.status === 0) {
+      const val = shellEnvNoAccount.stdout.trim()
+      if (val) return val
+    }
+  }
+
+  return undefined
 }
 
 function readGranaryEnvFile(path: string, readTextFile?: (path: string) => string | undefined) {
