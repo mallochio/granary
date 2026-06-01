@@ -30,6 +30,7 @@ import {
   shouldRunSocial,
   shouldRunTimeline,
   shouldRunTranscribe,
+  socialSkipReason,
 } from "./process-stage-artifacts"
 import { planSpeakerVideoClips } from "./segment-speaker-video"
 import { type ActiveSpeakerCropConfig, type CropPlan, assignSpeakerTiles, buildCropPlans } from "./speaker-tile-crop"
@@ -55,6 +56,7 @@ export async function processMeeting(input: {
   maxParallelSocialUploads?: number
   activeSpeakerCrop?: ActiveSpeakerCropConfig
   notesSystemPrompt?: string
+  socialEnabled?: boolean
 }): Promise<void> {
   if (input.dryRun) {
     await runProcessDryRun(input)
@@ -63,6 +65,7 @@ export async function processMeeting(input: {
 
   const from = input.from ?? "scratch"
   const clipPlanning = input.clipPlanning ?? DEFAULT_CLIP_PLANNING_CONFIG
+  const socialEnabled = input.socialEnabled ?? true
   const analysisPath = join(input.meetingPath, "analysis")
   const paths = artifactPaths(input.meetingPath)
   await mkdir(analysisPath, { recursive: true })
@@ -146,7 +149,7 @@ export async function processMeeting(input: {
       transcript,
       originalMediaPath,
       isVideo,
-      audioPath,
+      socialEnabled,
       paths,
       setStage: (s) => {
         currentStage = s
@@ -334,6 +337,7 @@ async function processSocialStage({
   transcript,
   originalMediaPath,
   isVideo,
+  socialEnabled,
   paths,
   setStage,
   logStage,
@@ -351,6 +355,7 @@ async function processSocialStage({
   transcript: SpeakerTranscript
   originalMediaPath: string
   isVideo: boolean
+  socialEnabled: boolean
   paths: ReturnType<typeof artifactPaths>
   setStage: (stage: string) => void
   logStage: (stage: string, status: ProcessingStageStatus, details?: Record<string, unknown>) => Promise<void>
@@ -358,7 +363,7 @@ async function processSocialStage({
   let signals: NormalizedSocialSignal[] = []
   let socialPartial = false
 
-  if (shouldRunSocial(from, isVideo)) {
+  if (shouldRunSocial(from, isVideo, socialEnabled)) {
     setStage("segmenting_video")
     await logStage("segmenting_video", "started")
 
@@ -407,8 +412,10 @@ async function processSocialStage({
     signals = socialFile.signals
   }
 
-  await logStage("segmenting_video", "completed", { clipCount: 0, skipped: true })
-  await logStage("analyzing_social", "completed", { skipped: true })
+  const skipReason = socialSkipReason(isVideo, socialEnabled)
+  const skipDetails = skipReason ? { skipped: true, reason: skipReason } : { skipped: true }
+  await logStage("segmenting_video", "completed", { clipCount: 0, ...skipDetails })
+  await logStage("analyzing_social", "completed", skipDetails)
 
   return { signals, socialPartial }
 }

@@ -58,6 +58,7 @@ export async function runCli(args: string[], options: RunCliOptions): Promise<{ 
     granaryHome: options.granaryHome,
     from: parsed.from,
     clipPlanning,
+    socialEnabled: fileConfig.social?.enabled ?? true,
     maxParallelSocialUploads: fileConfig.interhuman?.maxParallelUploads ?? 2,
     notesSystemPrompt: fileConfig.llm?.systemPrompt,
     activeSpeakerCrop: {

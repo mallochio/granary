@@ -176,9 +176,11 @@ export function buildGranaryRuntime(input: {
       },
       doctor: async () => {
         const extensionHost = await loadExtensionHost(input.env, input.granaryHome)
+        const granaryConfig = await loadGranaryConfig(input.granaryHome)
         const result = await doctor({
           env: input.env,
           registry: extensionHost.registry,
+          granaryConfig,
           async hasCommand(command) {
             return spawnSync("which", [command]).status === 0
           },
@@ -381,6 +383,9 @@ export function buildGranaryRuntime(input: {
 function buildDoctorCheckLabel(check: { name: string; ok: boolean; required?: boolean }): string {
   if (check.name === "interhuman_stub_warning") {
     return "warn INTERHUMAN_API_KEY missing — social provider will fail without a key"
+  }
+  if (check.name === "social_disabled") {
+    return "info social analysis disabled in config (social.enabled=false)"
   }
 
   let prefix: string

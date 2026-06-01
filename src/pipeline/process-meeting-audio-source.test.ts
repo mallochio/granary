@@ -44,5 +44,11 @@ describe("processMeeting audio-only meetings", () => {
     expect(commands.some(command => command.includes("-vn"))).toBe(false)
     expect(analyzeCalls).toBe(0)
     expect(await Bun.file(join(meetingPath, "analysis", "notes.md")).text()).toBe("Audio notes")
+
+    const logEntries = (await Bun.file(join(meetingPath, "analysis", "processing-log.jsonl")).text()).trim().split("\n").map((line) => JSON.parse(line))
+    const segmenting = logEntries.find((e: { stage: string; status: string }) => e.stage === "segmenting_video" && e.status === "completed")
+    const analyzing = logEntries.find((e: { stage: string; status: string }) => e.stage === "analyzing_social" && e.status === "completed")
+    expect(segmenting).toMatchObject({ skipped: true, reason: "audio_only" })
+    expect(analyzing).toMatchObject({ skipped: true, reason: "audio_only" })
   })
 })
