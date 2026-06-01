@@ -3,7 +3,8 @@ import type { MemorySearchResult } from "../memory/memory-store"
 import type { ChatMessageLine } from "../tui/meeting-app-model"
 import { attachSignalsToTranscriptRows } from "./attach-transcript-signals"
 
-export const DEFAULT_CHAT_SYSTEM_PROMPT = "You are Granary, an AI meeting assistant. Answer using only the provided meeting context and conversation history. If the context doesn't have the answer, say so. Do not make things up."
+export const DEFAULT_CHAT_SYSTEM_PROMPT =
+  "You are Granary, an AI meeting assistant. Answer using only the provided meeting context and conversation history. When referencing meeting content, always cite timestamps in [MM:SS] format (e.g. [12:34]). If the context doesn't have the answer, say so. Do not make things up."
 
 export type BuildMeetingChatPromptInput = {
   meeting: { id: string; title: string }
@@ -44,7 +45,7 @@ export function buildMeetingChatPrompt(input: BuildMeetingChatPromptInput): stri
     .join("\n")
 
   return `Answer the user's query using the following context from the meeting "${input.meeting.title}".
-You must cite timestamps (e.g. [12:34]) for any claims derived from the meeting timeline.
+You must cite timestamps in [MM:SS] format (e.g. [12:34]) for any claims derived from the meeting timeline.
 
 Conversation so far:
 ${formatChatHistory(input.history)}
@@ -69,10 +70,12 @@ export function buildMemoryChatPrompt(input: BuildMemoryChatPromptInput): string
   let context = ""
   for (const res of input.memory) {
     const meetingTitle = typeof res.metadata.meetingTitle === "string" ? res.metadata.meetingTitle : res.meetingId
-    context += `[Meeting: ${meetingTitle}] (${res.kind})\n${res.content}\n\n`
+    const timestamp = res.startMs != null ? `[${formatTime(res.startMs)}] ` : ""
+    const speaker = res.speakerId ? `${res.speakerId}: ` : ""
+    context += `[Meeting: ${meetingTitle}] (${res.kind})\n${timestamp}${speaker}${res.content}\n\n`
   }
 
-  return `Answer the user's query using the following context from past meetings. When referencing context, cite the Meeting Title.
+  return `Answer the user's query using the following context from past meetings. When referencing meeting content, cite timestamps in [MM:SS] format (e.g. [12:34]) and include the meeting title when spanning multiple meetings.
 
 Conversation so far:
 ${formatChatHistory(input.history)}
