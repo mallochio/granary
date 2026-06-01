@@ -7,6 +7,7 @@ import { loadGranaryConfig } from "../config/granary-config"
 import type { LlmProvider } from "../extension-api/extension-registry"
 import { loadExtensionHost } from "../extension-api/load-extension-host"
 import { hybridMemorySearch } from "../memory/hybrid-search"
+import { reindexMeetingMemory } from "../memory/reindex-meeting-memory"
 import { SqliteMemoryStore } from "../memory/sqlite-memory-store"
 import { computeProcessingProgress, formatProcessingProgress } from "../pipeline/processing-progress"
 import { DEFAULT_OPENROUTER_MODEL } from "../providers/llm/openrouter-llm-provider"
@@ -209,8 +210,27 @@ export function buildGranaryRuntime(input: {
         return { exitCode: 0 }
       },
       memory: async (args) => {
-        if (args[1] !== "search" || !args[2]) {
-          input.stdout.write("Usage: granary memory search <query>\n")
+        const subcommand = args[1]
+        if (subcommand === "reindex") {
+          const meetingId = args[2]
+          if (!meetingId) {
+            input.stdout.write("Usage: granary memory reindex <meeting-id>\n")
+            return { exitCode: 1 }
+          }
+          const memoryStore = new SqliteMemoryStore(new Database(join(input.granaryHome, "memory.db")))
+          const result = await reindexMeetingMemory({
+            meetingPath: join(input.granaryHome, "meetings", meetingId),
+            memoryStore,
+          })
+          if (!result.reindexed) {
+            input.stdout.write(`Nothing to reindex for ${meetingId}.\n`)
+            return { exitCode: 1 }
+          }
+          input.stdout.write(`Re-indexed memory for ${meetingId} (${result.documentCount} documents)\n`)
+          return { exitCode: 0 }
+        }
+        if (subcommand !== "search" || !args[2]) {
+          input.stdout.write("Usage: granary memory search <query>\n       granary memory reindex <meeting-id>\n")
           return { exitCode: 1 }
         }
         const memoryStore = new SqliteMemoryStore(new Database(join(input.granaryHome, "memory.db")))
@@ -337,12 +357,16 @@ export function buildGranaryRuntime(input: {
         const [, meetingId, speakerId, ...labelParts] = args
         const label = labelParts.join(" ").trim()
         if (!meetingId || !speakerId || !label) return { exitCode: 1 }
-        await renameSpeakerAcrossArtifacts({
-          meetingPath: join(input.granaryHome, "meetings", meetingId),
-          speakerId,
-          label,
+        const meetingPath = join(input.granaryHome, "meetings", meetingId)
+        await renameSpeakerAcrossArtifacts({ meetingPath, speakerId, label })
+        const reindex = await reindexMeetingMemory({
+          meetingPath,
+          memoryStore: new SqliteMemoryStore(new Database(join(input.granaryHome, "memory.db"))),
         })
         input.stdout.write(`${speakerId} -> ${label}\n`)
+        if (reindex.reindexed) {
+          input.stdout.write(`Re-indexed memory for ${meetingId}\n`)
+        }
         return { exitCode: 0 }
       },
       meet: (args) => runMeet(cmdCtx(), args),
@@ -402,6 +426,7 @@ function topLevelHelpText(): string {
     "  chat <id> <query>          Ask about one meeting",
     "  chat --all <query>         Ask across meetings",
     "  memory search <query>      Search indexed memory",
+    "  memory reindex <id>        Re-index memory for one meeting",
     "",
     "Other:",
     "  doctor                     Check dependencies/providers",
