@@ -30,7 +30,7 @@ import {
   runStopCommand,
 } from "./daemon-commands"
 import { doctor } from "./doctor"
-import { exportMeetingBundle } from "./export-meeting"
+import { exportMeetingAsJson, exportMeetingAsMarkdown } from "../export/export-meeting"
 import { formatMemorySearchLines } from "./format-memory-search"
 import { type CmdCtx, runConfig, runImportIcs, runMeet, runOpenMedia } from "./granary-extended-commands"
 import { buildCliRuntime } from "./index-runtime"
@@ -294,10 +294,35 @@ export function buildGranaryRuntime(input: {
         const meetingId = args[1]
         const outputPath = args[2]
         if (!meetingId || !outputPath) {
-          input.stdout.write("Usage: granary export <meeting-id> <output.md>\n")
+          input.stdout.write("Usage: granary export <meeting-id> <output> [--format obsidian|notion|json|plain]\n")
           return { exitCode: 1 }
         }
-        await exportMeetingBundle({ meetingPath: join(input.granaryHome, "meetings", meetingId), outputPath })
+
+        let format = "plain"
+        for (let index = 3; index < args.length; index++) {
+          if (args[index] === "--format" && args[index + 1]) {
+            format = args[index + 1]
+            index++
+          }
+        }
+
+        const meetingPath = join(input.granaryHome, "meetings", meetingId)
+        try {
+          if (format === "json") {
+            const notes = await exportMeetingAsJson(meetingPath)
+            await Bun.write(outputPath, JSON.stringify(notes, null, 2))
+          } else if (format === "obsidian" || format === "notion" || format === "plain") {
+            const markdown = await exportMeetingAsMarkdown(meetingPath, format)
+            await Bun.write(outputPath, markdown)
+          } else {
+            input.stdout.write(`Unknown export format: ${format}\n`)
+            return { exitCode: 1 }
+          }
+        } catch (error) {
+          input.stdout.write(`${error instanceof Error ? error.message : String(error)}\n`)
+          return { exitCode: 1 }
+        }
+
         input.stdout.write(`Exported ${outputPath}\n`)
         return { exitCode: 0 }
       },
@@ -369,7 +394,7 @@ function topLevelHelpText(): string {
     "  process <id> [--demo]      Process meeting",
     "  list                       List meetings",
     "  delete <id>                Delete meeting",
-    "  export <id> <output.md>    Export markdown bundle",
+    "  export <id> <output> [--format obsidian|notion|json|plain]",
     "  logs <id>                  Show processing log",
     "",
     "Chat + memory:",
