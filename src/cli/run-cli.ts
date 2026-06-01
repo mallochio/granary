@@ -38,6 +38,7 @@ export async function runCli(args: string[], options: RunCliOptions): Promise<{ 
 
   await processMeeting({
     meetingPath,
+    granaryHome: options.granaryHome,
     from: parsed.from,
     clipPlanning,
     maxParallelSocialUploads: fileConfig.interhuman?.maxParallelUploads ?? 2,
