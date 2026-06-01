@@ -1,8 +1,10 @@
 # Granary
 
-Local-first meeting intelligence: a **background daemon** watches your calendar, **Granary** menubar prompts per-meeting Record/Skip, capture uses the **macOS mic indicator**, and **`granary chat --tui`** opens OpenTUI chat on demand.
+Local-first meeting intelligence: a **background daemon** watches your calendar, the **Granary** menubar prompts per-meeting Record/Skip, capture uses the **macOS mic indicator**, and **`granary chat --tui`** opens OpenTUI chat on demand.
 
-Think "supercharged Granola": Granary records or imports meetings, transcribes audio with Mistral, analyzes speaker video clips with Interhuman, then asks your configured analysis model (DeepSeek V4 Flash by default through OpenRouter) to produce structured meeting notes with transcript citations, social/contextual observations, decisions, action items, risks, and open questions.
+After you stop a recording, Granary can **process meetings in the background** (one at a time), show **processing status in the menubar**, and send a **macOS notification** when notes are ready or if processing fails.
+
+Think "supercharged Granola": Granary records or imports meetings, transcribes audio with Mistral, analyzes speaker video clips with Interhuman (when video + social analysis are enabled), then asks your configured analysis model (DeepSeek V4 Flash by default through OpenRouter) to produce structured meeting notes with transcript citations, social/contextual observations, decisions, action items, risks, and open questions. **Chat** and **memory search** cite evidence with `[MM:SS]` timestamps when referencing meeting content.
 
 Built with Bun, TypeScript, SQLite, and OpenTUI. Data stays under `GRANARY_HOME` (default `~/.granary`).
 
@@ -45,11 +47,18 @@ Download from [GitHub Releases](https://github.com/mallochio/granary/releases):
 
 While recording, use the **system microphone indicator**. Stop from the menubar or `granary stop`.
 
-**Daemon auto-record modes** (`daemon.autoRecord` in config):
+**Daemon auto-record modes** (`daemon.autoRecord` in `~/.granary/config.json`):
 
 - `prompt` (default) — Daemon polls calendar but does not auto-record; use the menubar to Record or Skip per event
 - `on` — Daemon auto-starts recording when a conference event begins
 - `off` — Daemon polls calendar only; no capture or prompts
+
+**Background processing** (`daemon.autoProcess`, default `true`):
+
+- `true` — After capture stops, Granary queues `granary process` automatically (one meeting at a time)
+- `false` — Meeting stays at `imported` until you run `granary process` manually
+
+The menubar agenda shows linked meetings as **(Processing…)**, **(Failed)**, or **(Imported)** while you wait for notes.
 
 ## Quick Start
 
@@ -91,11 +100,12 @@ EOF
 
 granary doctor
 MEETING_ID=$(granary import ./meeting.mp4 "Customer call")
+granary process "$MEETING_ID" --dry-run   # optional: preview stages and clip count, no API calls
 granary process "$MEETING_ID"
 granary logs "$MEETING_ID"
 ```
 
-The output lives under `~/.granary/meetings/<meeting-id>/analysis/`: `transcript.normalized.json`, `interhuman.raw.jsonl`, `social.normalized.json`, `timeline.json`, `notes.md`, and `processing-log.jsonl`.
+The output lives under `~/.granary/meetings/<meeting-id>/analysis/`: `transcript.normalized.json`, `interhuman.raw.jsonl`, `social.normalized.json`, `timeline.json`, `notes.md`, `notes.structured.json`, and `processing-log.jsonl`.
 
 Mistral diarization gives Granary stable speaker ids like `speaker_a` and `speaker_b`. Granary does not guess real names from faces or voices. If you know who spoke, rename speakers after processing and regenerate notes:
 
@@ -105,7 +115,24 @@ granary rename-speaker "$MEETING_ID" speaker_b "Blake"
 granary process "$MEETING_ID" --from notes
 ```
 
+Renaming a speaker on an already-processed meeting also **re-indexes memory** so `granary memory search` and chat find the new labels. To re-index without renaming:
+
+```bash
+granary memory reindex "$MEETING_ID"
+```
+
 The regenerated `notes.md` will use those names while preserving the stable speaker ids in raw artifacts.
+
+### Export notes
+
+```bash
+granary export "$MEETING_ID" ./notes.md
+granary export "$MEETING_ID" ./vault.md --format obsidian
+granary export "$MEETING_ID" ./notion.md --format notion
+granary export "$MEETING_ID" ./structured.json --format json
+```
+
+Formats use `analysis/notes.structured.json` when present, or fall back to `notes.md`.
 
 ## Quick mental model
 
@@ -185,10 +212,22 @@ Artifacts are written to `~/.granary/meetings/<meeting-id>/analysis/`. The most 
 
 For long recordings, prefer native Mistral transcription with `MISTRAL_API_KEY`. OpenRouter Speech-to-Text can work for short audio, but the selected Voxtral model may reject larger audio inputs. A local 16-minute Zoom recording was verified with native Mistral transcription, Interhuman social analysis, OpenRouter notes, and memory indexing; active-speaker crop planning ran but fell back to full-frame clips because the sampled frames were visually ambiguous. Notes are generated by the configured LLM (DeepSeek V4 Flash by default through OpenRouter) from the Mistral transcript, Interhuman signals, and relevant memory context.
 
+Preview what processing will do (no writes, no provider calls):
+
+```bash
+granary process <meeting-id> --dry-run
+```
+
 If you need to rerun only the social stage after changing provider keys or settings, use:
 
 ```bash
 granary process <meeting-id> --from social
+```
+
+Disable automatic processing after capture:
+
+```bash
+granary config set daemon.autoProcess false
 ```
 
 ### Reproduce The Local Zoom Test
@@ -224,7 +263,7 @@ Granary does staged processing in `src/pipeline/process-meeting.ts`. It extracts
 
 The social stage depends on transcript timing. If transcript segments have no usable timestamps, clip planning can produce zero clips, which means Interhuman has nothing to analyze. Granary writes stage-by-stage JSONL logs so you can see exactly where this happens.
 
-Provider loading goes through `src/extension-api/load-extension-host.ts` and `src/extensions/built-ins.ts`. Interhuman is only used when `GRANARY_SOCIAL_PROVIDER=interhuman` and `INTERHUMAN_API_KEY` is available.
+Provider loading goes through `src/extension-api/load-extension-host.ts` and `src/extensions/built-ins.ts`. Interhuman runs only when `GRANARY_SOCIAL_PROVIDER=interhuman`, `INTERHUMAN_API_KEY` is available, the meeting has **video** media, and `social.enabled` is not `false` in config. **Audio-only** captures skip social stages with an explicit skip reason in `processing-log.jsonl`.
 
 ### Pipeline stage diagram
 
@@ -252,21 +291,26 @@ flowchart TD
 
 ### Artifacts produced by stage
 
-`transcribing` writes `analysis/transcript.normalized.json`. `analyzing_social` writes `analysis/interhuman.raw.jsonl` and normalized social signals in `analysis/social.normalized.json`. `synthesizing_timeline` writes `analysis/timeline.json`. `generating_notes` writes `analysis/notes.md`. Each stage appends status entries to `analysis/processing-log.jsonl`.
+`transcribing` writes `analysis/transcript.normalized.json`. `analyzing_social` writes `analysis/interhuman.raw.jsonl` and `analysis/social.normalized.json` (skipped for audio-only or when `social.enabled` is false). `synthesizing_timeline` writes `analysis/timeline.json`. `generating_notes` writes `analysis/notes.md` and `analysis/notes.structured.json`. Each stage appends status entries to `analysis/processing-log.jsonl`.
 
 ### What Makes The Summary "Supercharged"
 
 The notes prompt asks the configured analysis model to treat the Mistral diarized transcript as the factual source of truth, Interhuman video/social signals as supporting nonverbal context, and memory search as relevant past context. The generated notes are structured like Granola-style meeting notes, but add social/engagement observations, risks, and cross-meeting context when evidence exists.
 
-### Why `--from social` is useful
+### Resume and dry-run
 
-When transcription is already correct but provider setup changed, `granary process <meeting-id> --from social` reruns clip segmentation and social analysis onward without redoing import and transcription.
+| Flag / command | Use when |
+|----------------|----------|
+| `granary process <id> --dry-run` | You want stage plan + estimated clip count before spending API credits |
+| `granary process <id> --from social` | Transcript is fine; re-run Interhuman after key or config changes |
+| `granary process <id> --from notes` | Transcript/social are fine; regenerate notes (e.g. after `rename-speaker`) |
+| `granary process <id> --from transcript` | Re-transcribe from extracted audio onward |
 
 ### How multi-person video processing works
 
 Granary processes social signals from speaker-aware clips, not from the whole video in one request.
 
-It first uses the transcript speaker turns. Adjacent turns from the same speaker are merged when the silence gap is small (default 750ms). Then each merged window gets padding (default 500ms) but is clamped if another speaker overlaps. Long windows are split (default max 120s) and tiny windows are dropped (default min 3s). Each clip is extracted with ffmpeg, uploaded for social analysis, then mapped back onto meeting time so timeline and chat can use a single global clock.
+It first uses the transcript speaker turns. Adjacent turns from the same speaker are merged when the silence gap is small (default 750ms). Then each merged window gets padding (default 500ms) but is clamped if another speaker overlaps. Long windows are split (default max 120s) and tiny windows are dropped (default min 3s). When a meeting would produce more than **50 clips**, Granary keeps the most **informative** windows (by transcript word count and segment density, not just duration). Each clip is extracted with ffmpeg, uploaded for social analysis, then mapped back onto meeting time so timeline and chat can use a single global clock.
 
 ```mermaid
 flowchart TD
@@ -290,9 +334,45 @@ flowchart TD
 
 When multiple people talk over each other, overlap clamping can shorten or skip some windows to avoid mixing speakers in a single clip. That improves signal quality, but can reduce clip count for very noisy cross-talk segments.
 
+## Configuration (`~/.granary/config.json`)
+
+Common keys (see `granary config get <key>` / `granary config set <key> <value>`):
+
+```json
+{
+  "daemon": {
+    "calendarIcsUrl": "https://calendar.google.com/calendar/ical/...",
+    "autoRecord": "prompt",
+    "autoProcess": true
+  },
+  "social": {
+    "enabled": true
+  },
+  "transcription": { "provider": "mistral" },
+  "llm": {
+    "provider": "openrouter",
+    "model": "deepseek/deepseek-v4-flash"
+  },
+  "interhuman": {
+    "cropActiveSpeaker": false,
+    "maxParallelUploads": 2
+  }
+}
+```
+
+- **`daemon.autoProcess`** — run pipeline after menubar/daemon capture stops (default `true`)
+- **`social.enabled`** — set `false` to skip Interhuman even for video (saves cost; notes use transcript only)
+- **`interhuman.*`** — clip bounds, parallelism, optional active-speaker cropping (below)
+
+Provider API keys stay in `~/.granary/.env` (`MISTRAL_API_KEY`, `OPENROUTER_API_KEY`, `INTERHUMAN_API_KEY`, etc.).
+
 ## Troubleshooting
 
+If `granary doctor` shows `info social analysis disabled in config`, Interhuman is skipped by `social.enabled=false`.
+
 If `granary doctor` shows `warn INTERHUMAN_API_KEY`, put the key in `~/.granary/.env` or in macOS keychain so runtime can read it outside interactive shells.
+
+If processing failed in the background, check the menubar **(Failed)** suffix or run `granary logs <meeting-id>`. On macOS you should also get a Notification Center alert when processing completes or fails.
 
 If `granary logs <meeting-id>` shows `segmenting_video` with `clipCount: 0`, transcription likely has missing or zero-length segment timing, so there are no valid clips for Interhuman upload.
 
@@ -336,21 +416,44 @@ granary config set llm.model openai/gpt-4o-mini
 granary config set llm.systemPrompt "You are Granary, a concise meeting chief of staff."
 ```
 
-The same `llm.model` controls generated meeting notes, and `llm.systemPrompt` is passed to the notes model as analysis guidance. The chat TUI sends recent turns as conversation history, so follow-up questions can refer to the previous exchange.
+The same `llm.model` controls generated meeting notes, and `llm.systemPrompt` is passed to the notes model as analysis guidance. The chat TUI sends recent turns as conversation history, so follow-up questions can refer to the previous exchange. Replies are prompted to include **`[MM:SS]` citations** when they reference transcript or memory evidence.
 
 ## Commands
 
+### Status & capture
+
 - `granary` / `granary status` — Daemon + recording status, upcoming meetings
-- `granary chat --tui` — OpenTUI chat (per-meeting or `/all`)
-- `granary chat` / `chat --all` — One-shot Q&A
 - `granary daemon run|install|uninstall|stop` — Background calendar + capture agent; the menubar app starts `daemon run` automatically
 - `granary record` / `granary stop` / `granary skip <event-id>` — IPC to daemon
 - `granary snooze <event-id> [minutes]` — Snooze calendar event (default 10m)
-- `granary import` / `process` / `list` / `delete` — Meeting library
-- `granary memory search` — Hybrid FTS + embedding search
-- `granary logs` / `export` / `doctor` / `version` — Ops + setup
-- `granary browse` / `granary open` — Legacy full meeting TUI
-- `granary meet` / `config` / `import-ics` / `open-media` — Capture + config helpers
+- `granary meet start|stop` / `import-ics` — Manual capture helpers
+
+### Meetings & pipeline
+
+- `granary import <media> [title]` — Add a meeting from file
+- `granary process <id> [--demo] [--dry-run] [--from <stage>]` — Run pipeline (`--from`: `transcript`, `social`, `notes`)
+- `granary list` / `granary delete <id>` — Library management
+- `granary logs <id>` — Processing log + progress summary
+- `granary rename-speaker <id> <speaker_id> <label>` — Fix speaker names; re-indexes memory when processed
+
+### Chat & memory
+
+- `granary chat --tui` — OpenTUI chat (per-meeting or `/all` with `a` or `/all` prefix)
+- `granary chat [message]` / `granary chat --all` — One-shot Q&A
+- `granary memory search <query>` — Hybrid FTS + embedding search across meetings
+- `granary memory reindex <id>` — Rebuild memory index from processed artifacts
+
+### Export & ops
+
+- `granary export <id> <output> [--format obsidian|notion|json|plain]` — Share notes (default `plain`)
+- `granary doctor` — ffmpeg, keys, provider registry
+- `granary config get|set <key> [value]` — `config.json` helpers
+- `granary version` / `granary --help`
+
+### Legacy / optional
+
+- `granary browse` / `granary open [id]` — Full meeting TUI (legacy; prefer `chat --tui`)
+- `granary open-media <id> [offset]` — Play media with ffplay
 
 ## Develop
 
