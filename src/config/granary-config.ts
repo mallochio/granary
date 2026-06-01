@@ -27,6 +27,9 @@ export type GranaryConfig = {
     model?: string
     systemPrompt?: string
   }
+  social?: {
+    enabled?: boolean
+  }
   daemon?: {
     calendarIcsUrl?: string
     leadMinutes?: number
@@ -52,6 +55,7 @@ export function defaultGranaryConfig(granaryHome: string): Required<GranaryConfi
       cropPaddingPx: 8,
     },
     llm: { provider: "openrouter", model: DEFAULT_OPENROUTER_MODEL, systemPrompt: DEFAULT_CHAT_SYSTEM_PROMPT },
+    social: { enabled: true },
     daemon: {
       calendarIcsUrl: "",
       leadMinutes: 2,

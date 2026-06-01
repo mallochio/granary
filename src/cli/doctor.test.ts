@@ -29,4 +29,15 @@ describe("doctor", () => {
     expect(result.ok).toBe(true)
     expect(result.checks.filter((check) => check.required !== false).every((check) => check.ok)).toBe(true)
   })
+
+  test("reports social disabled info and skips interhuman key checks", async () => {
+    const result = await doctor({
+      env: { GRANARY_SOCIAL_PROVIDER: "interhuman" },
+      granaryConfig: { social: { enabled: false } },
+      async hasCommand() { return true },
+    })
+    expect(result.checks.some((check) => check.name === "social_disabled" && check.ok)).toBe(true)
+    expect(result.checks.some((check) => check.name === "INTERHUMAN_API_KEY")).toBe(false)
+    expect(result.checks.some((check) => check.name === "interhuman_stub_warning")).toBe(false)
+  })
 })

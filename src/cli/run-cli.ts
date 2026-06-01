@@ -40,6 +40,7 @@ export async function runCli(args: string[], options: RunCliOptions): Promise<{ 
     meetingPath,
     from: parsed.from,
     clipPlanning,
+    socialEnabled: fileConfig.social?.enabled ?? true,
     maxParallelSocialUploads: fileConfig.interhuman?.maxParallelUploads ?? 2,
     notesSystemPrompt: fileConfig.llm?.systemPrompt,
     activeSpeakerCrop: {
