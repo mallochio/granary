@@ -8,6 +8,27 @@ Think "supercharged Granola": Granary records or imports meetings, transcribes a
 
 Built with Bun, TypeScript, SQLite, and OpenTUI. Data stays under `GRANARY_HOME` (default `~/.granary`).
 
+See **[CHANGELOG.md](CHANGELOG.md)** (`[Unreleased]`) for the full list of recent additions.
+
+### Milestone feature branches (all merged to `main`)
+
+These parallel work branches were integrated in [PR #8](https://github.com/mallochio/granary/pull/8). Each is fully contained in `main` (no commits ahead of `main`):
+
+| Branch | Capability |
+|--------|------------|
+| `cursor/smart-clip-cap-43f2` | Rank speaker clips by transcript informativeness when capped at 50 |
+| `cursor/structured-export-43f2` | `granary export` with obsidian / notion / json / plain formats |
+| `cursor/memory-reindex-rename-43f2` | `granary memory reindex`; auto reindex after `rename-speaker` |
+| `cursor/process-notifications-43f2` | macOS notifications on process complete / fail |
+| `cursor/menubar-process-status-43f2` | Menubar agenda shows Processing / Failed / Imported |
+| `cursor/process-dry-run-43f2` | `granary process --dry-run` stage plan without API calls |
+| `cursor/audio-only-profile-43f2` | Skip social for audio-only; `social.enabled` config |
+| `cursor/chat-citations-43f2` | Chat prompts require `[MM:SS]` evidence citations |
+| `cursor/config-auto-process-43f2` | `daemon.autoProcess` to disable post-capture processing |
+| `cursor/process-queue-43f2` | Serialize background `process` jobs after capture |
+
+Run `granary --help` for the canonical command list (kept in sync with the CLI).
+
 ## Install
 
 **One-liner** (macOS):
@@ -431,7 +452,7 @@ The same `llm.model` controls generated meeting notes, and `llm.systemPrompt` is
 ### Meetings & pipeline
 
 - `granary import <media> [title]` — Add a meeting from file
-- `granary process <id> [--demo] [--dry-run] [--from <stage>]` — Run pipeline (`--from`: `transcript`, `social`, `notes`)
+- `granary process <id> [--demo] [--dry-run] [--from <stage>]` — Run pipeline (`--from`: `scratch` default, `transcript`, `social`, `notes`)
 - `granary list` / `granary delete <id>` — Library management
 - `granary logs <id>` — Processing log + progress summary
 - `granary rename-speaker <id> <speaker_id> <label>` — Fix speaker names; re-indexes memory when processed
@@ -458,11 +479,14 @@ The same `llm.model` controls generated meeting notes, and `llm.systemPrompt` is
 ## Develop
 
 ```bash
-bun test src
-bun run test:coverage
+bun install
+bun test src              # 280+ tests
+bun run test:coverage     # ≥80% line coverage gate
 bun run lint
-bun run build:dmg
+bun run build:dmg         # macOS Granary.app + DMG
 ```
+
+Canonical architecture and env reference: **[docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md)**.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -508,4 +532,5 @@ Current limitations:
 1. Visual assignment is heuristic, not a face-recognition or identity model.
 2. It is tuned for common gallery layouts with visible gutters or active-speaker borders.
 3. Ambiguous layouts, weak motion cues, or low confidence fall back to full-frame clips.
+
 This keeps current behavior reliable while producing single-person feeds only when tile tracking confidence is high.
