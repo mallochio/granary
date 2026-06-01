@@ -62,9 +62,9 @@ jobs:
           GRANARY_INSTALL_FROM_DIR=dist \
           GITHUB_REF_NAME="${GITHUB_REF#refs/tags/}" \
           bash scripts/install.sh
-          sleep 3
-          test -x "$HOME/.local/bin/granary"
-          "$HOME/.local/bin/granary" version
+          GRANARY_BIN="/Applications/Granary.app/Contents/Resources/granary"
+          test -x "$GRANARY_BIN"
+          "$GRANARY_BIN" version
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v1
