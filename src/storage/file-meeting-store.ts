@@ -16,6 +16,7 @@ export type MeetingIndex = {
   updatedAt: string
   speakers: unknown[]
   media: MeetingMedia
+  calendarEventId?: string
   durationMs?: number
   socialAnalysisPartial?: boolean
   lastError?: { message: string; stage: string }
