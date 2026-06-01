@@ -100,7 +100,7 @@ describe("capture session", () => {
       kill: (signal: string) => {
         if (signal === "SIGKILL") killed = true
       },
-    } as any
+    } as import("node:child_process").ChildProcess
 
     activeProcesses.set("m4-session", mockChild)
 

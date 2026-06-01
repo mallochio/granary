@@ -51,4 +51,6 @@ jobs:
         run: bash scripts/build-granary-menubar.sh
 
       - name: Shellcheck install script
-        run: shellcheck scripts/install.sh
+        run: |
+          brew install shellcheck
+          shellcheck scripts/install.sh
