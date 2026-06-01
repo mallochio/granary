@@ -1,5 +1,7 @@
 import { appendFile, mkdir, rm } from "node:fs/promises"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
+
+import { notifyProcessingComplete } from "../notify/process-notification"
 
 import type { ProcessFromStage } from "../cli/parse-process-args"
 import type { NormalizedSocialSignal } from "../domain/social-signal"
@@ -38,6 +40,7 @@ type ProcessingStageStatus = "started" | "completed" | "failed"
 
 export async function processMeeting(input: {
   meetingPath: string
+  granaryHome?: string
   runCommand(command: string[]): Promise<void>
   transcriptionProvider: { transcribe(audioPath: string): Promise<SpeakerTranscript> }
   socialAnalysisProvider: SocialAnalysisProvider
@@ -189,6 +192,12 @@ export async function processMeeting(input: {
     await logStage("processing", "completed", { socialPartial })
     await updateMeetingIndex(input.meetingPath, { status: "processed", clearLastError: true })
 
+    notifyProcessingComplete({
+      title: meetingData.title,
+      meetingId: meetingData.id,
+      granaryHome: resolveGranaryHome(input),
+      success: true,
+    })
     await emitMeetingProcessed({ input, paths })
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error)
@@ -196,6 +205,24 @@ export async function processMeeting(input: {
     await updateMeetingIndex(input.meetingPath, {
       status: "failed",
       lastError: { message: errorMessage, stage: currentStage },
+    })
+
+    let meetingId = "unknown"
+    let title = "Meeting"
+    try {
+      const meeting = await Bun.file(join(input.meetingPath, "meeting.json")).json() as { id: string; title: string }
+      meetingId = meeting.id
+      title = meeting.title
+    } catch {
+      // keep fallback values when meeting metadata is unavailable
+    }
+
+    notifyProcessingComplete({
+      title,
+      meetingId,
+      granaryHome: resolveGranaryHome(input),
+      success: false,
+      errorMessage,
     })
     await emitMeetingFailed({ input, currentStage, errorMessage })
     throw error
@@ -644,5 +671,9 @@ function mapSectionKind(kind: string): NotesSectionKind {
 
 function resolveAudioPath(kind: MeetingMedia["kind"], originalMediaPath: string, extractedAudioPath: string): string {
   return kind === "audio" ? originalMediaPath : extractedAudioPath
+}
+
+function resolveGranaryHome(input: { granaryHome?: string; meetingPath: string }): string {
+  return input.granaryHome ?? dirname(dirname(input.meetingPath))
 }
 
