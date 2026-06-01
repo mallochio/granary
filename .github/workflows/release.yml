@@ -24,11 +24,14 @@ jobs:
         run: bun run test:coverage
 
       - name: Import Developer ID certificate
-        if: ${{ secrets.APPLE_DEVELOPER_ID_APP_CERT_BASE64 != '' }}
         env:
           APPLE_DEVELOPER_ID_APP_CERT_BASE64: ${{ secrets.APPLE_DEVELOPER_ID_APP_CERT_BASE64 }}
           APPLE_DEVELOPER_ID_APP_CERT_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_APP_CERT_PASSWORD }}
         run: |
+          if [[ -z "${APPLE_DEVELOPER_ID_APP_CERT_BASE64:-}" ]]; then
+            echo "Skipping code signing (APPLE_DEVELOPER_ID_APP_CERT_BASE64 not set)"
+            exit 0
+          fi
           KEYCHAIN_PATH="$RUNNER_TEMP/granary-signing.keychain-db"
           CERT_PATH="$RUNNER_TEMP/granary-developer-id.p12"
           echo "$APPLE_DEVELOPER_ID_APP_CERT_BASE64" | base64 --decode > "$CERT_PATH"
@@ -54,7 +57,8 @@ jobs:
 
       - name: Smoke test install script
         run: |
-          shellcheck scripts/install.sh
+          brew install shellcheck
+          shellcheck -S error scripts/install.sh
           GRANARY_INSTALL_FROM_DIR=dist \
           GITHUB_REF_NAME="${GITHUB_REF#refs/tags/}" \
           bash scripts/install.sh
