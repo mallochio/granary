@@ -24,17 +24,34 @@ export async function runCli(args: string[], options: RunCliOptions): Promise<{ 
   if (!parsed) return { exitCode: 1 }
 
   const meetingPath = join(options.granaryHome, "meetings", parsed.meetingId)
-  const providers = parsed.demo || !options.registry || !options.providerConfig
-    ? demoProviders()
-    : resolveProcessProviders(options.registry, options.providerConfig)
 
   const fileConfig = await loadGranaryConfig(options.granaryHome)
   const clipPlanning = {
     ...DEFAULT_CLIP_PLANNING_CONFIG,
     paddingMs: fileConfig.interhuman?.clipPaddingMs ?? DEFAULT_CLIP_PLANNING_CONFIG.paddingMs,
-    minDurationMs: fileConfig.interhuman?.minClipDurationMs ?? DEFAULT_CLIP_PLANNING_CONFIG.minDurationMs,
+    minDurationMs: fileConfig.interhuman?.minClipDurationMs ?? DEFAULT_CLIP_PLANNING_CONFIG.minClipDurationMs,
     maxClipDurationMs: fileConfig.interhuman?.maxClipDurationMs ?? DEFAULT_CLIP_PLANNING_CONFIG.maxClipDurationMs,
   }
+
+  if (parsed.dryRun) {
+    await processMeeting({
+      meetingPath,
+      from: parsed.from,
+      dryRun: true,
+      clipPlanning,
+      socialEnabled: fileConfig.social?.enabled ?? true,
+      memoryStore: options.memoryStore,
+      runCommand: async () => {},
+      transcriptionProvider: { async transcribe() { return { speakers: [], segments: [] } } },
+      socialAnalysisProvider: { async analyzeClip() { return { signals: [] } } },
+      llmProvider: { async complete() { return { text: "" } } },
+    })
+    return { exitCode: 0 }
+  }
+
+  const providers = parsed.demo || !options.registry || !options.providerConfig
+    ? demoProviders()
+    : resolveProcessProviders(options.registry, options.providerConfig)
 
   await processMeeting({
     meetingPath,
