@@ -35,21 +35,14 @@ describe("buildGranaryRuntime CLI", () => {
     expect(output).toContain("transcription")
   })
 
-  test("export writes markdown bundle", async () => {
+  test("export writes plain markdown from notes.md when structured notes are missing", async () => {
     tempDir = await mkdtemp(join(tmpdir(), "granary-export-cli-"))
     const mediaPath = join(tempDir, "v.mp4")
     await Bun.write(mediaPath, "fake")
     const store = new FileMeetingStore(join(tempDir, "meetings"))
     const meeting = await store.importMedia(mediaPath, { id: "m1", title: "Sync" })
     await mkdir(join(meeting.localPath, "analysis"), { recursive: true })
-    await Bun.write(join(meeting.localPath, "analysis", "notes.md"), "# Notes")
-    await Bun.write(
-      join(meeting.localPath, "analysis", "transcript.normalized.json"),
-      JSON.stringify({
-        speakers: [],
-        segments: [{ id: "t1", speakerId: "s1", startMs: 0, endMs: 1000, text: "Hi" }],
-      }),
-    )
+    await Bun.write(join(meeting.localPath, "analysis", "notes.md"), "# Summary\nShip it")
 
     const outPath = join(tempDir, "out.md")
     const runtime = buildGranaryRuntime({
@@ -59,7 +52,58 @@ describe("buildGranaryRuntime CLI", () => {
     })
     const result = await runtime.run(["export", "m1", outPath])
     expect(result.exitCode).toBe(0)
-    expect(await Bun.file(outPath).text()).toContain("Hi")
+    const text = await Bun.file(outPath).text()
+    expect(text).toContain("Sync")
+    expect(text).toContain("Ship it")
+  })
+
+  test("export --format json writes structured notes", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "granary-export-json-cli-"))
+    const meetingPath = join(tempDir, "meetings", "m1", "analysis")
+    await mkdir(meetingPath, { recursive: true })
+    await Bun.write(join(tempDir, "meetings", "m1", "meeting.json"), JSON.stringify({ id: "m1", title: "Sync" }))
+    await Bun.write(
+      join(meetingPath, "notes.structured.json"),
+      JSON.stringify({
+        markdown: "# Summary\nDone",
+        sections: [{ kind: "summary", title: "Summary", content: "Done", citations: [] }],
+      }),
+    )
+
+    const outPath = join(tempDir, "out.json")
+    const runtime = buildGranaryRuntime({
+      granaryHome: tempDir,
+      env: {},
+      stdout: { write(text) { output += text } },
+    })
+    const result = await runtime.run(["export", "m1", outPath, "--format", "json"])
+    expect(result.exitCode).toBe(0)
+    const parsed = await Bun.file(outPath).json()
+    expect(parsed.sections[0].kind).toBe("summary")
+  })
+
+  test("export --format obsidian writes frontmatter markdown", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "granary-export-obsidian-cli-"))
+    const meetingPath = join(tempDir, "meetings", "m1", "analysis")
+    await mkdir(meetingPath, { recursive: true })
+    await Bun.write(join(tempDir, "meetings", "m1", "meeting.json"), JSON.stringify({ id: "m1", title: "Sync" }))
+    await Bun.write(
+      join(meetingPath, "notes.structured.json"),
+      JSON.stringify({
+        markdown: "# Summary\nAligned [00:12]",
+        sections: [{ kind: "summary", title: "Summary", content: "Aligned [00:12]", citations: ["00:12"] }],
+      }),
+    )
+
+    const outPath = join(tempDir, "out.md")
+    const runtime = buildGranaryRuntime({
+      granaryHome: tempDir,
+      env: {},
+      stdout: { write(text) { output += text } },
+    })
+    const result = await runtime.run(["export", "m1", outPath, "--format", "obsidian"])
+    expect(result.exitCode).toBe(0)
+    expect(await Bun.file(outPath).text()).toContain("[[granary/00:12|00:12]]")
   })
 
   test("version prints package version", async () => {

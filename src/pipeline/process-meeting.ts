@@ -1,5 +1,7 @@
 import { appendFile, mkdir, rm } from "node:fs/promises"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
+
+import { notifyProcessingComplete } from "../notify/process-notification"
 
 import type { ProcessFromStage } from "../cli/parse-process-args"
 import type { NormalizedSocialSignal } from "../domain/social-signal"
@@ -19,6 +21,7 @@ import type { ClipPlanningConfig } from "./clip-planning-config"
 import { detectVideoTiles } from "./detect-video-tiles"
 import { buildProductionNotesPrompt } from "./generate-notes"
 import { applyAudioDurationToUntimedTranscript } from "./normalize-untimed-transcript"
+import { formatProcessDryRunReport, planProcessStages } from "./plan-process-stages"
 import {
   artifactPaths,
   fileExists,
@@ -27,6 +30,7 @@ import {
   shouldRunSocial,
   shouldRunTimeline,
   shouldRunTranscribe,
+  socialSkipReason,
 } from "./process-stage-artifacts"
 import { planSpeakerVideoClips } from "./segment-speaker-video"
 import { type ActiveSpeakerCropConfig, type CropPlan, assignSpeakerTiles, buildCropPlans } from "./speaker-tile-crop"
@@ -38,6 +42,7 @@ type ProcessingStageStatus = "started" | "completed" | "failed"
 
 export async function processMeeting(input: {
   meetingPath: string
+  granaryHome?: string
   runCommand(command: string[]): Promise<void>
   transcriptionProvider: { transcribe(audioPath: string): Promise<SpeakerTranscript> }
   socialAnalysisProvider: SocialAnalysisProvider
@@ -45,13 +50,22 @@ export async function processMeeting(input: {
   memoryStore?: MeetingMemoryStore
   extensionHost?: ExtensionHost
   from?: ProcessFromStage
+  dryRun?: boolean
+  writeDryRunReport?: (text: string) => void
   clipPlanning?: ClipPlanningConfig
   maxParallelSocialUploads?: number
   activeSpeakerCrop?: ActiveSpeakerCropConfig
   notesSystemPrompt?: string
+  socialEnabled?: boolean
 }): Promise<void> {
+  if (input.dryRun) {
+    await runProcessDryRun(input)
+    return
+  }
+
   const from = input.from ?? "scratch"
   const clipPlanning = input.clipPlanning ?? DEFAULT_CLIP_PLANNING_CONFIG
+  const socialEnabled = input.socialEnabled ?? true
   const analysisPath = join(input.meetingPath, "analysis")
   const paths = artifactPaths(input.meetingPath)
   await mkdir(analysisPath, { recursive: true })
@@ -135,7 +149,7 @@ export async function processMeeting(input: {
       transcript,
       originalMediaPath,
       isVideo,
-      audioPath,
+      socialEnabled,
       paths,
       setStage: (s) => {
         currentStage = s
@@ -189,6 +203,12 @@ export async function processMeeting(input: {
     await logStage("processing", "completed", { socialPartial })
     await updateMeetingIndex(input.meetingPath, { status: "processed", clearLastError: true })
 
+    notifyProcessingComplete({
+      title: meetingData.title,
+      meetingId: meetingData.id,
+      granaryHome: resolveGranaryHome(input),
+      success: true,
+    })
     await emitMeetingProcessed({ input, paths })
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error)
@@ -196,6 +216,24 @@ export async function processMeeting(input: {
     await updateMeetingIndex(input.meetingPath, {
       status: "failed",
       lastError: { message: errorMessage, stage: currentStage },
+    })
+
+    let meetingId = "unknown"
+    let title = "Meeting"
+    try {
+      const meeting = await Bun.file(join(input.meetingPath, "meeting.json")).json() as { id: string; title: string }
+      meetingId = meeting.id
+      title = meeting.title
+    } catch {
+      // keep fallback values when meeting metadata is unavailable
+    }
+
+    notifyProcessingComplete({
+      title,
+      meetingId,
+      granaryHome: resolveGranaryHome(input),
+      success: false,
+      errorMessage,
     })
     await emitMeetingFailed({ input, currentStage, errorMessage })
     throw error
@@ -299,6 +337,7 @@ async function processSocialStage({
   transcript,
   originalMediaPath,
   isVideo,
+  socialEnabled,
   paths,
   setStage,
   logStage,
@@ -316,6 +355,7 @@ async function processSocialStage({
   transcript: SpeakerTranscript
   originalMediaPath: string
   isVideo: boolean
+  socialEnabled: boolean
   paths: ReturnType<typeof artifactPaths>
   setStage: (stage: string) => void
   logStage: (stage: string, status: ProcessingStageStatus, details?: Record<string, unknown>) => Promise<void>
@@ -323,7 +363,7 @@ async function processSocialStage({
   let signals: NormalizedSocialSignal[] = []
   let socialPartial = false
 
-  if (shouldRunSocial(from, isVideo)) {
+  if (shouldRunSocial(from, isVideo, socialEnabled)) {
     setStage("segmenting_video")
     await logStage("segmenting_video", "started")
 
@@ -372,8 +412,10 @@ async function processSocialStage({
     signals = socialFile.signals
   }
 
-  await logStage("segmenting_video", "completed", { clipCount: 0, skipped: true })
-  await logStage("analyzing_social", "completed", { skipped: true })
+  const skipReason = socialSkipReason(isVideo, socialEnabled)
+  const skipDetails = skipReason ? { skipped: true, reason: skipReason } : { skipped: true }
+  await logStage("segmenting_video", "completed", { clipCount: 0, ...skipDetails })
+  await logStage("analyzing_social", "completed", skipDetails)
 
   return { signals, socialPartial }
 }
@@ -644,5 +686,63 @@ function mapSectionKind(kind: string): NotesSectionKind {
 
 function resolveAudioPath(kind: MeetingMedia["kind"], originalMediaPath: string, extractedAudioPath: string): string {
   return kind === "audio" ? originalMediaPath : extractedAudioPath
+}
+
+function resolveGranaryHome(input: { granaryHome?: string; meetingPath: string }): string {
+  return input.granaryHome ?? dirname(dirname(input.meetingPath))
+}
+
+async function runProcessDryRun(input: {
+  meetingPath: string
+  from?: ProcessFromStage
+  writeDryRunReport?: (text: string) => void
+  clipPlanning?: ClipPlanningConfig
+  memoryStore?: MeetingMemoryStore
+  socialEnabled?: boolean
+}): Promise<void> {
+  const write = input.writeDryRunReport ?? ((text: string) => process.stdout.write(`${text}\n`))
+  const from = input.from ?? "scratch"
+  const clipPlanning = input.clipPlanning ?? DEFAULT_CLIP_PLANNING_CONFIG
+  const paths = artifactPaths(input.meetingPath)
+
+  const meetingData = await Bun.file(join(input.meetingPath, "meeting.json")).json() as {
+    id: string
+    durationMs?: number
+    media?: MeetingMedia
+  }
+
+  const media = resolveMeetingMedia(meetingData)
+  const hasAudio = media.kind === "audio" || (await fileExists(paths.audioPath))
+  const hasTranscript = await fileExists(paths.transcriptPath)
+  const hasNotes = await fileExists(paths.notesPath)
+  const hasTimeline = await fileExists(paths.timelinePath)
+  const isVideo = media.kind === "video"
+
+  let transcript: SpeakerTranscript | undefined
+  if (hasTranscript) {
+    transcript = await Bun.file(paths.transcriptPath).json() as SpeakerTranscript
+  }
+
+  const transcriptDurationMs = transcript?.segments.reduce((max, segment) => Math.max(max, segment.endMs), 0)
+  const durationMs = transcriptDurationMs || meetingData.durationMs
+
+  const plan = planProcessStages(
+    input.meetingPath,
+    from,
+    {
+      isVideo,
+      hasAudio,
+      hasTranscript,
+      hasNotes,
+      hasTimeline,
+      transcript,
+      durationMs: durationMs || undefined,
+      hasMemoryStore: Boolean(input.memoryStore),
+      socialEnabled: input.socialEnabled,
+    },
+    { clipPlanning },
+  )
+
+  write(formatProcessDryRunReport(meetingData.id, plan))
 }
 

@@ -4,9 +4,11 @@ import { join } from "node:path"
 import { stdout as processStdout } from "node:process"
 
 import { loadGranaryConfig } from "../config/granary-config"
+import { exportMeetingAsJson, exportMeetingAsMarkdown } from "../export/export-meeting"
 import type { LlmProvider } from "../extension-api/extension-registry"
 import { loadExtensionHost } from "../extension-api/load-extension-host"
 import { hybridMemorySearch } from "../memory/hybrid-search"
+import { reindexMeetingMemory } from "../memory/reindex-meeting-memory"
 import { SqliteMemoryStore } from "../memory/sqlite-memory-store"
 import { computeProcessingProgress, formatProcessingProgress } from "../pipeline/processing-progress"
 import { DEFAULT_OPENROUTER_MODEL } from "../providers/llm/openrouter-llm-provider"
@@ -30,7 +32,6 @@ import {
   runStopCommand,
 } from "./daemon-commands"
 import { doctor } from "./doctor"
-import { exportMeetingBundle } from "./export-meeting"
 import { formatMemorySearchLines } from "./format-memory-search"
 import { type CmdCtx, runConfig, runImportIcs, runMeet, runOpenMedia } from "./granary-extended-commands"
 import { buildCliRuntime } from "./index-runtime"
@@ -175,9 +176,11 @@ export function buildGranaryRuntime(input: {
       },
       doctor: async () => {
         const extensionHost = await loadExtensionHost(input.env, input.granaryHome)
+        const granaryConfig = await loadGranaryConfig(input.granaryHome)
         const result = await doctor({
           env: input.env,
           registry: extensionHost.registry,
+          granaryConfig,
           async hasCommand(command) {
             return spawnSync("which", [command]).status === 0
           },
@@ -209,8 +212,27 @@ export function buildGranaryRuntime(input: {
         return { exitCode: 0 }
       },
       memory: async (args) => {
-        if (args[1] !== "search" || !args[2]) {
-          input.stdout.write("Usage: granary memory search <query>\n")
+        const subcommand = args[1]
+        if (subcommand === "reindex") {
+          const meetingId = args[2]
+          if (!meetingId) {
+            input.stdout.write("Usage: granary memory reindex <meeting-id>\n")
+            return { exitCode: 1 }
+          }
+          const memoryStore = new SqliteMemoryStore(new Database(join(input.granaryHome, "memory.db")))
+          const result = await reindexMeetingMemory({
+            meetingPath: join(input.granaryHome, "meetings", meetingId),
+            memoryStore,
+          })
+          if (!result.reindexed) {
+            input.stdout.write(`Nothing to reindex for ${meetingId}.\n`)
+            return { exitCode: 1 }
+          }
+          input.stdout.write(`Re-indexed memory for ${meetingId} (${result.documentCount} documents)\n`)
+          return { exitCode: 0 }
+        }
+        if (subcommand !== "search" || !args[2]) {
+          input.stdout.write("Usage: granary memory search <query>\n       granary memory reindex <meeting-id>\n")
           return { exitCode: 1 }
         }
         const memoryStore = new SqliteMemoryStore(new Database(join(input.granaryHome, "memory.db")))
@@ -294,10 +316,35 @@ export function buildGranaryRuntime(input: {
         const meetingId = args[1]
         const outputPath = args[2]
         if (!meetingId || !outputPath) {
-          input.stdout.write("Usage: granary export <meeting-id> <output.md>\n")
+          input.stdout.write("Usage: granary export <meeting-id> <output> [--format obsidian|notion|json|plain]\n")
           return { exitCode: 1 }
         }
-        await exportMeetingBundle({ meetingPath: join(input.granaryHome, "meetings", meetingId), outputPath })
+
+        let format = "plain"
+        for (let index = 3; index < args.length; index++) {
+          if (args[index] === "--format" && args[index + 1]) {
+            format = args[index + 1]
+            index++
+          }
+        }
+
+        const meetingPath = join(input.granaryHome, "meetings", meetingId)
+        try {
+          if (format === "json") {
+            const notes = await exportMeetingAsJson(meetingPath)
+            await Bun.write(outputPath, JSON.stringify(notes, null, 2))
+          } else if (format === "obsidian" || format === "notion" || format === "plain") {
+            const markdown = await exportMeetingAsMarkdown(meetingPath, format)
+            await Bun.write(outputPath, markdown)
+          } else {
+            input.stdout.write(`Unknown export format: ${format}\n`)
+            return { exitCode: 1 }
+          }
+        } catch (error) {
+          input.stdout.write(`${error instanceof Error ? error.message : String(error)}\n`)
+          return { exitCode: 1 }
+        }
+
         input.stdout.write(`Exported ${outputPath}\n`)
         return { exitCode: 0 }
       },
@@ -312,12 +359,16 @@ export function buildGranaryRuntime(input: {
         const [, meetingId, speakerId, ...labelParts] = args
         const label = labelParts.join(" ").trim()
         if (!meetingId || !speakerId || !label) return { exitCode: 1 }
-        await renameSpeakerAcrossArtifacts({
-          meetingPath: join(input.granaryHome, "meetings", meetingId),
-          speakerId,
-          label,
+        const meetingPath = join(input.granaryHome, "meetings", meetingId)
+        await renameSpeakerAcrossArtifacts({ meetingPath, speakerId, label })
+        const reindex = await reindexMeetingMemory({
+          meetingPath,
+          memoryStore: new SqliteMemoryStore(new Database(join(input.granaryHome, "memory.db"))),
         })
         input.stdout.write(`${speakerId} -> ${label}\n`)
+        if (reindex.reindexed) {
+          input.stdout.write(`Re-indexed memory for ${meetingId}\n`)
+        }
         return { exitCode: 0 }
       },
       meet: (args) => runMeet(cmdCtx(), args),
@@ -332,6 +383,9 @@ export function buildGranaryRuntime(input: {
 function buildDoctorCheckLabel(check: { name: string; ok: boolean; required?: boolean }): string {
   if (check.name === "interhuman_stub_warning") {
     return "warn INTERHUMAN_API_KEY missing — social provider will fail without a key"
+  }
+  if (check.name === "social_disabled") {
+    return "info social analysis disabled in config (social.enabled=false)"
   }
 
   let prefix: string
@@ -366,10 +420,10 @@ function topLevelHelpText(): string {
     "",
     "Library:",
     "  import <path> [title]      Import media",
-    "  process <id> [--demo]      Process meeting",
+    "  process <id> [--demo] [--dry-run]  Process meeting",
     "  list                       List meetings",
     "  delete <id>                Delete meeting",
-    "  export <id> <output.md>    Export markdown bundle",
+    "  export <id> <output> [--format obsidian|notion|json|plain]",
     "  logs <id>                  Show processing log",
     "",
     "Chat + memory:",
@@ -377,6 +431,7 @@ function topLevelHelpText(): string {
     "  chat <id> <query>          Ask about one meeting",
     "  chat --all <query>         Ask across meetings",
     "  memory search <query>      Search indexed memory",
+    "  memory reindex <id>        Re-index memory for one meeting",
     "",
     "Other:",
     "  doctor                     Check dependencies/providers",

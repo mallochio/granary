@@ -1,3 +1,4 @@
+import type { GranaryConfig } from "../config/granary-config"
 import type { ExtensionRegistry } from "../extension-api/extension-registry"
 import { listRegisteredProviders } from "./doctor-providers"
 import type { ProviderConfig } from "./provider-config"
@@ -14,13 +15,19 @@ export async function doctor(input: {
   env: Record<string, string | undefined>
   hasCommand(command: string): Promise<boolean>
   registry?: ExtensionRegistry
+  granaryConfig?: GranaryConfig
 }): Promise<DoctorResult> {
   const config = resolveProviderConfig(input.env)
+  const socialEnabled = input.granaryConfig?.social?.enabled ?? true
   const checks: DoctorCheck[] = [
     { name: "ffmpeg", ok: await input.hasCommand("ffmpeg"), required: true },
     { name: "ffprobe", ok: await input.hasCommand("ffprobe"), required: true },
-    ...providerChecks(config),
+    ...providerChecks(config, socialEnabled),
   ]
+
+  if (!socialEnabled) {
+    checks.push({ name: "social_disabled", ok: true, required: false })
+  }
 
   if (input.registry) {
     const providers = listRegisteredProviders(input.registry)
@@ -40,7 +47,7 @@ export async function doctor(input: {
   return { ok: !requiredFailed, checks }
 }
 
-function providerChecks(config: ProviderConfig): DoctorCheck[] {
+function providerChecks(config: ProviderConfig, socialEnabled: boolean): DoctorCheck[] {
   const checks: DoctorCheck[] = []
 
   if (config.llmProviderId !== "demo") {
@@ -60,7 +67,7 @@ function providerChecks(config: ProviderConfig): DoctorCheck[] {
     })
   }
 
-  if (config.socialProviderId === "interhuman") {
+  if (socialEnabled && config.socialProviderId === "interhuman") {
     if (config.interhumanApiKey) {
       checks.push({ name: "INTERHUMAN_API_KEY", ok: true, required: false })
     } else {

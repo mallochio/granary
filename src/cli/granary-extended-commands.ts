@@ -13,7 +13,6 @@ import { runMeetCommand } from "./meet-commands"
 import { buildOpenMediaCommand } from "./open-media"
 import { resolveProviderConfig } from "./provider-config"
 import type { runCli } from "./run-cli"
-import { createShellCommandRunner } from "./shell-command-runner"
 
 export type CmdCtx = {
   granaryHome: string

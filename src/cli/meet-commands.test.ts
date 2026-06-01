@@ -3,8 +3,8 @@ import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { runMeetCommand } from "./meet-commands"
 import { getActiveMeetSession } from "../meet-agent/active-meet-store"
+import { runMeetCommand } from "./meet-commands"
 
 describe("meet commands", () => {
   let tempDir = ""

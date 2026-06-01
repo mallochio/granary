@@ -1,5 +1,5 @@
-import { readFileSync, writeFileSync } from "node:fs"
 import { spawnSync } from "node:child_process"
+import { readFileSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 
@@ -52,9 +52,9 @@ export function createExecutableRuntimeConfig(input: {
   }
 
   if (envUpdated) {
-    const content = Object.entries(envFile)
+    const content = `${Object.entries(envFile)
       .map(([k, v]) => `${k}=${v}`)
-      .join("\n") + "\n"
+      .join("\n")}\n`
     if (input.writeTextFile) {
       input.writeTextFile(envPath, content)
     } else {

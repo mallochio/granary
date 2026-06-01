@@ -4,6 +4,19 @@ All notable changes are documented here. Version numbers follow [package.json](p
 
 ## [Unreleased]
 
+### Added
+
+- **Menubar processing status** — agenda shows `(Processing…)`, `(Failed)`, `(Imported)` for calendar-linked meetings
+- **Process notifications** — macOS Notification Center on pipeline complete/fail (console log on Linux)
+- **`granary process --dry-run`** — stage plan and clip estimate without API calls or writes
+- **Structured export** — `granary export <id> <path> [--format obsidian|notion|json|plain]`
+- **`granary memory reindex <id>`** — re-index memory; rename-speaker triggers reindex for processed meetings
+- **`daemon.autoProcess`** config — disable background processing after capture
+- **Background process queue** — serializes post-capture `process` jobs
+- **`social.enabled` config** — skip Interhuman for audio-only or when disabled
+- **Smarter clip cap** — rank clips by word/segment informativeness when over `maxClipsPerMeeting`
+- **Chat citations** — prompts require `[MM:SS]` timestamps when citing meeting content
+
 ## [0.2.2] - 2026-05-27
 
 ### Fixed

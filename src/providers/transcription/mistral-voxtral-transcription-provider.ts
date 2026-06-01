@@ -52,26 +52,26 @@ export function createMistralVoxtralTranscriptionProvider(input: {
 
         const data = (await response.json()) as MistralTranscriptionResponse
         return mapMistralTranscriptionToSpeakerTranscript(data)
-      } else {
-        const form = new FormData()
-        form.append("file", new Blob([fileBytes]), basename(audioPath))
-        form.append("model", model)
-        form.append("diarize", "true")
-        form.append("timestamp_granularities", "segment")
-
-        const response = await doFetch(endpoint, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${input.apiKey}` },
-          body: form,
-        })
-
-        if (!response.ok) {
-          throw new Error(`Mistral transcription API error: ${response.status} ${await response.text()}`)
-        }
-
-        const data = (await response.json()) as MistralTranscriptionResponse
-        return mapMistralTranscriptionToSpeakerTranscript(data)
       }
+
+      const form = new FormData()
+      form.append("file", new Blob([fileBytes]), basename(audioPath))
+      form.append("model", model)
+      form.append("diarize", "true")
+      form.append("timestamp_granularities", "segment")
+
+      const response = await doFetch(endpoint, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${input.apiKey}` },
+        body: form,
+      })
+
+      if (!response.ok) {
+        throw new Error(`Mistral transcription API error: ${response.status} ${await response.text()}`)
+      }
+
+      const data = (await response.json()) as MistralTranscriptionResponse
+      return mapMistralTranscriptionToSpeakerTranscript(data)
     },
   }
 }

@@ -42,9 +42,15 @@ export function shouldRunTranscribe(from: ProcessFromStage, hasTranscript: boole
   return !hasTranscript
 }
 
-export function shouldRunSocial(from: ProcessFromStage, isVideo: boolean): boolean {
-  if (!isVideo) return false
+export function shouldRunSocial(from: ProcessFromStage, isVideo: boolean, socialEnabled = true): boolean {
+  if (!socialEnabled || !isVideo) return false
   return from === "scratch" || from === "social"
+}
+
+export function socialSkipReason(isVideo: boolean, socialEnabled: boolean): string | undefined {
+  if (!socialEnabled) return "social_disabled"
+  if (!isVideo) return "audio_only"
+  return undefined
 }
 
 export function shouldRunTimeline(from: ProcessFromStage): boolean {

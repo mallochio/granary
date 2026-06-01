@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { buildCaptureCommand, createCaptureSession, startCaptureSession, stopCaptureSession, activeProcesses } from "./capture-session"
+import { activeProcesses, buildCaptureCommand, createCaptureSession, startCaptureSession, stopCaptureSession } from "./capture-session"
 
 describe("capture session", () => {
   let tempDir = ""
@@ -100,7 +100,7 @@ describe("capture session", () => {
       kill: (signal: string) => {
         if (signal === "SIGKILL") killed = true
       },
-    } as any
+    } as import("node:child_process").ChildProcess
 
     activeProcesses.set("m4-session", mockChild)
 

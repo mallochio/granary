@@ -90,7 +90,7 @@ describe("createExecutableRuntimeConfig", () => {
       readTextFile: () => "INTERHUMAN_API_KEY=\n",
       writeTextFile: () => {},
       platform: "darwin",
-      runCommandSync: (cmd, args) => {
+      runCommandSync: (_cmd, args) => {
         if (args.includes("ai.granary") && args.includes("INTERHUMAN_API_KEY")) {
           return { status: 0, stdout: "\n", stderr: "" }
         }
@@ -132,15 +132,13 @@ describe("createExecutableRuntimeConfig", () => {
 
   test("does not spawn security tool if key matches .env", () => {
     let writtenPath = ""
-    let writtenContent = ""
     const commandsRun: string[][] = []
 
     const config = createExecutableRuntimeConfig({
       env: { GRANARY_HOME: "/tmp/granary-home", OPENROUTER_API_KEY: "existing-key" },
       readTextFile: () => "OPENROUTER_API_KEY=existing-key\n",
-      writeTextFile: (path, content) => {
+      writeTextFile: (path, _content) => {
         writtenPath = path
-        writtenContent = content
       },
       platform: "darwin",
       runCommandSync: (cmd, args) => {

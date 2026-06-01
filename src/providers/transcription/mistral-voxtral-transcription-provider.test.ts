@@ -51,7 +51,7 @@ describe("Mistral Voxtral transcription provider", () => {
 
   test("transcribes audio via OpenRouter Speech-to-Text when isOpenRouter is true", async () => {
     let capturedUrl = ""
-    let capturedBody: any = null
+    let capturedBody: { model?: string; input_audio?: { data?: string; format?: string } } | null = null
 
     const provider = createMistralVoxtralTranscriptionProvider({
       apiKey: "openrouter-test-key",

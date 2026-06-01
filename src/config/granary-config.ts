@@ -27,10 +27,14 @@ export type GranaryConfig = {
     model?: string
     systemPrompt?: string
   }
+  social?: {
+    enabled?: boolean
+  }
   daemon?: {
     calendarIcsUrl?: string
     leadMinutes?: number
     autoRecord?: "off" | "prompt" | "on"
+    autoProcess?: boolean
     captureVideo?: boolean
     pollIntervalMs?: number
     agendaHorizonHours?: number
@@ -52,10 +56,12 @@ export function defaultGranaryConfig(granaryHome: string): Required<GranaryConfi
       cropPaddingPx: 8,
     },
     llm: { provider: "openrouter", model: DEFAULT_OPENROUTER_MODEL, systemPrompt: DEFAULT_CHAT_SYSTEM_PROMPT },
+    social: { enabled: true },
     daemon: {
       calendarIcsUrl: "",
       leadMinutes: 2,
       autoRecord: "prompt" as const,
+      autoProcess: true,
       captureVideo: false,
       pollIntervalMs: 60_000,
       agendaHorizonHours: 24,
