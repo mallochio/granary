@@ -56,6 +56,8 @@ describe("runChat", () => {
         meetingId: "roadmap",
         kind: "transcript_segment",
         content: "We delayed the Q3 roadmap launch",
+        startMs: 754_000,
+        speakerId: "alice",
         metadata: { meetingTitle: "Q3 Roadmap" },
       },
     ])
@@ -94,8 +96,40 @@ describe("runChat", () => {
     })
 
     expect(seen.system).toBe("Answer like a terse chief of staff.")
+    expect(seen.prompt).toContain("[MM:SS]")
     expect(seen.prompt).toContain("User: Was the budget approved?")
     expect(seen.prompt).toContain("Granary: Yes.")
+  })
+
+  test("all scope prompt includes timestamped transcript snippets from memory", async () => {
+    const granaryHome = await mkdtemp(join(tmpdir(), "granary-chat-timestamps-"))
+    const db = new Database(join(granaryHome, "memory.db"))
+    const memoryStore = new SqliteMemoryStore(db)
+    await memoryStore.upsertMeeting({ id: "roadmap", title: "Q3 Roadmap", status: "processed" })
+    await memoryStore.upsertDocuments([
+      {
+        id: "r1",
+        meetingId: "roadmap",
+        kind: "transcript_segment",
+        content: "We delayed the Q3 roadmap launch",
+        startMs: 754_000,
+        speakerId: "alice",
+        metadata: { meetingTitle: "Q3 Roadmap" },
+      },
+    ])
+
+    let seenPrompt = ""
+    const store = new FileMeetingStore(join(granaryHome, "meetings"))
+    await runChat({
+      granaryHome,
+      store,
+      llm: { async complete(input) { seenPrompt = input.prompt; return { text: "ok" } } },
+      scope: "all",
+      query: "What was delayed?",
+    })
+
+    expect(seenPrompt).toContain("[MM:SS]")
+    expect(seenPrompt).toContain("[12:34] alice: We delayed the Q3 roadmap launch")
   })
 
   test("meeting scope writes chat.jsonl", async () => {
@@ -128,10 +162,16 @@ describe("runChat", () => {
     )
 
     const store = new FileMeetingStore(join(granaryHome, "meetings"))
+    let seenPrompt = ""
     const result = await runChat({
       granaryHome,
       store,
-      llm: demoLlm,
+      llm: {
+        async complete(input) {
+          seenPrompt = input.prompt
+          return { text: "Demo answer from corpus." }
+        },
+      },
       scope: "meeting",
       meetingId,
       query: "What was said?",
@@ -139,6 +179,8 @@ describe("runChat", () => {
 
     expect(result.text.length).toBeGreaterThan(0)
     expect(result.sources).toBeUndefined()
+    expect(seenPrompt).toContain("[MM:SS]")
+    expect(seenPrompt).toContain("[00:00] s1: Hello")
     const chatLog = await Bun.file(join(meetingPath, "chat.jsonl")).text()
     expect(chatLog).toContain("What was said?")
   })
