@@ -20,6 +20,7 @@ struct AgendaEvent: Codable {
     let title: String
     let startsInMs: Int
     let status: String
+    let processingStatus: String?
 }
 
 struct AgendaResponse: Codable {
@@ -99,6 +100,22 @@ func formatStartsIn(_ ms: Int) -> String {
     let minutes = max(0, ms / 60_000)
     if minutes < 60 { return "in \(minutes)m" }
     return "in \(minutes / 60)h"
+}
+
+func formatProcessingStatus(_ status: String?) -> String {
+    guard let status else { return "" }
+    switch status {
+    case "processing":
+        return " (Processing…)"
+    case "failed":
+        return " (Failed)"
+    case "imported":
+        return " (Imported)"
+    case "processed":
+        return ""
+    default:
+        return " (\(status.capitalized))"
+    }
 }
 
 func installCLIIfNeeded() {
@@ -276,7 +293,8 @@ final class MenubarController: NSObject {
 
         if let events = response?.agenda?.events, !events.isEmpty {
             for event in events.prefix(4) {
-                let header = NSMenuItem(title: "\(event.title) — \(formatStartsIn(event.startsInMs))", action: nil, keyEquivalent: "")
+                let statusSuffix = formatProcessingStatus(event.processingStatus)
+                let header = NSMenuItem(title: "\(event.title)\(statusSuffix) — \(formatStartsIn(event.startsInMs))", action: nil, keyEquivalent: "")
                 header.isEnabled = false
                 menu.addItem(header)
                 if event.status == "pending" {
