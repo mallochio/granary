@@ -21,6 +21,7 @@ import type { ClipPlanningConfig } from "./clip-planning-config"
 import { detectVideoTiles } from "./detect-video-tiles"
 import { buildProductionNotesPrompt } from "./generate-notes"
 import { applyAudioDurationToUntimedTranscript } from "./normalize-untimed-transcript"
+import { formatProcessDryRunReport, planProcessStages } from "./plan-process-stages"
 import {
   artifactPaths,
   fileExists,
@@ -48,11 +49,18 @@ export async function processMeeting(input: {
   memoryStore?: MeetingMemoryStore
   extensionHost?: ExtensionHost
   from?: ProcessFromStage
+  dryRun?: boolean
+  writeDryRunReport?: (text: string) => void
   clipPlanning?: ClipPlanningConfig
   maxParallelSocialUploads?: number
   activeSpeakerCrop?: ActiveSpeakerCropConfig
   notesSystemPrompt?: string
 }): Promise<void> {
+  if (input.dryRun) {
+    await runProcessDryRun(input)
+    return
+  }
+
   const from = input.from ?? "scratch"
   const clipPlanning = input.clipPlanning ?? DEFAULT_CLIP_PLANNING_CONFIG
   const analysisPath = join(input.meetingPath, "analysis")
@@ -675,5 +683,59 @@ function resolveAudioPath(kind: MeetingMedia["kind"], originalMediaPath: string,
 
 function resolveGranaryHome(input: { granaryHome?: string; meetingPath: string }): string {
   return input.granaryHome ?? dirname(dirname(input.meetingPath))
+}
+
+async function runProcessDryRun(input: {
+  meetingPath: string
+  from?: ProcessFromStage
+  writeDryRunReport?: (text: string) => void
+  clipPlanning?: ClipPlanningConfig
+  memoryStore?: MeetingMemoryStore
+  socialEnabled?: boolean
+}): Promise<void> {
+  const write = input.writeDryRunReport ?? ((text: string) => process.stdout.write(`${text}\n`))
+  const from = input.from ?? "scratch"
+  const clipPlanning = input.clipPlanning ?? DEFAULT_CLIP_PLANNING_CONFIG
+  const paths = artifactPaths(input.meetingPath)
+
+  const meetingData = await Bun.file(join(input.meetingPath, "meeting.json")).json() as {
+    id: string
+    durationMs?: number
+    media?: MeetingMedia
+  }
+
+  const media = resolveMeetingMedia(meetingData)
+  const hasAudio = media.kind === "audio" || (await fileExists(paths.audioPath))
+  const hasTranscript = await fileExists(paths.transcriptPath)
+  const hasNotes = await fileExists(paths.notesPath)
+  const hasTimeline = await fileExists(paths.timelinePath)
+  const isVideo = media.kind === "video"
+
+  let transcript: SpeakerTranscript | undefined
+  if (hasTranscript) {
+    transcript = await Bun.file(paths.transcriptPath).json() as SpeakerTranscript
+  }
+
+  const transcriptDurationMs = transcript?.segments.reduce((max, segment) => Math.max(max, segment.endMs), 0)
+  const durationMs = transcriptDurationMs || meetingData.durationMs
+
+  const plan = planProcessStages(
+    input.meetingPath,
+    from,
+    {
+      isVideo,
+      hasAudio,
+      hasTranscript,
+      hasNotes,
+      hasTimeline,
+      transcript,
+      durationMs: durationMs || undefined,
+      hasMemoryStore: Boolean(input.memoryStore),
+      socialEnabled: input.socialEnabled,
+    },
+    { clipPlanning },
+  )
+
+  write(formatProcessDryRunReport(meetingData.id, plan))
 }
 

@@ -415,7 +415,7 @@ function topLevelHelpText(): string {
     "",
     "Library:",
     "  import <path> [title]      Import media",
-    "  process <id> [--demo]      Process meeting",
+    "  process <id> [--demo] [--dry-run]  Process meeting",
     "  list                       List meetings",
     "  delete <id>                Delete meeting",
     "  export <id> <output> [--format obsidian|notion|json|plain]",
