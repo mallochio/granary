@@ -110,16 +110,18 @@ export async function stopMeetingCapture(input: {
     const runCommand = input.runCommand ?? createShellCommandRunner()
     const host = await loadExtensionHost(input.env, input.granaryHome)
     const config = await loadGranaryConfig(input.granaryHome)
-    void runCli(["process", active.meetingId], {
-      granaryHome: input.granaryHome,
-      runCommand,
-      registry: host.registry,
-      extensionHost: host,
-      providerConfig: resolveProviderConfig(input.env, config),
-      memoryStore: new SqliteMemoryStore(new Database(join(input.granaryHome, "memory.db"))),
-    }).catch((err) => {
-      console.error(`Background processing failed for ${active.meetingId}:`, err)
-    })
+    if (config.daemon?.autoProcess !== false) {
+      void runCli(["process", active.meetingId], {
+        granaryHome: input.granaryHome,
+        runCommand,
+        registry: host.registry,
+        extensionHost: host,
+        providerConfig: resolveProviderConfig(input.env, config),
+        memoryStore: new SqliteMemoryStore(new Database(join(input.granaryHome, "memory.db"))),
+      }).catch((err) => {
+        console.error(`Background processing failed for ${active.meetingId}:`, err)
+      })
+    }
   }
 
   if (finalizeError) {
