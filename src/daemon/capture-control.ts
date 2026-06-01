@@ -13,6 +13,7 @@ import { finalizeCapturedMeeting } from "../meet-agent/finish-capture"
 import { SqliteMemoryStore } from "../memory/sqlite-memory-store"
 import { updateMeetingIndex } from "../storage/update-meeting-index"
 import { clearActiveCapture, writeActiveCapture } from "./active-capture-file"
+import { processQueue } from "./process-queue"
 
 export async function startMeetingCapture(input: {
   granaryHome: string
@@ -110,16 +111,16 @@ export async function stopMeetingCapture(input: {
     const runCommand = input.runCommand ?? createShellCommandRunner()
     const host = await loadExtensionHost(input.env, input.granaryHome)
     const config = await loadGranaryConfig(input.granaryHome)
-    void runCli(["process", active.meetingId], {
-      granaryHome: input.granaryHome,
-      runCommand,
-      registry: host.registry,
-      extensionHost: host,
-      providerConfig: resolveProviderConfig(input.env, config),
-      memoryStore: new SqliteMemoryStore(new Database(join(input.granaryHome, "memory.db"))),
-    }).catch((err) => {
-      console.error(`Background processing failed for ${active.meetingId}:`, err)
-    })
+    processQueue.enqueue(active.meetingId, () =>
+      runCli(["process", active.meetingId], {
+        granaryHome: input.granaryHome,
+        runCommand,
+        registry: host.registry,
+        extensionHost: host,
+        providerConfig: resolveProviderConfig(input.env, config),
+        memoryStore: new SqliteMemoryStore(new Database(join(input.granaryHome, "memory.db"))),
+      }).then(() => undefined),
+    )
   }
 
   if (finalizeError) {
