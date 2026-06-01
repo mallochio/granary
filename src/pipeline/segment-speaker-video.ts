@@ -1,4 +1,4 @@
-import { capSpeakerClips } from "./cap-speaker-clips"
+import { capSpeakerClips, countClipSegmentContent, type SegmentForScoring } from "./cap-speaker-clips"
 import { type ClipPlanningConfig, DEFAULT_CLIP_PLANNING_CONFIG } from "./clip-planning-config"
 
 export type SpeakerTurn = {
@@ -15,21 +15,24 @@ export type SpeakerVideoClipPlan = {
   sourceStartMs: number
   sourceEndMs: number
   durationMs: number
+  wordCount: number
+  segmentCount: number
   reason: "speaker_turn" | "merged_speaker_turns"
   containsSingleExpectedSpeaker: boolean
   qualityWarnings: string[]
 }
 
 export function planSpeakerVideoClips(
-  turns: SpeakerTurn[],
+  turns: Array<SpeakerTurn & { text?: string }>,
   options: Partial<ClipPlanningOptions> = {},
 ): SpeakerVideoClipPlan[] {
   const resolved: ClipPlanningOptions = { ...DEFAULT_CLIP_PLANNING_CONFIG, ...options }
+  const segments = turns as SegmentForScoring[]
 
   const groups = groupSpeakerTurns(turns, resolved.mergeGapMs)
-  const clips = groups.flatMap((group) => planClipsForGroup(group, turns, resolved))
+  const clips = groups.flatMap((group) => planClipsForGroup(group, turns, segments, resolved))
 
-  return capSpeakerClips(clips, resolved.maxClipsPerMeeting)
+  return capSpeakerClips(clips, resolved.maxClipsPerMeeting, segments)
 }
 
 function groupSpeakerTurns(turns: SpeakerTurn[], mergeGapMs: number): SpeakerTurn[][] {
@@ -54,6 +57,7 @@ function groupSpeakerTurns(turns: SpeakerTurn[], mergeGapMs: number): SpeakerTur
 function planClipsForGroup(
   group: SpeakerTurn[],
   allTurns: SpeakerTurn[],
+  segments: SegmentForScoring[],
   resolved: ClipPlanningOptions,
 ): SpeakerVideoClipPlan[] {
   const first = group[0]
@@ -76,6 +80,14 @@ function planClipsForGroup(
 
     const suffix = chunks.length > 1 ? `_p${chunkIndex}` : ""
     const id = `${first.speakerId}_${formatMs(chunk.startMs)}_${formatMs(chunk.endMs)}${suffix}`
+    const { wordCount, segmentCount } = countClipSegmentContent(
+      {
+        speakerId: first.speakerId,
+        sourceStartMs: chunk.startMs,
+        sourceEndMs: chunk.endMs,
+      },
+      segments,
+    )
 
     return [
       {
@@ -84,6 +96,8 @@ function planClipsForGroup(
         sourceStartMs: chunk.startMs,
         sourceEndMs: chunk.endMs,
         durationMs,
+        wordCount,
+        segmentCount,
         reason,
         containsSingleExpectedSpeaker: qualityWarnings.length === 0,
         qualityWarnings,
