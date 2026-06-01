@@ -4,6 +4,8 @@ All notable changes are documented here. Version numbers follow [package.json](p
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-06-01
+
 ### Added
 
 - **Menubar processing status** — agenda shows `(Processing…)`, `(Failed)`, `(Imported)` for calendar-linked meetings
@@ -16,6 +18,10 @@ All notable changes are documented here. Version numbers follow [package.json](p
 - **`social.enabled` config** — skip Interhuman for audio-only or when disabled
 - **Smarter clip cap** — rank clips by word/segment informativeness when over `maxClipsPerMeeting`
 - **Chat citations** — prompts require `[MM:SS]` timestamps when citing meeting content
+
+### Fixed
+
+- CI: Biome lint cleanups; `shellcheck` on macOS runners with `-S error` for install script
 
 ## [0.2.2] - 2026-05-27
 

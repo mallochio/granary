@@ -8,7 +8,7 @@ Think "supercharged Granola": Granary records or imports meetings, transcribes a
 
 Built with Bun, TypeScript, SQLite, and OpenTUI. Data stays under `GRANARY_HOME` (default `~/.granary`).
 
-See **[CHANGELOG.md](CHANGELOG.md)** (`[Unreleased]`) for the full list of recent additions.
+**Current release:** `v0.3.0` — see **[CHANGELOG.md](CHANGELOG.md)** for release notes.
 
 ### Milestone feature branches (all merged to `main`)
 
@@ -41,7 +41,7 @@ Downloads `Granary.dmg`, installs `Granary.app` to `/Applications`, and on launc
 
 The DMG includes a green drag-to-Applications background, and the menubar uses a custom wheat icon.
 
-Options: `bash -s -- --help`, `--with-daemon`, `--install-ffmpeg`. Pin a version: `GRANARY_VERSION=v0.2.2`.
+Options: `bash -s -- --help`, `--with-daemon`, `--install-ffmpeg`. Pin a version: `GRANARY_VERSION=v0.3.0`.
 
 **After install** (calendar):
 

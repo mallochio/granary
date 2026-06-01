@@ -10,7 +10,7 @@
 #   bash scripts/install.sh [--help] [--with-daemon] [--install-ffmpeg]
 #
 # Environment:
-#   GRANARY_VERSION=v0.2.2     Pin release tag (default: latest)
+#   GRANARY_VERSION=v0.3.0     Pin release tag (default: latest)
 #   GRANARY_INSTALL_DIR=...     Install directory (default: ~/.local/bin)
 #   GRANARY_INSTALL_FROM_DIR=dist   Use local artifacts (CI); skip GitHub download
 #
@@ -35,7 +35,7 @@ Options:
   --help             Show this help
 
 Environment:
-  GRANARY_VERSION=v0.2.2       Pin release tag instead of latest
+  GRANARY_VERSION=v0.3.0       Pin release tag instead of latest
   GRANARY_INSTALL_DIR=PATH     Install directory for CLI (default: ~/.local/bin)
   GRANARY_INSTALL_FROM_DIR=dir Use local release artifacts (CI)
 EOF
