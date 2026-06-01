@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { buildCaptureCommand, createCaptureSession, startCaptureSession, stopCaptureSession, activeProcesses } from "./capture-session"
+import { activeProcesses, buildCaptureCommand, createCaptureSession, startCaptureSession, stopCaptureSession } from "./capture-session"
 
 describe("capture session", () => {
   let tempDir = ""

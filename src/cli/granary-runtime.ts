@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { stdout as processStdout } from "node:process"
 
 import { loadGranaryConfig } from "../config/granary-config"
+import { exportMeetingAsJson, exportMeetingAsMarkdown } from "../export/export-meeting"
 import type { LlmProvider } from "../extension-api/extension-registry"
 import { loadExtensionHost } from "../extension-api/load-extension-host"
 import { hybridMemorySearch } from "../memory/hybrid-search"
@@ -31,7 +32,6 @@ import {
   runStopCommand,
 } from "./daemon-commands"
 import { doctor } from "./doctor"
-import { exportMeetingAsJson, exportMeetingAsMarkdown } from "../export/export-meeting"
 import { formatMemorySearchLines } from "./format-memory-search"
 import { type CmdCtx, runConfig, runImportIcs, runMeet, runOpenMedia } from "./granary-extended-commands"
 import { buildCliRuntime } from "./index-runtime"

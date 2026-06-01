@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test"
 
 import {
+  type SegmentForScoring,
   capSpeakerClips,
   countClipSegmentContent,
   scoreClipInformativeness,
-  type SegmentForScoring,
 } from "./cap-speaker-clips"
 import type { SpeakerVideoClipPlan } from "./segment-speaker-video"
 

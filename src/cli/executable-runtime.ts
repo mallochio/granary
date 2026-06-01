@@ -1,5 +1,5 @@
-import { readFileSync, writeFileSync } from "node:fs"
 import { spawnSync } from "node:child_process"
+import { readFileSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 

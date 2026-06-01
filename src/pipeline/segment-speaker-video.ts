@@ -1,4 +1,4 @@
-import { capSpeakerClips, countClipSegmentContent, type SegmentForScoring } from "./cap-speaker-clips"
+import { type SegmentForScoring, capSpeakerClips, countClipSegmentContent } from "./cap-speaker-clips"
 import { type ClipPlanningConfig, DEFAULT_CLIP_PLANNING_CONFIG } from "./clip-planning-config"
 
 export type SpeakerTurn = {
