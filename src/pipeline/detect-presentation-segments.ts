@@ -3,16 +3,7 @@ import type { PresentationSegment } from "../domain/presentation"
 import type { SpeakerTranscript } from "../domain/transcript"
 import type { VisualFramesManifest } from "../domain/visual-frame"
 
-const VISUAL_PHRASE_PATTERNS = [
-  /\bas you can see\b/i,
-  /\bthis slide\b/i,
-  /\bon the screen\b/i,
-  /\blet me share\b/i,
-  /\bpresentation\b/i,
-  /\bwalk you through\b/i,
-  /\bthe chart\b/i,
-  /\bspreadsheet\b/i,
-]
+import { transcriptHasVisualCue } from "./visual-cue-patterns"
 
 type Window = {
   startMs: number
@@ -32,7 +23,7 @@ export function detectPresentationSegments(input: {
   for (const segment of input.transcript.segments) {
     const endMs = segment.endMs ?? segment.startMs
     const duration = endMs - segment.startMs
-    const visualCue = VISUAL_PHRASE_PATTERNS.some((pattern) => pattern.test(segment.text))
+    const visualCue = transcriptHasVisualCue(segment.text)
     const longMonologue = duration >= input.config.detection.minDurationMs / 2
 
     if (!visualCue && !longMonologue) continue

@@ -3,20 +3,7 @@ import type { SpeakerTranscript, TranscriptSegment } from "../domain/transcript"
 import type { VisualFrameCandidate, VisualFrameTrigger } from "../domain/visual-frame"
 import { DEFAULT_VISUAL_FRAMES_CONFIG, type VisualFramesConfig } from "./visual-frames-config"
 
-const VISUAL_PHRASE_PATTERNS = [
-  /\bas you can see\b/i,
-  /\bthis slide\b/i,
-  /\bon the screen\b/i,
-  /\blet me share\b/i,
-  /\bthe chart shows\b/i,
-  /\blooking at\b/i,
-  /\bshared my screen\b/i,
-  /\bpresentation\b/i,
-  /\bwalk you through\b/i,
-  /\bdiagram\b/i,
-  /\bspreadsheet\b/i,
-  /\bwhiteboard\b/i,
-]
+import { transcriptHasVisualCue } from "./visual-cue-patterns"
 
 const EMPHASIS_SIGNALS = new Set(["engagement", "emphasis", "excitement", "confidence"])
 
@@ -107,7 +94,7 @@ function selectCandidates(candidates: VisualFrameCandidate[], config: VisualFram
 }
 
 function matchesVisualPhrase(text: string): boolean {
-  return VISUAL_PHRASE_PATTERNS.some((pattern) => pattern.test(text))
+  return transcriptHasVisualCue(text)
 }
 
 function segmentDuration(segment: TranscriptSegment): number {
