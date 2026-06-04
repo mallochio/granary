@@ -7,6 +7,7 @@ import {
   shouldRunSocial,
   shouldRunTimeline,
   shouldRunTranscribe,
+  shouldRunVisualFrames,
 } from "./process-stage-artifacts"
 import { planSpeakerVideoClips } from "./segment-speaker-video"
 
@@ -16,6 +17,7 @@ export type ProcessStageArtifacts = {
   hasTranscript: boolean
   hasNotes: boolean
   hasTimeline: boolean
+  hasFramesManifest: boolean
   transcript?: SpeakerTranscript
   durationMs?: number
   hasMemoryStore?: boolean
@@ -27,6 +29,7 @@ export type ProcessStagePlan = {
   transcribe: { wouldRun: boolean }
   social: { wouldRun: boolean; clipCount: number; clipCountSource: "transcript" | "estimate" }
   timeline: { wouldRun: boolean }
+  visualFrames: { wouldRun: boolean }
   notes: { wouldRun: boolean }
   memoryIndex: { wouldRun: boolean }
 }
@@ -66,6 +69,9 @@ export function planProcessStages(
     transcribe: { wouldRun: shouldRunTranscribe(from, hasArtifacts.hasTranscript) },
     social: { wouldRun: wouldRunSocial, clipCount, clipCountSource },
     timeline: { wouldRun: shouldRunTimeline(from) || !hasArtifacts.hasTimeline },
+    visualFrames: {
+      wouldRun: shouldRunVisualFrames(from, hasArtifacts.hasFramesManifest, hasArtifacts.isVideo),
+    },
     notes: { wouldRun: shouldRunNotes(from, hasArtifacts.hasNotes) },
     memoryIndex: { wouldRun: Boolean(hasArtifacts.hasMemoryStore) },
   }
@@ -82,6 +88,7 @@ export function formatProcessDryRunReport(meetingId: string, plan: ProcessStageP
     `  transcribe: ${plan.transcribe.wouldRun ? "run" : "skip"}`,
     `  social: ${plan.social.wouldRun ? socialDetail : "skip"}`,
     `  timeline: ${plan.timeline.wouldRun ? "run" : "skip"}`,
+    `  visual_frames: ${plan.visualFrames.wouldRun ? "run" : "skip"}`,
     `  notes: ${plan.notes.wouldRun ? "run" : "skip"}`,
     `  memory_index: ${plan.memoryIndex.wouldRun ? "run" : "skip"}`,
   ].join("\n")

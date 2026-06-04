@@ -14,6 +14,7 @@ describe("planProcessStages", () => {
       hasTranscript: false,
       hasNotes: false,
       hasTimeline: false,
+      hasFramesManifest: false,
       durationMs: 60_000,
     })
 
@@ -34,6 +35,7 @@ describe("planProcessStages", () => {
       hasTranscript: true,
       hasNotes: false,
       hasTimeline: true,
+      hasFramesManifest: false,
       transcript: {
         speakers: [{ id: "speaker_a", label: "A" }],
         segments: [
@@ -58,6 +60,7 @@ describe("planProcessStages", () => {
       hasTranscript: false,
       hasNotes: false,
       hasTimeline: false,
+      hasFramesManifest: false,
     })
 
     expect(plan.extractAudio.wouldRun).toBe(false)
@@ -72,6 +75,7 @@ describe("planProcessStages", () => {
       hasTranscript: true,
       hasNotes: true,
       hasTimeline: true,
+      hasFramesManifest: true,
       hasMemoryStore: true,
     })
 
@@ -110,6 +114,7 @@ describe("formatProcessDryRunReport", () => {
       transcribe: { wouldRun: false },
       social: { wouldRun: true, clipCount: 3, clipCountSource: "transcript" },
       timeline: { wouldRun: true },
+      visualFrames: { wouldRun: true },
       notes: { wouldRun: true },
       memoryIndex: { wouldRun: false },
     })

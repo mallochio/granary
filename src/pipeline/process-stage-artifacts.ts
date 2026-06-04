@@ -7,6 +7,7 @@ export type StageArtifacts = {
   transcriptPath: string
   socialPath: string
   timelinePath: string
+  framesManifestPath: string
   notesPath: string
   tileTracksPath: string
   speakerTileAssignmentsPath: string
@@ -20,6 +21,7 @@ export function artifactPaths(meetingPath: string): StageArtifacts {
     transcriptPath: join(analysisPath, "transcript.normalized.json"),
     socialPath: join(analysisPath, "social.normalized.json"),
     timelinePath: join(analysisPath, "timeline.json"),
+    framesManifestPath: join(analysisPath, "frames.manifest.json"),
     notesPath: join(analysisPath, "notes.md"),
     tileTracksPath: join(analysisPath, "tile-tracks.json"),
     speakerTileAssignmentsPath: join(analysisPath, "speaker-tile-assignments.json"),
@@ -55,6 +57,13 @@ export function socialSkipReason(isVideo: boolean, socialEnabled: boolean): stri
 
 export function shouldRunTimeline(from: ProcessFromStage): boolean {
   return from === "scratch" || from === "social"
+}
+
+export function shouldRunVisualFrames(from: ProcessFromStage, hasFramesManifest: boolean, isVideo: boolean): boolean {
+  if (!isVideo) return false
+  if (from === "scratch" || from === "social") return true
+  if (from === "notes") return !hasFramesManifest
+  return false
 }
 
 export function shouldRunNotes(from: ProcessFromStage, hasNotes: boolean): boolean {
