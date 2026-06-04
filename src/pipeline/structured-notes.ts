@@ -9,6 +9,7 @@ const sectionKinds: Array<{ heading: string; kind: NotesSectionKind }> = [
   { heading: "risks", kind: "risks" },
   { heading: "risks & blockers", kind: "risks" },
   { heading: "social & engagement observations", kind: "social_observations" },
+  { heading: "presentation & slides", kind: "presentation" },
   { heading: "relevant past context", kind: "relevant_past_context" },
   { heading: "open questions", kind: "open_questions" },
   { heading: "visual references", kind: "summary" },

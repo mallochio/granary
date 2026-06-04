@@ -5,7 +5,9 @@ import { type ClipPlanningConfig, DEFAULT_CLIP_PLANNING_CONFIG } from "./clip-pl
 import {
   shouldRunExtractAudio,
   shouldRunNotes,
-  shouldRunPresentationPipeline,
+  shouldRunPresentationAnalysis,
+  shouldRunPresentationDeck,
+  shouldRunPresentationDetect,
   shouldRunPresentationVision,
   shouldRunSocial,
   shouldRunTimeline,
@@ -21,6 +23,8 @@ export type ProcessStageArtifacts = {
   hasNotes: boolean
   hasTimeline: boolean
   hasFramesManifest: boolean
+  hasPresentationSegments: boolean
+  hasPresentationDeck: boolean
   hasPresentationAnalysis: boolean
   presentationMode: PresentationAnalysisMode
   transcript?: SpeakerTranscript
@@ -73,7 +77,13 @@ export function planProcessStages(
     }
   }
 
-  const wouldRunPresentation = shouldRunPresentationPipeline(mode) && hasArtifacts.isVideo
+  const wouldRunPresentation =
+    shouldRunPresentationAnalysis(mode)
+    && hasArtifacts.isVideo
+    && (
+      shouldRunPresentationDetect(from, hasArtifacts.hasPresentationSegments, mode)
+      || shouldRunPresentationDeck(from, hasArtifacts.hasPresentationDeck, mode)
+    )
 
   return {
     extractAudio: { wouldRun: shouldRunExtractAudio(from, hasArtifacts.hasAudio, hasArtifacts.isVideo) },
@@ -85,10 +95,12 @@ export function planProcessStages(
     },
     presentation: { wouldRun: wouldRunPresentation },
     presentationVision: {
-      wouldRun: wouldRunPresentation
-        && shouldRunPresentationVision(mode)
-        && Boolean(hasArtifacts.hasVisionProvider)
-        && (from === "scratch" || from === "social" || !hasArtifacts.hasPresentationAnalysis),
+      wouldRun: shouldRunPresentationVision(
+        from,
+        hasArtifacts.hasPresentationAnalysis,
+        mode,
+        Boolean(hasArtifacts.hasVisionProvider),
+      ),
     },
     notes: { wouldRun: shouldRunNotes(from, hasArtifacts.hasNotes) },
     memoryIndex: { wouldRun: Boolean(hasArtifacts.hasMemoryStore) },

@@ -74,4 +74,101 @@ describe("processPresentationStages", () => {
     expect(analysis?.slideCount).toBeGreaterThan(0)
     expect(await Bun.file(join(meetingPath, "analysis", "presentation.analysis.json")).exists()).toBe(true)
   })
+
+  test("from notes skips detect and deck when artifacts exist", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "granary-pres-skip-"))
+    const meetingPath = join(tempDir, "m1")
+    await mkdir(join(meetingPath, "analysis", "frames"), { recursive: true })
+
+    const manifest = {
+      meetingId: "m1",
+      extractedAt: new Date().toISOString(),
+      frames: [
+        {
+          id: "f_00_01_500",
+          startMs: 1500,
+          path: "frames/f_00_01_500.jpg",
+          trigger: "visual_phrase" as const,
+          caption: "Slide",
+        },
+      ],
+    }
+
+    await Bun.write(join(meetingPath, "analysis", "frames.manifest.json"), JSON.stringify(manifest))
+    await Bun.write(
+      join(meetingPath, "analysis", "presentation.segments.json"),
+      JSON.stringify({
+        meetingId: "m1",
+        segments: [
+          {
+            id: "pres_1",
+            startMs: 1500,
+            endMs: 90_000,
+            detection: "transcript_cues",
+            confidence: 0.8,
+            frameIds: ["f_00_01_500"],
+          },
+        ],
+      }),
+    )
+    await Bun.write(
+      join(meetingPath, "analysis", "presentation.deck.json"),
+      JSON.stringify({
+        meetingId: "m1",
+        builtAt: new Date().toISOString(),
+        segments: [
+          {
+            segmentId: "pres_1",
+            startMs: 1500,
+            endMs: 90_000,
+            slides: [
+              {
+                slideIndex: 0,
+                frameId: "f_00_01_500",
+                path: "frames/f_00_01_500.jpg",
+                startMs: 1500,
+                phash: "abc",
+              },
+            ],
+          },
+        ],
+      }),
+    )
+
+    const stages: string[] = []
+    const logDetails: Array<Record<string, unknown>> = []
+
+    await processPresentationStages({
+      meetingPath,
+      meetingId: "m1",
+      meetingTitle: "Deck Review",
+      from: "notes",
+      transcript: {
+        speakers: [{ id: "a", label: "A" }],
+        segments: [
+          {
+            id: "t1",
+            speakerId: "a",
+            startMs: 1500,
+            endMs: 90_000,
+            text: "As you can see on this slide.",
+          },
+        ],
+      },
+      durationMs: 120_000,
+      presentationConfig: { mode: "deck" },
+      visionProvider: createDemoVisionLlmProvider(),
+      runCommand: async () => {},
+      setStage: (stage) => {
+        stages.push(stage)
+      },
+      logStage: async (_stage, _status, details) => {
+        if (details) logDetails.push(details)
+      },
+    })
+
+    expect(stages).not.toContain("detecting_presentation")
+    expect(stages).not.toContain("building_presentation_deck")
+    expect(logDetails.some((detail) => detail.skipped === true && detail.segmentCount === 1)).toBe(true)
+  })
 })

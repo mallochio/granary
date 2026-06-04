@@ -1,4 +1,5 @@
 import type { PresentationAnalysis } from "../domain/presentation"
+import { formatMmSs } from "../utils/format-mm-ss"
 import { frameImageFileName } from "./format-frame-id"
 
 export function formatPresentationAnalysisForNotes(analysis: PresentationAnalysis | undefined): string {
@@ -20,7 +21,7 @@ export function formatPresentationAnalysisForNotes(analysis: PresentationAnalysi
 
   lines.push("", "Per-slide vision analysis (charts and metrics are only what was visible on screen):")
   for (const slide of analysis.slides) {
-    const time = formatTime(slide.startMs)
+    const time = formatMmSs(slide.startMs)
     lines.push(`- Slide ${slide.slideIndex + 1} @ ${time} (${slide.frameId}): ${slide.summary}`)
     if (slide.title) lines.push(`  Title: ${slide.title}`)
     if (slide.chartDescriptions?.length) {
@@ -35,7 +36,3 @@ export function formatPresentationAnalysisForNotes(analysis: PresentationAnalysi
   return lines.join("\n")
 }
 
-function formatTime(ms: number): string {
-  const seconds = Math.floor(ms / 1000)
-  return `${Math.floor(seconds / 60).toString().padStart(2, "0")}:${(seconds % 60).toString().padStart(2, "0")}`
-}

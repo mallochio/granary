@@ -3,6 +3,7 @@ import type { MeetingTimeline, SocialSignalTimelineEvent, TranscriptTimelineEven
 import type { TranscriptSpeaker } from "../domain/transcript"
 import type { VisualFramesManifest } from "../domain/visual-frame"
 import type { MemorySearchResult } from "../memory/memory-store"
+import { formatMmSs } from "../utils/format-mm-ss"
 import { attachSignalsToTranscriptRows } from "./attach-transcript-signals"
 import { frameImageFileName } from "./format-frame-id"
 import { formatPresentationAnalysisForNotes } from "./format-presentation-for-notes"
@@ -41,7 +42,7 @@ export function buildProductionNotesPrompt(input: BuildProductionNotesPromptInpu
 
   const formattedTranscript = attached
     .map((seg) => {
-      const time = formatTime(seg.startMs)
+      const time = formatMmSs(seg.startMs)
       const badges = seg.signalLabels.map((signal) => `[${signal}]`).join(" ")
       const speakerLabel = speakerLabels.get(seg.speakerId) ?? seg.speakerId
       return `[${time}] ${speakerLabel}: ${seg.text} ${badges}`.trim()
@@ -111,7 +112,7 @@ function formatVisualFramesForPrompt(manifest: VisualFramesManifest | undefined)
 
   return manifest.frames
     .map((frame) => {
-      const time = formatTime(frame.startMs)
+      const time = formatMmSs(frame.startMs)
       const caption = frame.caption ?? "No caption"
       const imagePath = `frames/${frameImageFileName(frame.id)}`
       return `- ${frame.id} @ ${time} (${frame.trigger}): ${caption}\n  Embed as: ![${caption}](${imagePath})`
@@ -119,7 +120,3 @@ function formatVisualFramesForPrompt(manifest: VisualFramesManifest | undefined)
     .join("\n")
 }
 
-function formatTime(ms: number): string {
-  const seconds = Math.floor(ms / 1000)
-  return `${Math.floor(seconds / 60).toString().padStart(2, "0")}:${(seconds % 60).toString().padStart(2, "0")}`
-}

@@ -6,6 +6,7 @@ import type { PresentationDeck, PresentationDeckSlide } from "../domain/presenta
 import type { VisionImageInput, VisionLlmProvider } from "../extension-api/extension-registry"
 import { hybridMemorySearch } from "../memory/hybrid-search"
 import type { MeetingMemoryStore } from "../memory/memory-store"
+import { formatMmSs } from "../utils/format-mm-ss"
 import { parsePresentationAnalysis } from "./parse-presentation-analysis"
 
 const VISION_SYSTEM = `You are Granary's presentation analyst. You receive meeting slide images extracted from a screen recording.
@@ -79,13 +80,13 @@ export async function analyzePresentationVision(input: {
     const batch = batches[batchIndex]
     const images: VisionImageInput[] = batch.map((slide) => ({
       path: join(input.meetingPath, "analysis", slide.path),
-      label: `Slide ${slide.slideIndex + 1} @ ${formatTime(slide.startMs)} (${slide.frameId})`,
+      label: `Slide ${slide.slideIndex + 1} @ ${formatMmSs(slide.startMs)} (${slide.frameId})`,
       mimeType: "image/jpeg",
     }))
 
     const prompt = [
       `Meeting: ${input.meetingTitle}`,
-      `Segment: ${input.segmentId} (${formatTime(input.segmentStartMs)}–${formatTime(input.segmentEndMs)})`,
+      `Segment: ${input.segmentId} (${formatMmSs(input.segmentStartMs)}–${formatMmSs(input.segmentEndMs)})`,
       input.transcriptExcerpt ? `Transcript excerpt:\n${input.transcriptExcerpt}` : "",
       memoryBlock,
       `Analyze these ${batch.length} slide image(s). Batch ${batchIndex + 1} of ${batchLimit}.`,
@@ -155,7 +156,3 @@ function buildMemoryQuery(input: {
   }
 }
 
-function formatTime(ms: number): string {
-  const seconds = Math.floor(ms / 1000)
-  return `${Math.floor(seconds / 60).toString().padStart(2, "0")}:${(seconds % 60).toString().padStart(2, "0")}`
-}

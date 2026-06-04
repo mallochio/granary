@@ -12,6 +12,16 @@ describe("parseStructuredNotes", () => {
     expect(notes.sections[1].citations).toEqual(["01:05"])
   })
 
+  test("parses presentation and slides section", () => {
+    const notes = parseStructuredNotes(
+      "# Presentation & Slides\nDeck covered Q3 forecast with two charts [05:00].",
+    )
+
+    expect(notes.sections).toHaveLength(1)
+    expect(notes.sections[0].kind).toBe("presentation")
+    expect(notes.sections[0].content).toContain("Q3 forecast")
+  })
+
   test("extracts visual attachments from markdown image embeds", () => {
     const notes = parseStructuredNotes(
       "# Decisions\n![Pricing slide](frames/f_00_10_000.jpg)\nApprove plan [00:10].",

@@ -41,6 +41,8 @@ export type GranaryPresentationConfig = {
     maxSlidesPerMeeting?: number
     maxImagesPerRequest?: number
     maxDeckRequests?: number
+    /** Vision runs on the first N detected presentation segments (MVP default: 1). */
+    maxPresentationSegmentsForVision?: number
   }
 }
 
@@ -78,6 +80,7 @@ export const DEFAULT_PRESENTATION_CONFIG: Required<{
     maxSlidesPerMeeting: 40,
     maxImagesPerRequest: 12,
     maxDeckRequests: 4,
+    maxPresentationSegmentsForVision: 1,
   },
 }
 
@@ -86,12 +89,18 @@ export type ResolvedPresentationConfig = typeof DEFAULT_PRESENTATION_CONFIG
 export function resolvePresentationConfig(
   partial: GranaryPresentationConfig = {},
 ): ResolvedPresentationConfig {
+  const mode = partial.mode ?? DEFAULT_PRESENTATION_CONFIG.mode
+  const memory = { ...DEFAULT_PRESENTATION_CONFIG.memory, ...partial.memory }
+  if (mode === "deck_with_memory" && partial.memory?.enabled === undefined) {
+    memory.enabled = true
+  }
+
   return {
-    mode: partial.mode ?? DEFAULT_PRESENTATION_CONFIG.mode,
+    mode,
     vision: { ...DEFAULT_PRESENTATION_CONFIG.vision, ...partial.vision },
     detection: { ...DEFAULT_PRESENTATION_CONFIG.detection, ...partial.detection },
     deck: { ...DEFAULT_PRESENTATION_CONFIG.deck, ...partial.deck },
-    memory: { ...DEFAULT_PRESENTATION_CONFIG.memory, ...partial.memory },
+    memory,
     limits: { ...DEFAULT_PRESENTATION_CONFIG.limits, ...partial.limits },
   }
 }
