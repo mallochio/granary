@@ -6,6 +6,7 @@ import { notifyProcessingComplete } from "../notify/process-notification"
 import type { ProcessFromStage } from "../cli/parse-process-args"
 import type { NormalizedSocialSignal } from "../domain/social-signal"
 import type { SpeakerTranscript } from "../domain/transcript"
+import type { VisualFramesManifest } from "../domain/visual-frame"
 import type { ExtensionHost } from "../extension-api/extension-host"
 import type { LlmCompletionInput, LlmCompletionResult, SocialAnalysisProvider } from "../extension-api/extension-registry"
 import { hybridMemorySearch } from "../memory/hybrid-search"
@@ -19,6 +20,8 @@ import { analyzeSocialClips } from "./analyze-social-clips"
 import { DEFAULT_CLIP_PLANNING_CONFIG } from "./clip-planning-config"
 import type { ClipPlanningConfig } from "./clip-planning-config"
 import { detectVideoTiles } from "./detect-video-tiles"
+import { enrichNotesWithFrames } from "./enrich-notes-with-frames"
+import { extractVisualFrames } from "./extract-visual-frames"
 import { buildProductionNotesPrompt } from "./generate-notes"
 import { applyAudioDurationToUntimedTranscript } from "./normalize-untimed-transcript"
 import { formatProcessDryRunReport, planProcessStages } from "./plan-process-stages"
@@ -30,6 +33,7 @@ import {
   shouldRunSocial,
   shouldRunTimeline,
   shouldRunTranscribe,
+  shouldRunVisualFrames,
   socialSkipReason,
 } from "./process-stage-artifacts"
 import { planSpeakerVideoClips } from "./segment-speaker-video"
@@ -172,6 +176,22 @@ export async function processMeeting(input: {
       logStage,
     })
 
+    const { timeline: timelineWithFrames, manifest: visualFramesManifest } = await processVisualFramesStage({
+      input,
+      from,
+      isVideo,
+      originalMediaPath,
+      meetingData,
+      transcript,
+      timeline,
+      durationMs,
+      paths,
+      setStage: (s) => {
+        currentStage = s
+      },
+      logStage,
+    })
+
     await processNotesStage({
       input,
       from,
@@ -179,7 +199,8 @@ export async function processMeeting(input: {
       analysisPath,
       meetingData,
       transcript,
-      timeline,
+      timeline: timelineWithFrames,
+      visualFramesManifest,
       paths,
       setStage: (s) => {
         currentStage = s
@@ -513,6 +534,62 @@ async function processTimelineStage({
   return timeline
 }
 
+async function processVisualFramesStage({
+  input,
+  from,
+  isVideo,
+  originalMediaPath,
+  meetingData,
+  transcript,
+  timeline,
+  durationMs,
+  paths,
+  setStage,
+  logStage,
+}: {
+  input: {
+    meetingPath: string
+    runCommand(command: string[]): Promise<void>
+  }
+  from: ProcessFromStage
+  isVideo: boolean
+  originalMediaPath: string
+  meetingData: { id: string }
+  transcript: SpeakerTranscript
+  timeline: Awaited<ReturnType<typeof synthesizeTimeline>>
+  durationMs: number | undefined
+  paths: ReturnType<typeof artifactPaths>
+  setStage: (stage: string) => void
+  logStage: (stage: string, status: ProcessingStageStatus, details?: Record<string, unknown>) => Promise<void>
+}): Promise<{ timeline: Awaited<ReturnType<typeof synthesizeTimeline>>; manifest?: VisualFramesManifest }> {
+  const hasFramesManifest = await fileExists(paths.framesManifestPath)
+  if (!shouldRunVisualFrames(from, hasFramesManifest, isVideo)) {
+    const existing = await loadVisualFramesManifest(paths.framesManifestPath)
+    await logStage("extracting_visual_frames", "completed", { skipped: true, frameCount: existing?.frames.length ?? 0 })
+    return { timeline: mergeVisualFramesIntoTimeline(timeline, existing), manifest: existing }
+  }
+
+  setStage("extracting_visual_frames")
+  await logStage("extracting_visual_frames", "started")
+
+  const { manifest, timelineEvents } = await extractVisualFrames({
+    meetingId: meetingData.id,
+    meetingPath: input.meetingPath,
+    videoPath: originalMediaPath,
+    transcript,
+    timeline,
+    durationMs,
+    runCommand: input.runCommand,
+  })
+
+  await Bun.write(paths.framesManifestPath, JSON.stringify(manifest, null, 2))
+
+  const timelineWithFrames = mergeVisualFramesIntoTimeline(timeline, manifest, timelineEvents)
+  await Bun.write(paths.timelinePath, JSON.stringify(timelineWithFrames, null, 2))
+  await logStage("extracting_visual_frames", "completed", { frameCount: manifest.frames.length })
+  return { timeline: timelineWithFrames, manifest }
+}
+
 async function processNotesStage({
   input,
   from,
@@ -521,6 +598,7 @@ async function processNotesStage({
   meetingData,
   transcript,
   timeline,
+  visualFramesManifest,
   paths,
   setStage,
   logStage,
@@ -536,6 +614,7 @@ async function processNotesStage({
   meetingData: { id: string; title: string }
   transcript: SpeakerTranscript
   timeline: Awaited<ReturnType<typeof synthesizeTimeline>>
+  visualFramesManifest?: VisualFramesManifest
   paths: ReturnType<typeof artifactPaths>
   setStage: (stage: string) => void
   logStage: (stage: string, status: ProcessingStageStatus, details?: Record<string, unknown>) => Promise<void>
@@ -556,12 +635,15 @@ async function processNotesStage({
     })
   }
 
+  const manifest = visualFramesManifest ?? (await loadVisualFramesManifest(paths.framesManifestPath))
+
   const prompt = buildProductionNotesPrompt({
     meetingId: meetingData.id,
     title: meetingData.title,
     timeline,
     memory: memoryContext,
     speakers: transcript.speakers,
+    visualFrames: manifest,
   })
 
   const notes = await input.llmProvider.complete({
@@ -569,7 +651,8 @@ async function processNotesStage({
     system: input.notesSystemPrompt,
     temperature: 0.2,
   })
-  const structuredNotes = parseStructuredNotes(notes.text)
+  const enrichedMarkdown = enrichNotesWithFrames(notes.text, manifest)
+  const structuredNotes = parseStructuredNotes(enrichedMarkdown)
   const speechEvents = timeline.events.filter((event) => event.type !== "note")
 
   const nextTimeline = {
@@ -588,10 +671,46 @@ async function processNotesStage({
   }
 
   await Bun.write(paths.timelinePath, JSON.stringify(nextTimeline, null, 2))
-  await Bun.write(paths.notesPath, notes.text)
-  await Bun.write(join(analysisPath, "notes.structured.json"), JSON.stringify(structuredNotes, null, 2))
-  await logStage("generating_notes", "completed")
+  await Bun.write(paths.notesPath, enrichedMarkdown)
+  await Bun.write(join(analysisPath, "notes.structured.json"), JSON.stringify({ ...structuredNotes, markdown: enrichedMarkdown }, null, 2))
+  await logStage("generating_notes", "completed", { frameCount: manifest?.frames.length ?? 0 })
 }
+
+
+async function loadVisualFramesManifest(path: string): Promise<VisualFramesManifest | undefined> {
+  const file = Bun.file(path)
+  if (!(await file.exists())) return undefined
+  return file.json() as Promise<VisualFramesManifest>
+}
+
+function mergeVisualFramesIntoTimeline(
+  timeline: Awaited<ReturnType<typeof synthesizeTimeline>>,
+  manifest: VisualFramesManifest | undefined,
+  timelineEvents?: import("../domain/timeline").VisualFrameTimelineEvent[],
+): Awaited<ReturnType<typeof synthesizeTimeline>> {
+  const speechEvents = timeline.events.filter((event) => event.type !== "visual_frame")
+  const frameEvents = timelineEvents ?? manifestToTimelineEvents(manifest)
+  if (frameEvents.length === 0) return timeline
+
+  return {
+    ...timeline,
+    events: [...speechEvents, ...frameEvents].sort((a, b) => a.startMs - b.startMs),
+  }
+}
+
+function manifestToTimelineEvents(manifest: VisualFramesManifest | undefined): import("../domain/timeline").VisualFrameTimelineEvent[] {
+  if (!manifest) return []
+  return manifest.frames.map((frame) => ({
+    id: `visual_${frame.id}`,
+    type: "visual_frame" as const,
+    startMs: frame.startMs,
+    frameId: frame.id,
+    framePath: frame.path,
+    caption: frame.caption,
+    trigger: frame.trigger,
+  }))
+}
+
 
 async function processMemoryIndexStage({
   input,
@@ -716,6 +835,7 @@ async function runProcessDryRun(input: {
   const hasTranscript = await fileExists(paths.transcriptPath)
   const hasNotes = await fileExists(paths.notesPath)
   const hasTimeline = await fileExists(paths.timelinePath)
+  const hasFramesManifest = await fileExists(paths.framesManifestPath)
   const isVideo = media.kind === "video"
 
   let transcript: SpeakerTranscript | undefined
@@ -735,6 +855,7 @@ async function runProcessDryRun(input: {
       hasTranscript,
       hasNotes,
       hasTimeline,
+      hasFramesManifest,
       transcript,
       durationMs: durationMs || undefined,
       hasMemoryStore: Boolean(input.memoryStore),
