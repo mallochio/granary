@@ -127,6 +127,15 @@ export async function processPresentationStages(input: {
     return loadPresentationAnalysis(input.meetingPath)
   }
 
+  const visionProvider = input.visionProvider
+  if (!visionProvider) {
+    await input.logStage("analyzing_presentation_vision", "completed", {
+      skipped: true,
+      reason: "no_vision_provider",
+    })
+    return loadPresentationAnalysis(input.meetingPath)
+  }
+
   input.setStage("analyzing_presentation_vision")
   await input.logStage("analyzing_presentation_vision", "started")
 
@@ -149,7 +158,7 @@ export async function processPresentationStages(input: {
       segmentStartMs: segment.startMs,
       segmentEndMs: segment.endMs,
       config,
-      visionProvider: input.visionProvider!,
+      visionProvider,
       memoryStore: input.memoryStore,
       transcriptExcerpt: excerpt,
     })

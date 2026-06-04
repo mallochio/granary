@@ -20,6 +20,7 @@ import type { MeetingMedia } from "../storage/meeting-media"
 import { mergeSpeakersFromTranscript, updateMeetingIndex } from "../storage/update-meeting-index"
 import { buildExtractAudioCommand, buildSpeakerClipCommand } from "../utils/ffmpeg"
 import { createFfprobeRunner } from "../utils/ffprobe-runner"
+import { loadVisualFramesManifest } from "./analysis-artifacts"
 import { analyzeSocialClips } from "./analyze-social-clips"
 import { DEFAULT_CLIP_PLANNING_CONFIG } from "./clip-planning-config"
 import type { ClipPlanningConfig } from "./clip-planning-config"
@@ -29,8 +30,6 @@ import { extractVisualFrames } from "./extract-visual-frames"
 import { buildProductionNotesPrompt } from "./generate-notes"
 import { applyAudioDurationToUntimedTranscript } from "./normalize-untimed-transcript"
 import { formatProcessDryRunReport, planProcessStages } from "./plan-process-stages"
-import { loadVisualFramesManifest } from "./analysis-artifacts"
-import { mergeVisualFramesIntoTimeline } from "./visual-frame-timeline"
 import { processPresentationStages } from "./process-presentation-stages"
 import {
   artifactPaths,
@@ -48,6 +47,7 @@ import { type ActiveSpeakerCropConfig, type CropPlan, assignSpeakerTiles, buildC
 import { parseStructuredNotes } from "./structured-notes"
 import { synthesizeTimeline } from "./synthesize-timeline"
 import { trackVideoTiles } from "./track-video-tiles"
+import { mergeVisualFramesIntoTimeline } from "./visual-frame-timeline"
 
 type ProcessingStageStatus = "started" | "completed" | "failed"
 
@@ -670,7 +670,7 @@ async function processNotesStage({
     })
   }
 
-  const manifest = visualFramesManifest ?? (await loadVisualFramesManifest(input.meetingPath))
+  const manifest = visualFramesManifest ?? (await loadVisualFramesManifest(meetingPath))
 
   const prompt = buildProductionNotesPrompt({
     meetingId: meetingData.id,
