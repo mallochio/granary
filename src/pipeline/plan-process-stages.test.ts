@@ -14,6 +14,10 @@ describe("planProcessStages", () => {
       hasTranscript: false,
       hasNotes: false,
       hasTimeline: false,
+      hasFramesManifest: false,
+      hasPresentationSegments: false,
+      hasPresentationDeck: false,
+      hasPresentationAnalysis: false,
       durationMs: 60_000,
     })
 
@@ -34,6 +38,10 @@ describe("planProcessStages", () => {
       hasTranscript: true,
       hasNotes: false,
       hasTimeline: true,
+      hasFramesManifest: false,
+      hasPresentationSegments: false,
+      hasPresentationDeck: false,
+      hasPresentationAnalysis: false,
       transcript: {
         speakers: [{ id: "speaker_a", label: "A" }],
         segments: [
@@ -58,6 +66,10 @@ describe("planProcessStages", () => {
       hasTranscript: false,
       hasNotes: false,
       hasTimeline: false,
+      hasFramesManifest: false,
+      hasPresentationSegments: false,
+      hasPresentationDeck: false,
+      hasPresentationAnalysis: false,
     })
 
     expect(plan.extractAudio.wouldRun).toBe(false)
@@ -72,6 +84,11 @@ describe("planProcessStages", () => {
       hasTranscript: true,
       hasNotes: true,
       hasTimeline: true,
+      hasFramesManifest: true,
+      hasPresentationSegments: true,
+      hasPresentationDeck: true,
+      hasPresentationAnalysis: true,
+      presentationMode: "deck" as const,
       hasMemoryStore: true,
     })
 
@@ -81,6 +98,27 @@ describe("planProcessStages", () => {
     expect(plan.timeline.wouldRun).toBe(false)
     expect(plan.notes.wouldRun).toBe(false)
     expect(plan.memoryIndex.wouldRun).toBe(true)
+    expect(plan.presentation.wouldRun).toBe(false)
+    expect(plan.presentationVision.wouldRun).toBe(false)
+  })
+
+  test("from notes skips presentation when deck artifacts exist", () => {
+    const plan = planProcessStages("/meetings/m1", "notes", {
+      isVideo: true,
+      hasAudio: true,
+      hasTranscript: true,
+      hasNotes: false,
+      hasTimeline: true,
+      hasFramesManifest: true,
+      hasPresentationSegments: true,
+      hasPresentationDeck: true,
+      hasPresentationAnalysis: false,
+      presentationMode: "deck",
+      hasVisionProvider: true,
+    })
+
+    expect(plan.presentation.wouldRun).toBe(false)
+    expect(plan.presentationVision.wouldRun).toBe(true)
   })
 })
 
@@ -110,6 +148,9 @@ describe("formatProcessDryRunReport", () => {
       transcribe: { wouldRun: false },
       social: { wouldRun: true, clipCount: 3, clipCountSource: "transcript" },
       timeline: { wouldRun: true },
+      visualFrames: { wouldRun: true },
+      presentation: { wouldRun: false },
+      presentationVision: { wouldRun: false },
       notes: { wouldRun: true },
       memoryIndex: { wouldRun: false },
     })

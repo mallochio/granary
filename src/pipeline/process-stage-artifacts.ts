@@ -1,12 +1,17 @@
 import { join } from "node:path"
 
 import type { ProcessFromStage } from "../cli/parse-process-args"
+import type { PresentationAnalysisMode } from "../config/presentation-config"
 
 export type StageArtifacts = {
   audioPath: string
   transcriptPath: string
   socialPath: string
   timelinePath: string
+  framesManifestPath: string
+  presentationSegmentsPath: string
+  presentationDeckPath: string
+  presentationAnalysisPath: string
   notesPath: string
   tileTracksPath: string
   speakerTileAssignmentsPath: string
@@ -20,6 +25,10 @@ export function artifactPaths(meetingPath: string): StageArtifacts {
     transcriptPath: join(analysisPath, "transcript.normalized.json"),
     socialPath: join(analysisPath, "social.normalized.json"),
     timelinePath: join(analysisPath, "timeline.json"),
+    framesManifestPath: join(analysisPath, "frames.manifest.json"),
+    presentationSegmentsPath: join(analysisPath, "presentation.segments.json"),
+    presentationDeckPath: join(analysisPath, "presentation.deck.json"),
+    presentationAnalysisPath: join(analysisPath, "presentation.analysis.json"),
     notesPath: join(analysisPath, "notes.md"),
     tileTracksPath: join(analysisPath, "tile-tracks.json"),
     speakerTileAssignmentsPath: join(analysisPath, "speaker-tile-assignments.json"),
@@ -55,6 +64,56 @@ export function socialSkipReason(isVideo: boolean, socialEnabled: boolean): stri
 
 export function shouldRunTimeline(from: ProcessFromStage): boolean {
   return from === "scratch" || from === "social"
+}
+
+export function shouldRunVisualFrames(
+  from: ProcessFromStage,
+  hasFramesManifest: boolean,
+  isVideo: boolean,
+  mode: PresentationAnalysisMode = "frames_only",
+): boolean {
+  if (mode === "off" || !isVideo) return false
+  if (from === "scratch" || from === "social") return true
+  if (from === "notes") return !hasFramesManifest
+  return false
+}
+
+export function shouldRunPresentationAnalysis(mode: PresentationAnalysisMode): boolean {
+  return mode === "deck" || mode === "deck_with_memory"
+}
+
+/** @deprecated Use shouldRunPresentationAnalysis */
+export const shouldRunPresentationPipeline = shouldRunPresentationAnalysis
+
+export function shouldRunPresentationDetect(
+  from: ProcessFromStage,
+  hasSegments: boolean,
+  mode: PresentationAnalysisMode,
+): boolean {
+  if (!shouldRunPresentationAnalysis(mode)) return false
+  if (from === "scratch" || from === "social") return true
+  return !hasSegments
+}
+
+export function shouldRunPresentationDeck(
+  from: ProcessFromStage,
+  hasDeck: boolean,
+  mode: PresentationAnalysisMode,
+): boolean {
+  if (!shouldRunPresentationAnalysis(mode)) return false
+  if (from === "scratch" || from === "social") return true
+  return !hasDeck
+}
+
+export function shouldRunPresentationVision(
+  from: ProcessFromStage,
+  hasAnalysis: boolean,
+  mode: PresentationAnalysisMode,
+  hasVisionProvider: boolean,
+): boolean {
+  if (!shouldRunPresentationAnalysis(mode) || !hasVisionProvider) return false
+  if (from === "scratch" || from === "social") return true
+  return !hasAnalysis
 }
 
 export function shouldRunNotes(from: ProcessFromStage, hasNotes: boolean): boolean {

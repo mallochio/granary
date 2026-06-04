@@ -1,4 +1,5 @@
 import type { GranaryExtension } from "../../extension-api/extension-registry"
+import { createDemoVisionLlmProvider } from "../../providers/llm/demo-vision-llm-provider"
 
 const demoExtension: GranaryExtension = async (granary) => {
   granary.registerTranscriptionProvider("demo", {
@@ -19,6 +20,7 @@ const demoExtension: GranaryExtension = async (granary) => {
       return { text: "Demo summary" }
     },
   })
+  granary.registerVisionLlmProvider("demo", createDemoVisionLlmProvider())
 }
 
 export default demoExtension

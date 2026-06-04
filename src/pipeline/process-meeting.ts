@@ -4,9 +4,14 @@ import { dirname, join } from "node:path"
 import { notifyProcessingComplete } from "../notify/process-notification"
 
 import type { ProcessFromStage } from "../cli/parse-process-args"
+import type { GranaryPresentationConfig } from "../config/granary-config"
+import { resolvePresentationConfig } from "../config/presentation-config"
+import type { PresentationAnalysis } from "../domain/presentation"
 import type { NormalizedSocialSignal } from "../domain/social-signal"
 import type { SpeakerTranscript } from "../domain/transcript"
+import type { VisualFramesManifest } from "../domain/visual-frame"
 import type { ExtensionHost } from "../extension-api/extension-host"
+import type { VisionLlmProvider } from "../extension-api/extension-registry"
 import type { LlmCompletionInput, LlmCompletionResult, SocialAnalysisProvider } from "../extension-api/extension-registry"
 import { hybridMemorySearch } from "../memory/hybrid-search"
 import { extractMemoryDocuments } from "../memory/index-meeting-memory"
@@ -15,13 +20,17 @@ import type { MeetingMedia } from "../storage/meeting-media"
 import { mergeSpeakersFromTranscript, updateMeetingIndex } from "../storage/update-meeting-index"
 import { buildExtractAudioCommand, buildSpeakerClipCommand } from "../utils/ffmpeg"
 import { createFfprobeRunner } from "../utils/ffprobe-runner"
+import { loadVisualFramesManifest } from "./analysis-artifacts"
 import { analyzeSocialClips } from "./analyze-social-clips"
 import { DEFAULT_CLIP_PLANNING_CONFIG } from "./clip-planning-config"
 import type { ClipPlanningConfig } from "./clip-planning-config"
 import { detectVideoTiles } from "./detect-video-tiles"
+import { enrichNotesWithFrames } from "./enrich-notes-with-frames"
+import { extractVisualFrames } from "./extract-visual-frames"
 import { buildProductionNotesPrompt } from "./generate-notes"
 import { applyAudioDurationToUntimedTranscript } from "./normalize-untimed-transcript"
 import { formatProcessDryRunReport, planProcessStages } from "./plan-process-stages"
+import { processPresentationStages } from "./process-presentation-stages"
 import {
   artifactPaths,
   fileExists,
@@ -30,6 +39,7 @@ import {
   shouldRunSocial,
   shouldRunTimeline,
   shouldRunTranscribe,
+  shouldRunVisualFrames,
   socialSkipReason,
 } from "./process-stage-artifacts"
 import { planSpeakerVideoClips } from "./segment-speaker-video"
@@ -37,6 +47,7 @@ import { type ActiveSpeakerCropConfig, type CropPlan, assignSpeakerTiles, buildC
 import { parseStructuredNotes } from "./structured-notes"
 import { synthesizeTimeline } from "./synthesize-timeline"
 import { trackVideoTiles } from "./track-video-tiles"
+import { mergeVisualFramesIntoTimeline } from "./visual-frame-timeline"
 
 type ProcessingStageStatus = "started" | "completed" | "failed"
 
@@ -57,6 +68,8 @@ export async function processMeeting(input: {
   activeSpeakerCrop?: ActiveSpeakerCropConfig
   notesSystemPrompt?: string
   socialEnabled?: boolean
+  presentationConfig?: GranaryPresentationConfig
+  visionProvider?: VisionLlmProvider
 }): Promise<void> {
   if (input.dryRun) {
     await runProcessDryRun(input)
@@ -172,14 +185,51 @@ export async function processMeeting(input: {
       logStage,
     })
 
+    const { timeline: timelineWithFrames, manifest: visualFramesManifest } = await processVisualFramesStage({
+      input: { meetingPath: input.meetingPath, runCommand: input.runCommand, presentationConfig: input.presentationConfig },
+      from,
+      isVideo,
+      originalMediaPath,
+      meetingData,
+      transcript,
+      timeline,
+      durationMs,
+      paths,
+      setStage: (s) => {
+        currentStage = s
+      },
+      logStage,
+    })
+
+    const presentationAnalysis = await processPresentationStages({
+      meetingPath: input.meetingPath,
+      meetingId: meetingData.id,
+      meetingTitle: meetingData.title,
+      from,
+      transcript,
+      durationMs,
+      visualFramesManifest,
+      presentationConfig: input.presentationConfig,
+      visionProvider: input.visionProvider,
+      memoryStore: input.memoryStore,
+      runCommand: input.runCommand,
+      setStage: (s) => {
+        currentStage = s
+      },
+      logStage,
+    })
+
     await processNotesStage({
       input,
+      meetingPath: input.meetingPath,
       from,
       hasNotes,
       analysisPath,
       meetingData,
       transcript,
-      timeline,
+      timeline: timelineWithFrames,
+      visualFramesManifest,
+      presentationAnalysis,
       paths,
       setStage: (s) => {
         currentStage = s
@@ -513,14 +563,75 @@ async function processTimelineStage({
   return timeline
 }
 
+async function processVisualFramesStage({
+  input,
+  from,
+  isVideo,
+  originalMediaPath,
+  meetingData,
+  transcript,
+  timeline,
+  durationMs,
+  paths,
+  setStage,
+  logStage,
+}: {
+  input: {
+    meetingPath: string
+    runCommand(command: string[]): Promise<void>
+    presentationConfig?: GranaryPresentationConfig
+  }
+  from: ProcessFromStage
+  isVideo: boolean
+  originalMediaPath: string
+  meetingData: { id: string }
+  transcript: SpeakerTranscript
+  timeline: Awaited<ReturnType<typeof synthesizeTimeline>>
+  durationMs: number | undefined
+  paths: ReturnType<typeof artifactPaths>
+  setStage: (stage: string) => void
+  logStage: (stage: string, status: ProcessingStageStatus, details?: Record<string, unknown>) => Promise<void>
+}): Promise<{ timeline: Awaited<ReturnType<typeof synthesizeTimeline>>; manifest?: VisualFramesManifest }> {
+  const hasFramesManifest = await fileExists(paths.framesManifestPath)
+  const presentationMode = resolvePresentationConfig(input.presentationConfig).mode
+  if (!shouldRunVisualFrames(from, hasFramesManifest, isVideo, presentationMode)) {
+    const existing = await loadVisualFramesManifest(input.meetingPath)
+    await logStage("extracting_visual_frames", "completed", { skipped: true, frameCount: existing?.frames.length ?? 0 })
+    return { timeline: mergeVisualFramesIntoTimeline(timeline, existing), manifest: existing }
+  }
+
+  setStage("extracting_visual_frames")
+  await logStage("extracting_visual_frames", "started")
+
+  const { manifest, timelineEvents } = await extractVisualFrames({
+    meetingId: meetingData.id,
+    meetingPath: input.meetingPath,
+    videoPath: originalMediaPath,
+    transcript,
+    timeline,
+    durationMs,
+    runCommand: input.runCommand,
+  })
+
+  await Bun.write(paths.framesManifestPath, JSON.stringify(manifest, null, 2))
+
+  const timelineWithFrames = mergeVisualFramesIntoTimeline(timeline, manifest, timelineEvents)
+  await Bun.write(paths.timelinePath, JSON.stringify(timelineWithFrames, null, 2))
+  await logStage("extracting_visual_frames", "completed", { frameCount: manifest.frames.length })
+  return { timeline: timelineWithFrames, manifest }
+}
+
 async function processNotesStage({
   input,
+  meetingPath,
   from,
   hasNotes,
   analysisPath,
   meetingData,
   transcript,
   timeline,
+  visualFramesManifest,
+  presentationAnalysis,
   paths,
   setStage,
   logStage,
@@ -530,12 +641,15 @@ async function processNotesStage({
     llmProvider: { complete(input: LlmCompletionInput): Promise<LlmCompletionResult> }
     notesSystemPrompt?: string
   }
+  meetingPath: string
   from: ProcessFromStage
   hasNotes: boolean
   analysisPath: string
   meetingData: { id: string; title: string }
   transcript: SpeakerTranscript
   timeline: Awaited<ReturnType<typeof synthesizeTimeline>>
+  visualFramesManifest?: VisualFramesManifest
+  presentationAnalysis?: PresentationAnalysis
   paths: ReturnType<typeof artifactPaths>
   setStage: (stage: string) => void
   logStage: (stage: string, status: ProcessingStageStatus, details?: Record<string, unknown>) => Promise<void>
@@ -556,12 +670,16 @@ async function processNotesStage({
     })
   }
 
+  const manifest = visualFramesManifest ?? (await loadVisualFramesManifest(meetingPath))
+
   const prompt = buildProductionNotesPrompt({
     meetingId: meetingData.id,
     title: meetingData.title,
     timeline,
     memory: memoryContext,
     speakers: transcript.speakers,
+    visualFrames: manifest,
+    presentationAnalysis,
   })
 
   const notes = await input.llmProvider.complete({
@@ -569,7 +687,8 @@ async function processNotesStage({
     system: input.notesSystemPrompt,
     temperature: 0.2,
   })
-  const structuredNotes = parseStructuredNotes(notes.text)
+  const enrichedMarkdown = enrichNotesWithFrames(notes.text, manifest)
+  const structuredNotes = parseStructuredNotes(enrichedMarkdown)
   const speechEvents = timeline.events.filter((event) => event.type !== "note")
 
   const nextTimeline = {
@@ -588,10 +707,11 @@ async function processNotesStage({
   }
 
   await Bun.write(paths.timelinePath, JSON.stringify(nextTimeline, null, 2))
-  await Bun.write(paths.notesPath, notes.text)
-  await Bun.write(join(analysisPath, "notes.structured.json"), JSON.stringify(structuredNotes, null, 2))
-  await logStage("generating_notes", "completed")
+  await Bun.write(paths.notesPath, enrichedMarkdown)
+  await Bun.write(join(analysisPath, "notes.structured.json"), JSON.stringify({ ...structuredNotes, markdown: enrichedMarkdown }, null, 2))
+  await logStage("generating_notes", "completed", { frameCount: manifest?.frames.length ?? 0 })
 }
+
 
 async function processMemoryIndexStage({
   input,
@@ -674,13 +794,14 @@ function resolveMeetingMedia(meeting: { media?: MeetingMedia }): MeetingMedia {
   return meeting.media ?? { kind: "video", originalPath: "media/original.mp4" }
 }
 
-type NotesSectionKind = "decision" | "action_item" | "risk" | "open_question" | "summary"
+type NotesSectionKind = "decision" | "action_item" | "risk" | "open_question" | "summary" | "presentation"
 
 function mapSectionKind(kind: string): NotesSectionKind {
   if (kind === "decisions") return "decision"
   if (kind === "action_items") return "action_item"
   if (kind === "risks") return "risk"
   if (kind === "open_questions") return "open_question"
+  if (kind === "presentation") return "presentation"
   return "summary"
 }
 
@@ -699,6 +820,8 @@ async function runProcessDryRun(input: {
   clipPlanning?: ClipPlanningConfig
   memoryStore?: MeetingMemoryStore
   socialEnabled?: boolean
+  presentationConfig?: GranaryPresentationConfig
+  visionProvider?: VisionLlmProvider
 }): Promise<void> {
   const write = input.writeDryRunReport ?? ((text: string) => process.stdout.write(`${text}\n`))
   const from = input.from ?? "scratch"
@@ -716,6 +839,11 @@ async function runProcessDryRun(input: {
   const hasTranscript = await fileExists(paths.transcriptPath)
   const hasNotes = await fileExists(paths.notesPath)
   const hasTimeline = await fileExists(paths.timelinePath)
+  const hasFramesManifest = await fileExists(paths.framesManifestPath)
+  const hasPresentationSegments = await fileExists(paths.presentationSegmentsPath)
+  const hasPresentationDeck = await fileExists(paths.presentationDeckPath)
+  const hasPresentationAnalysis = await fileExists(paths.presentationAnalysisPath)
+  const presentationMode = resolvePresentationConfig(input.presentationConfig).mode
   const isVideo = media.kind === "video"
 
   let transcript: SpeakerTranscript | undefined
@@ -735,10 +863,16 @@ async function runProcessDryRun(input: {
       hasTranscript,
       hasNotes,
       hasTimeline,
+      hasFramesManifest,
+      hasPresentationSegments,
+      hasPresentationDeck,
+      hasPresentationAnalysis,
+      presentationMode,
       transcript,
       durationMs: durationMs || undefined,
       hasMemoryStore: Boolean(input.memoryStore),
       socialEnabled: input.socialEnabled,
+      hasVisionProvider: Boolean(input.visionProvider),
     },
     { clipPlanning },
   )

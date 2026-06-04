@@ -15,6 +15,7 @@ export async function loadExtensionHost(env: Record<string, string | undefined>,
     readFile: async (path) => new Blob([await Bun.file(path).bytes()]),
     openRouterApiKey: providerConfig.openRouterApiKey,
     openRouterModel: providerConfig.openRouterModel,
+    openRouterVisionModel: providerConfig.openRouterVisionModel,
     mistralApiKey: providerConfig.mistralApiKey,
     mistralTranscriptionModel: providerConfig.mistralTranscriptionModel,
   }))

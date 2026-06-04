@@ -6,6 +6,7 @@ import type { ExtensionRegistry } from "../extension-api/extension-registry"
 import type { MeetingMemoryStore } from "../memory/memory-store"
 import { DEFAULT_CLIP_PLANNING_CONFIG } from "../pipeline/clip-planning-config"
 import { processMeeting } from "../pipeline/process-meeting"
+import { createDemoVisionLlmProvider } from "../providers/llm/demo-vision-llm-provider"
 import { parseProcessArgs } from "./parse-process-args"
 import { resolveProcessProviders } from "./process-providers"
 import type { ProviderConfig } from "./provider-config"
@@ -40,6 +41,7 @@ export async function runCli(args: string[], options: RunCliOptions): Promise<{ 
       dryRun: true,
       clipPlanning,
       socialEnabled: fileConfig.social?.enabled ?? true,
+      presentationConfig: fileConfig.presentation,
       memoryStore: options.memoryStore,
       runCommand: async () => {},
       transcriptionProvider: { async transcribe() { return { speakers: [], segments: [] } } },
@@ -59,6 +61,7 @@ export async function runCli(args: string[], options: RunCliOptions): Promise<{ 
     from: parsed.from,
     clipPlanning,
     socialEnabled: fileConfig.social?.enabled ?? true,
+    presentationConfig: fileConfig.presentation,
     maxParallelSocialUploads: fileConfig.interhuman?.maxParallelUploads ?? 2,
     notesSystemPrompt: fileConfig.llm?.systemPrompt,
     activeSpeakerCrop: {
@@ -91,5 +94,6 @@ function demoProviders() {
       },
     },
     llmProvider: { async complete() { return { text: "Demo summary" } } },
+    visionProvider: createDemoVisionLlmProvider(),
   }
 }

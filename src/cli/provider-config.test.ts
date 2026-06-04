@@ -19,9 +19,11 @@ describe("resolveProviderConfig", () => {
       transcriptionProviderId: "mistral",
       socialProviderId: "interhuman",
       llmProviderId: "openrouter",
+      visionProviderId: "demo",
       interhumanApiKey: "key",
       openRouterApiKey: "or-key",
       openRouterModel: "model",
+      openRouterVisionModel: "google/gemini-2.5-flash-preview",
       mistralApiKey: "mistral-key",
       mistralTranscriptionModel: "voxtral-mini-latest",
     })

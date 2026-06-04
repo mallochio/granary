@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test"
 
-import { buildExtractAudioCommand, buildSampleVideoFrameAtCommand, buildSampleVideoFramesCommand, buildSpeakerClipCommand } from "./ffmpeg"
+import {
+  buildExtractAudioCommand,
+  buildExtractJpegFrameAtCommand,
+  buildSampleVideoFrameAtCommand,
+  buildSampleVideoFramesCommand,
+  buildSpeakerClipCommand,
+} from "./ffmpeg"
 
 describe("ffmpeg command builders", () => {
   test("builds a normalized wav extraction command", () => {
@@ -30,6 +36,14 @@ describe("ffmpeg command builders", () => {
       outputPath: "frames/frame_0001.ppm",
       timestampMs: 12500,
     })).toEqual(["ffmpeg", "-y", "-ss", "12.500", "-i", "meeting.mp4", "-frames:v", "1", "-pix_fmt", "rgb24", "frames/frame_0001.ppm"])
+  })
+
+  test("builds a jpeg frame extraction command", () => {
+    expect(buildExtractJpegFrameAtCommand({
+      inputPath: "meeting.mp4",
+      outputPath: "frames/frame.jpg",
+      timestampMs: 12500,
+    })).toEqual(["ffmpeg", "-y", "-ss", "12.500", "-i", "meeting.mp4", "-frames:v", "1", "-q:v", "2", "frames/frame.jpg"])
   })
 
   test("builds a cropped speaker clip command", () => {

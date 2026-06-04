@@ -45,17 +45,38 @@ export async function exportMeetingAsMarkdown(
 
   if (!structured) {
     const notesMd = await Bun.file(notesMarkdownPath(meetingPath)).text().catch(() => "")
-    return formatFallbackMarkdown(title, notesMd, format)
+    return formatFallbackMarkdown(title, rewriteFramePathsForExport(notesMd), format)
+  }
+
+  const exportNotes = {
+    ...structured,
+    markdown: rewriteFramePathsForExport(structured.markdown),
+    sections: structured.sections.map((section) => ({
+      ...section,
+      content: rewriteFramePathsForExport(section.content),
+      attachments: section.attachments?.map((attachment) => ({
+        ...attachment,
+        path: rewriteFramePath(attachment.path),
+      })),
+    })),
   }
 
   switch (format) {
     case "obsidian":
-      return formatObsidianMarkdown(title, structured)
+      return formatObsidianMarkdown(title, exportNotes)
     case "notion":
-      return formatNotionMarkdown(title, structured)
+      return formatNotionMarkdown(title, exportNotes)
     default:
-      return formatPlainMarkdown(title, structured)
+      return formatPlainMarkdown(title, exportNotes)
   }
+}
+
+function rewriteFramePathsForExport(markdown: string): string {
+  return markdown.replace(/\(frames\//g, "(analysis/frames/")
+}
+
+function rewriteFramePath(path: string): string {
+  return path.startsWith("frames/") ? path.replace(/^frames\//, "analysis/frames/") : path
 }
 
 function formatFallbackMarkdown(title: string, notesMd: string, format: MarkdownExportFormat): string {

@@ -23,9 +23,17 @@ export type SocialSignalTimelineEvent = TimelineEventBase & {
 
 export type NoteTimelineEvent = TimelineEventBase & {
   type: "note"
-  section: "summary" | "decision" | "action_item" | "risk" | "open_question"
+  section: "summary" | "decision" | "action_item" | "risk" | "open_question" | "presentation"
   text: string
   citationIds: string[]
+}
+
+export type VisualFrameTimelineEvent = TimelineEventBase & {
+  type: "visual_frame"
+  frameId: string
+  framePath: string
+  caption?: string
+  trigger?: string
 }
 
 export type ChatCitation = {

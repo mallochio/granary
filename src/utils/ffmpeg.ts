@@ -19,6 +19,26 @@ export function buildSampleVideoFrameAtCommand(input: {
   return ["ffmpeg", "-y", "-ss", seconds(input.timestampMs), "-i", input.inputPath, "-frames:v", "1", "-pix_fmt", "rgb24", input.outputPath]
 }
 
+export function buildExtractJpegFrameAtCommand(input: {
+  inputPath: string
+  outputPath: string
+  timestampMs: number
+}): string[] {
+  return [
+    "ffmpeg",
+    "-y",
+    "-ss",
+    seconds(input.timestampMs),
+    "-i",
+    input.inputPath,
+    "-frames:v",
+    "1",
+    "-q:v",
+    "2",
+    input.outputPath,
+  ]
+}
+
 export function buildSpeakerClipCommand(input: {
   inputPath: string
   outputPath: string

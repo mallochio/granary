@@ -347,6 +347,8 @@ On `feat/active-speaker-cropping`, the social stage can optionally create crop p
       transcript.normalized.json
       social.normalized.json
       timeline.json
+      frames.manifest.json
+      frames/<frame-id>.jpg
       notes.md
       processing-log.jsonl
       interhuman.raw.jsonl

@@ -1,7 +1,12 @@
+import type { PresentationAnalysis } from "../domain/presentation"
 import type { MeetingTimeline, SocialSignalTimelineEvent, TranscriptTimelineEvent } from "../domain/timeline"
 import type { TranscriptSpeaker } from "../domain/transcript"
+import type { VisualFramesManifest } from "../domain/visual-frame"
 import type { MemorySearchResult } from "../memory/memory-store"
+import { formatMmSs } from "../utils/format-mm-ss"
 import { attachSignalsToTranscriptRows } from "./attach-transcript-signals"
+import { frameImageFileName } from "./format-frame-id"
+import { formatPresentationAnalysisForNotes } from "./format-presentation-for-notes"
 
 export type BuildProductionNotesPromptInput = {
   meetingId: string
@@ -9,6 +14,8 @@ export type BuildProductionNotesPromptInput = {
   timeline: MeetingTimeline
   memory: MemorySearchResult[]
   speakers?: TranscriptSpeaker[]
+  visualFrames?: VisualFramesManifest
+  presentationAnalysis?: PresentationAnalysis
 }
 
 export function buildProductionNotesPrompt(input: BuildProductionNotesPromptInput): string {
@@ -35,7 +42,7 @@ export function buildProductionNotesPrompt(input: BuildProductionNotesPromptInpu
 
   const formattedTranscript = attached
     .map((seg) => {
-      const time = formatTime(seg.startMs)
+      const time = formatMmSs(seg.startMs)
       const badges = seg.signalLabels.map((signal) => `[${signal}]`).join(" ")
       const speakerLabel = speakerLabels.get(seg.speakerId) ?? seg.speakerId
       return `[${time}] ${speakerLabel}: ${seg.text} ${badges}`.trim()
@@ -47,13 +54,18 @@ export function buildProductionNotesPrompt(input: BuildProductionNotesPromptInpu
     return `[Past Context: ${title} / ${m.kind}] ${m.content}`
   }).join("\n")
 
-  return `You are Granary, a local-first meeting intelligence assistant. Produce Granola-like notes, but richer: combine what was said from the Mistral diarized transcript with Interhuman video/social analysis signals and relevant past memory.
+  const visualFramesContext = formatVisualFramesForPrompt(input.visualFrames)
+  const presentationContext = formatPresentationAnalysisForNotes(input.presentationAnalysis)
+
+  return `You are Granary, a local-first meeting intelligence assistant. Produce Granola-like notes, but richer: combine what was said from the Mistral diarized transcript with Interhuman video/social analysis signals, on-screen visual frames when available, and relevant past memory.
 
 Meeting: ${input.title}
 
 Source hierarchy:
 - Transcript text is the factual source of truth for what participants said.
 - Interhuman social/video signals are supporting evidence for engagement, hesitation, emphasis, or other nonverbal context.
+- Multimodal presentation analysis describes slides and on-screen charts; metrics listed there were visible on screen, not verified documents.
+- Visual frames are snapshots of what was visible on screen at a moment in time; treat them as illustrative evidence for slides, charts, or demos—not as verified documents.
 - Past context can connect decisions and recurring themes across meetings, but must not override the current meeting.
 
 Create concise, structured executive meeting notes grouped strictly by the following sections:
@@ -62,6 +74,7 @@ Create concise, structured executive meeting notes grouped strictly by the follo
 - Action Items
 - Risks & Blockers
 - Social & Engagement Observations
+- Presentation & Slides (when vision analysis is available)
 - Relevant Past Context
 - Open Questions
 
@@ -74,16 +87,36 @@ Rules:
 6. If Interhuman signals are sparse or generic, say less about social observations rather than inventing meaning.
 7. Prefer named speakers when labels are available; otherwise use speaker ids consistently.
 8. Speaker labels may come from diarization defaults or user corrections; do not infer real names unless provided in the transcript metadata.
+9. When discussing on-screen content (slides, charts, demos, shared documents), embed the matching visual frame using markdown: ![short caption](frames/f_00_15_200.jpg). Only use frame ids listed below; never invent frame ids.
+10. Place visual embeds in Decisions, Action Items, or Risks when on-screen content supports a claim.
+11. Use the Presentation & Slides section for chart/slide summaries from vision analysis; cite timestamps and embed frames when listed.
 
 Mistral Transcript With Interhuman Signals Attached:
 ${formattedTranscript}
+
+Available Visual Frames (meeting video snapshots):
+${visualFramesContext}
+
+Multimodal Presentation Analysis:
+${presentationContext}
 
 Relevant Past Context:
 ${memoryContext || "None found."}
 `
 }
 
-function formatTime(ms: number): string {
-  const seconds = Math.floor(ms / 1000)
-  return `${Math.floor(seconds / 60).toString().padStart(2, "0")}:${(seconds % 60).toString().padStart(2, "0")}`
+function formatVisualFramesForPrompt(manifest: VisualFramesManifest | undefined): string {
+  if (!manifest || manifest.frames.length === 0) {
+    return "None extracted (audio-only meeting or no video frames)."
+  }
+
+  return manifest.frames
+    .map((frame) => {
+      const time = formatMmSs(frame.startMs)
+      const caption = frame.caption ?? "No caption"
+      const imagePath = `frames/${frameImageFileName(frame.id)}`
+      return `- ${frame.id} @ ${time} (${frame.trigger}): ${caption}\n  Embed as: ![${caption}](${imagePath})`
+    })
+    .join("\n")
 }
+
