@@ -76,6 +76,7 @@ describe("planProcessStages", () => {
       hasNotes: true,
       hasTimeline: true,
       hasFramesManifest: true,
+      presentationMode: "frames_only" as const,
       hasMemoryStore: true,
     })
 
@@ -115,6 +116,8 @@ describe("formatProcessDryRunReport", () => {
       social: { wouldRun: true, clipCount: 3, clipCountSource: "transcript" },
       timeline: { wouldRun: true },
       visualFrames: { wouldRun: true },
+      presentation: { wouldRun: false },
+      presentationVision: { wouldRun: false },
       notes: { wouldRun: true },
       memoryIndex: { wouldRun: false },
     })

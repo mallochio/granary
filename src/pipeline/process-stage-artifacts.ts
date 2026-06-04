@@ -1,6 +1,7 @@
 import { join } from "node:path"
 
 import type { ProcessFromStage } from "../cli/parse-process-args"
+import type { PresentationAnalysisMode } from "../config/presentation-config"
 
 export type StageArtifacts = {
   audioPath: string
@@ -8,6 +9,9 @@ export type StageArtifacts = {
   socialPath: string
   timelinePath: string
   framesManifestPath: string
+  presentationSegmentsPath: string
+  presentationDeckPath: string
+  presentationAnalysisPath: string
   notesPath: string
   tileTracksPath: string
   speakerTileAssignmentsPath: string
@@ -22,6 +26,9 @@ export function artifactPaths(meetingPath: string): StageArtifacts {
     socialPath: join(analysisPath, "social.normalized.json"),
     timelinePath: join(analysisPath, "timeline.json"),
     framesManifestPath: join(analysisPath, "frames.manifest.json"),
+    presentationSegmentsPath: join(analysisPath, "presentation.segments.json"),
+    presentationDeckPath: join(analysisPath, "presentation.deck.json"),
+    presentationAnalysisPath: join(analysisPath, "presentation.analysis.json"),
     notesPath: join(analysisPath, "notes.md"),
     tileTracksPath: join(analysisPath, "tile-tracks.json"),
     speakerTileAssignmentsPath: join(analysisPath, "speaker-tile-assignments.json"),
@@ -59,11 +66,24 @@ export function shouldRunTimeline(from: ProcessFromStage): boolean {
   return from === "scratch" || from === "social"
 }
 
-export function shouldRunVisualFrames(from: ProcessFromStage, hasFramesManifest: boolean, isVideo: boolean): boolean {
-  if (!isVideo) return false
+export function shouldRunVisualFrames(
+  from: ProcessFromStage,
+  hasFramesManifest: boolean,
+  isVideo: boolean,
+  mode: PresentationAnalysisMode = "frames_only",
+): boolean {
+  if (mode === "off" || !isVideo) return false
   if (from === "scratch" || from === "social") return true
   if (from === "notes") return !hasFramesManifest
   return false
+}
+
+export function shouldRunPresentationPipeline(mode: PresentationAnalysisMode): boolean {
+  return mode === "deck" || mode === "deck_with_memory"
+}
+
+export function shouldRunPresentationVision(mode: PresentationAnalysisMode): boolean {
+  return mode === "deck" || mode === "deck_with_memory"
 }
 
 export function shouldRunNotes(from: ProcessFromStage, hasNotes: boolean): boolean {

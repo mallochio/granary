@@ -1,9 +1,12 @@
 import type { ProcessFromStage } from "../cli/parse-process-args"
+import type { PresentationAnalysisMode } from "../config/presentation-config"
 import type { SpeakerTranscript } from "../domain/transcript"
 import { type ClipPlanningConfig, DEFAULT_CLIP_PLANNING_CONFIG } from "./clip-planning-config"
 import {
   shouldRunExtractAudio,
   shouldRunNotes,
+  shouldRunPresentationPipeline,
+  shouldRunPresentationVision,
   shouldRunSocial,
   shouldRunTimeline,
   shouldRunTranscribe,
@@ -18,10 +21,13 @@ export type ProcessStageArtifacts = {
   hasNotes: boolean
   hasTimeline: boolean
   hasFramesManifest: boolean
+  hasPresentationAnalysis: boolean
+  presentationMode: PresentationAnalysisMode
   transcript?: SpeakerTranscript
   durationMs?: number
   hasMemoryStore?: boolean
   socialEnabled?: boolean
+  hasVisionProvider?: boolean
 }
 
 export type ProcessStagePlan = {
@@ -30,6 +36,8 @@ export type ProcessStagePlan = {
   social: { wouldRun: boolean; clipCount: number; clipCountSource: "transcript" | "estimate" }
   timeline: { wouldRun: boolean }
   visualFrames: { wouldRun: boolean }
+  presentation: { wouldRun: boolean }
+  presentationVision: { wouldRun: boolean }
   notes: { wouldRun: boolean }
   memoryIndex: { wouldRun: boolean }
 }
@@ -52,6 +60,7 @@ export function planProcessStages(
   const clipPlanning = options.clipPlanning ?? DEFAULT_CLIP_PLANNING_CONFIG
   const socialEnabled = hasArtifacts.socialEnabled ?? true
   const wouldRunSocial = shouldRunSocial(from, hasArtifacts.isVideo, socialEnabled)
+  const mode = hasArtifacts.presentationMode
 
   let clipCount = 0
   let clipCountSource: ProcessStagePlan["social"]["clipCountSource"] = "estimate"
@@ -64,13 +73,22 @@ export function planProcessStages(
     }
   }
 
+  const wouldRunPresentation = shouldRunPresentationPipeline(mode) && hasArtifacts.isVideo
+
   return {
     extractAudio: { wouldRun: shouldRunExtractAudio(from, hasArtifacts.hasAudio, hasArtifacts.isVideo) },
     transcribe: { wouldRun: shouldRunTranscribe(from, hasArtifacts.hasTranscript) },
     social: { wouldRun: wouldRunSocial, clipCount, clipCountSource },
     timeline: { wouldRun: shouldRunTimeline(from) || !hasArtifacts.hasTimeline },
     visualFrames: {
-      wouldRun: shouldRunVisualFrames(from, hasArtifacts.hasFramesManifest, hasArtifacts.isVideo),
+      wouldRun: shouldRunVisualFrames(from, hasArtifacts.hasFramesManifest, hasArtifacts.isVideo, mode),
+    },
+    presentation: { wouldRun: wouldRunPresentation },
+    presentationVision: {
+      wouldRun: wouldRunPresentation
+        && shouldRunPresentationVision(mode)
+        && Boolean(hasArtifacts.hasVisionProvider)
+        && (from === "scratch" || from === "social" || !hasArtifacts.hasPresentationAnalysis),
     },
     notes: { wouldRun: shouldRunNotes(from, hasArtifacts.hasNotes) },
     memoryIndex: { wouldRun: Boolean(hasArtifacts.hasMemoryStore) },
@@ -89,6 +107,8 @@ export function formatProcessDryRunReport(meetingId: string, plan: ProcessStageP
     `  social: ${plan.social.wouldRun ? socialDetail : "skip"}`,
     `  timeline: ${plan.timeline.wouldRun ? "run" : "skip"}`,
     `  visual_frames: ${plan.visualFrames.wouldRun ? "run" : "skip"}`,
+    `  presentation: ${plan.presentation.wouldRun ? "run" : "skip"}`,
+    `  presentation_vision: ${plan.presentationVision.wouldRun ? "run" : "skip"}`,
     `  notes: ${plan.notes.wouldRun ? "run" : "skip"}`,
     `  memory_index: ${plan.memoryIndex.wouldRun ? "run" : "skip"}`,
   ].join("\n")
