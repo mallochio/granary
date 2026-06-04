@@ -8,6 +8,10 @@ describe("resolvePresentationConfig", () => {
     expect(resolvePresentationConfig({}).memory.enabled).toBe(false)
   })
 
+  test("deck_with_memory enables memory when not explicitly disabled", () => {
+    expect(resolvePresentationConfig({ mode: "deck_with_memory" }).memory.enabled).toBe(true)
+  })
+
   test("merges deck_with_memory overrides", () => {
     const config = resolvePresentationConfig({
       mode: "deck_with_memory",
