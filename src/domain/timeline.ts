@@ -28,6 +28,14 @@ export type NoteTimelineEvent = TimelineEventBase & {
   citationIds: string[]
 }
 
+export type VisualFrameTimelineEvent = TimelineEventBase & {
+  type: "visual_frame"
+  frameId: string
+  framePath: string
+  caption?: string
+  trigger?: string
+}
+
 export type ChatCitation = {
   eventId: string
   startMs?: number
