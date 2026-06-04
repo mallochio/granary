@@ -1,4 +1,5 @@
 import type { VisualFramesManifest } from "../domain/visual-frame"
+import { formatMmSs } from "../utils/format-mm-ss"
 import { frameImageFileName } from "./format-frame-id"
 
 const FRAME_IMAGE_PATTERN = /!\[([^\]]*)\]\(frames\/([^)]+)\)/g
@@ -52,8 +53,8 @@ function appendVisualGallery(
     const gallery = unused
       .slice(0, 8)
       .map((frame) => {
-        const caption = frame.caption ?? `Frame at ${formatTime(frame.startMs)}`
-        return `![${caption}](frames/${frameImageFileName(frame.id)})\n*${caption} — captured at ${formatTime(frame.startMs)}*`
+        const caption = frame.caption ?? `Frame at ${formatMmSs(frame.startMs)}`
+        return `![${caption}](frames/${frameImageFileName(frame.id)})\n*${caption} — captured at ${formatMmSs(frame.startMs)}*`
       })
       .join("\n\n")
 
@@ -65,11 +66,6 @@ function appendVisualGallery(
 
 function shouldIncludeInGallery(trigger: string): boolean {
   return trigger === "visual_phrase" || trigger === "long_monologue"
-}
-
-function formatTime(ms: number): string {
-  const seconds = Math.floor(ms / 1000)
-  return `${Math.floor(seconds / 60).toString().padStart(2, "0")}:${(seconds % 60).toString().padStart(2, "0")}`
 }
 
 export function extractFrameIdsFromMarkdown(markdown: string): string[] {

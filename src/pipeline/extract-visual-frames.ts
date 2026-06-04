@@ -4,6 +4,7 @@ import { join } from "node:path"
 import type { MeetingTimeline, VisualFrameTimelineEvent } from "../domain/timeline"
 import type { SpeakerTranscript } from "../domain/transcript"
 import type { VisualFrameRecord, VisualFramesManifest } from "../domain/visual-frame"
+import { formatMmSs } from "../utils/format-mm-ss"
 import { buildExtractJpegFrameAtCommand } from "../utils/ffmpeg"
 import { formatFrameId, frameImageFileName } from "./format-frame-id"
 import { planVisualFrameCandidates } from "./plan-visual-frame-candidates"
@@ -95,13 +96,9 @@ export async function extractVisualFrames(input: ExtractVisualFramesInput): Prom
 function buildFrameCaption(hint: string | undefined, transcript: SpeakerTranscript, startMs: number): string {
   if (hint) return hint
   const segment = transcript.segments.find((row) => startMs >= row.startMs && startMs <= (row.endMs ?? row.startMs))
-  if (!segment) return `Frame at ${formatTimestamp(startMs)}`
+  if (!segment) return `Frame at ${formatMmSs(startMs)}`
   const text = segment.text.trim().replace(/\s+/g, " ")
   if (text.length <= 140) return text
   return `${text.slice(0, 139)}…`
 }
 
-function formatTimestamp(ms: number): string {
-  const seconds = Math.floor(ms / 1000)
-  return `${Math.floor(seconds / 60).toString().padStart(2, "0")}:${(seconds % 60).toString().padStart(2, "0")}`
-}
