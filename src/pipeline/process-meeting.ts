@@ -30,7 +30,6 @@ import { buildProductionNotesPrompt } from "./generate-notes"
 import { applyAudioDurationToUntimedTranscript } from "./normalize-untimed-transcript"
 import { formatProcessDryRunReport, planProcessStages } from "./plan-process-stages"
 import { loadVisualFramesManifest } from "./analysis-artifacts"
-import { presentationAnalysisPath } from "./presentation-artifacts"
 import { mergeVisualFramesIntoTimeline } from "./visual-frame-timeline"
 import { processPresentationStages } from "./process-presentation-stages"
 import {
@@ -841,7 +840,9 @@ async function runProcessDryRun(input: {
   const hasNotes = await fileExists(paths.notesPath)
   const hasTimeline = await fileExists(paths.timelinePath)
   const hasFramesManifest = await fileExists(paths.framesManifestPath)
-  const hasPresentationAnalysis = await fileExists(presentationAnalysisPath(input.meetingPath))
+  const hasPresentationSegments = await fileExists(paths.presentationSegmentsPath)
+  const hasPresentationDeck = await fileExists(paths.presentationDeckPath)
+  const hasPresentationAnalysis = await fileExists(paths.presentationAnalysisPath)
   const presentationMode = resolvePresentationConfig(input.presentationConfig).mode
   const isVideo = media.kind === "video"
 
@@ -863,6 +864,8 @@ async function runProcessDryRun(input: {
       hasNotes,
       hasTimeline,
       hasFramesManifest,
+      hasPresentationSegments,
+      hasPresentationDeck,
       hasPresentationAnalysis,
       presentationMode,
       transcript,

@@ -78,12 +78,42 @@ export function shouldRunVisualFrames(
   return false
 }
 
-export function shouldRunPresentationPipeline(mode: PresentationAnalysisMode): boolean {
+export function shouldRunPresentationAnalysis(mode: PresentationAnalysisMode): boolean {
   return mode === "deck" || mode === "deck_with_memory"
 }
 
-export function shouldRunPresentationVision(mode: PresentationAnalysisMode): boolean {
-  return mode === "deck" || mode === "deck_with_memory"
+/** @deprecated Use shouldRunPresentationAnalysis */
+export const shouldRunPresentationPipeline = shouldRunPresentationAnalysis
+
+export function shouldRunPresentationDetect(
+  from: ProcessFromStage,
+  hasSegments: boolean,
+  mode: PresentationAnalysisMode,
+): boolean {
+  if (!shouldRunPresentationAnalysis(mode)) return false
+  if (from === "scratch" || from === "social") return true
+  return !hasSegments
+}
+
+export function shouldRunPresentationDeck(
+  from: ProcessFromStage,
+  hasDeck: boolean,
+  mode: PresentationAnalysisMode,
+): boolean {
+  if (!shouldRunPresentationAnalysis(mode)) return false
+  if (from === "scratch" || from === "social") return true
+  return !hasDeck
+}
+
+export function shouldRunPresentationVision(
+  from: ProcessFromStage,
+  hasAnalysis: boolean,
+  mode: PresentationAnalysisMode,
+  hasVisionProvider: boolean,
+): boolean {
+  if (!shouldRunPresentationAnalysis(mode) || !hasVisionProvider) return false
+  if (from === "scratch" || from === "social") return true
+  return !hasAnalysis
 }
 
 export function shouldRunNotes(from: ProcessFromStage, hasNotes: boolean): boolean {

@@ -41,6 +41,8 @@ export type GranaryPresentationConfig = {
     maxSlidesPerMeeting?: number
     maxImagesPerRequest?: number
     maxDeckRequests?: number
+    /** Vision runs on the first N detected presentation segments (MVP default: 1). */
+    maxPresentationSegmentsForVision?: number
   }
 }
 
@@ -78,6 +80,7 @@ export const DEFAULT_PRESENTATION_CONFIG: Required<{
     maxSlidesPerMeeting: 40,
     maxImagesPerRequest: 12,
     maxDeckRequests: 4,
+    maxPresentationSegmentsForVision: 1,
   },
 }
 
