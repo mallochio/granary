@@ -1,4 +1,12 @@
-export type NotesSectionKind = "summary" | "decisions" | "action_items" | "risks" | "social_observations" | "relevant_past_context" | "open_questions"
+export type NotesSectionKind =
+  | "summary"
+  | "decisions"
+  | "action_items"
+  | "risks"
+  | "social_observations"
+  | "presentation"
+  | "relevant_past_context"
+  | "open_questions"
 
 export type NotesVisualAttachment = {
   frameId: string

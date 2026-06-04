@@ -825,13 +825,14 @@ function resolveMeetingMedia(meeting: { media?: MeetingMedia }): MeetingMedia {
   return meeting.media ?? { kind: "video", originalPath: "media/original.mp4" }
 }
 
-type NotesSectionKind = "decision" | "action_item" | "risk" | "open_question" | "summary"
+type NotesSectionKind = "decision" | "action_item" | "risk" | "open_question" | "summary" | "presentation"
 
 function mapSectionKind(kind: string): NotesSectionKind {
   if (kind === "decisions") return "decision"
   if (kind === "action_items") return "action_item"
   if (kind === "risks") return "risk"
   if (kind === "open_questions") return "open_question"
+  if (kind === "presentation") return "presentation"
   return "summary"
 }
 
