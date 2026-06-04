@@ -190,8 +190,10 @@ describe("buildGranaryRuntime CLI", () => {
         interhumanApiKey: undefined,
         openRouterApiKey: undefined,
         openRouterModel: undefined,
+        openRouterVisionModel: "google/gemini-2.5-flash-preview",
         mistralApiKey: undefined,
         mistralTranscriptionModel: undefined,
+        visionProviderId: "demo",
       },
     }])
   })

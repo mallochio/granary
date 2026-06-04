@@ -81,9 +81,11 @@ export const DEFAULT_PRESENTATION_CONFIG: Required<{
   },
 }
 
+export type ResolvedPresentationConfig = typeof DEFAULT_PRESENTATION_CONFIG
+
 export function resolvePresentationConfig(
   partial: GranaryPresentationConfig = {},
-): typeof DEFAULT_PRESENTATION_CONFIG {
+): ResolvedPresentationConfig {
   return {
     mode: partial.mode ?? DEFAULT_PRESENTATION_CONFIG.mode,
     vision: { ...DEFAULT_PRESENTATION_CONFIG.vision, ...partial.vision },

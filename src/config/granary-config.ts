@@ -3,11 +3,11 @@ import { join } from "node:path"
 
 import { DEFAULT_CHAT_SYSTEM_PROMPT } from "../pipeline/build-chat-prompt"
 import { DEFAULT_CLIP_PLANNING_CONFIG } from "../pipeline/clip-planning-config"
-import { DEFAULT_PRESENTATION_CONFIG, type GranaryPresentationConfig } from "./presentation-config"
 import { DEFAULT_OPENROUTER_MODEL } from "../providers/llm/openrouter-llm-provider"
+import { DEFAULT_VOXTRAL_MODEL } from "../providers/transcription/mistral-voxtral-transcription-provider"
+import { DEFAULT_PRESENTATION_CONFIG, type GranaryPresentationConfig } from "./presentation-config"
 
 export type { GranaryPresentationConfig, PresentationAnalysisMode } from "./presentation-config"
-import { DEFAULT_VOXTRAL_MODEL } from "../providers/transcription/mistral-voxtral-transcription-provider"
 
 export type GranaryConfig = {
   storagePath?: string
@@ -33,6 +33,7 @@ export type GranaryConfig = {
   social?: {
     enabled?: boolean
   }
+  presentation?: GranaryPresentationConfig
   daemon?: {
     calendarIcsUrl?: string
     leadMinutes?: number
@@ -52,7 +53,7 @@ export function defaultGranaryConfig(granaryHome: string): Required<GranaryConfi
       maxParallelUploads: 2,
       clipPaddingMs: DEFAULT_CLIP_PLANNING_CONFIG.paddingMs,
       minClipDurationMs: DEFAULT_CLIP_PLANNING_CONFIG.minDurationMs,
-      maxClipDurationMs: DEFAULT_CLIP_PLANNING_CONFIG.maxClipDurationMs,
+      maxClipDurationMs: DEFAULT_CLIP_PLANNING_CONFIG.maxDurationMs,
       cropActiveSpeaker: false,
       tileConfidenceThreshold: 0.65,
       tileSampleFps: 1,
@@ -60,6 +61,7 @@ export function defaultGranaryConfig(granaryHome: string): Required<GranaryConfi
     },
     llm: { provider: "openrouter", model: DEFAULT_OPENROUTER_MODEL, systemPrompt: DEFAULT_CHAT_SYSTEM_PROMPT },
     social: { enabled: true },
+    presentation: DEFAULT_PRESENTATION_CONFIG,
     daemon: {
       calendarIcsUrl: "",
       leadMinutes: 2,
