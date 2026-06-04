@@ -57,6 +57,7 @@ export function defaultGranaryConfig(granaryHome: string): Required<GranaryConfi
     },
     llm: { provider: "openrouter", model: DEFAULT_OPENROUTER_MODEL, systemPrompt: DEFAULT_CHAT_SYSTEM_PROMPT },
     social: { enabled: true },
+    presentation: DEFAULT_PRESENTATION_CONFIG,
     daemon: {
       calendarIcsUrl: "",
       leadMinutes: 2,
