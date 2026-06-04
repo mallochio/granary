@@ -1,13 +1,13 @@
-import { join } from "node:path"
+import { artifactPaths } from "./process-stage-artifacts"
 
 export function presentationSegmentsPath(meetingPath: string): string {
-  return join(meetingPath, "analysis", "presentation.segments.json")
+  return artifactPaths(meetingPath).presentationSegmentsPath
 }
 
 export function presentationDeckPath(meetingPath: string): string {
-  return join(meetingPath, "analysis", "presentation.deck.json")
+  return artifactPaths(meetingPath).presentationDeckPath
 }
 
 export function presentationAnalysisPath(meetingPath: string): string {
-  return join(meetingPath, "analysis", "presentation.analysis.json")
+  return artifactPaths(meetingPath).presentationAnalysisPath
 }

@@ -1,13 +1,15 @@
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 
-import type { MeetingTimeline, VisualFrameTimelineEvent } from "../domain/timeline"
+import type { MeetingTimeline } from "../domain/timeline"
 import type { SpeakerTranscript } from "../domain/transcript"
 import type { VisualFrameRecord, VisualFramesManifest } from "../domain/visual-frame"
 import { formatMmSs } from "../utils/format-mm-ss"
 import { buildExtractJpegFrameAtCommand } from "../utils/ffmpeg"
 import { formatFrameId, frameImageFileName } from "./format-frame-id"
 import { planVisualFrameCandidates } from "./plan-visual-frame-candidates"
+import { manifestToTimelineEvents } from "./visual-frame-timeline"
+import { artifactPaths } from "./process-stage-artifacts"
 import { DEFAULT_VISUAL_FRAMES_CONFIG, type VisualFramesConfig } from "./visual-frames-config"
 
 export type ExtractVisualFramesInput = {
@@ -23,7 +25,7 @@ export type ExtractVisualFramesInput = {
 
 export type ExtractVisualFramesResult = {
   manifest: VisualFramesManifest
-  timelineEvents: VisualFrameTimelineEvent[]
+  timelineEvents: ReturnType<typeof manifestToTimelineEvents>
 }
 
 export function visualFramesDir(meetingPath: string): string {
@@ -31,7 +33,7 @@ export function visualFramesDir(meetingPath: string): string {
 }
 
 export function visualFramesManifestPath(meetingPath: string): string {
-  return join(meetingPath, "analysis", "frames.manifest.json")
+  return artifactPaths(meetingPath).framesManifestPath
 }
 
 export async function extractVisualFrames(input: ExtractVisualFramesInput): Promise<ExtractVisualFramesResult> {
@@ -47,7 +49,6 @@ export async function extractVisualFrames(input: ExtractVisualFramesInput): Prom
   await mkdir(framesDir, { recursive: true })
 
   const frames: VisualFrameRecord[] = []
-  const timelineEvents: VisualFrameTimelineEvent[] = []
 
   for (const candidate of candidates) {
     const frameId = formatFrameId(candidate.startMs)
@@ -73,15 +74,6 @@ export async function extractVisualFrames(input: ExtractVisualFramesInput): Prom
       linkedTranscriptId: candidate.linkedTranscriptId,
     }
     frames.push(record)
-    timelineEvents.push({
-      id: `visual_${frameId}`,
-      type: "visual_frame",
-      startMs: candidate.startMs,
-      frameId,
-      framePath: relativePath,
-      caption,
-      trigger: candidate.trigger,
-    })
   }
 
   const manifest: VisualFramesManifest = {
@@ -90,7 +82,7 @@ export async function extractVisualFrames(input: ExtractVisualFramesInput): Prom
     extractedAt: new Date().toISOString(),
   }
 
-  return { manifest, timelineEvents }
+  return { manifest, timelineEvents: manifestToTimelineEvents(manifest) }
 }
 
 function buildFrameCaption(hint: string | undefined, transcript: SpeakerTranscript, startMs: number): string {

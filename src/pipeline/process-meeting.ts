@@ -29,7 +29,9 @@ import { extractVisualFrames } from "./extract-visual-frames"
 import { buildProductionNotesPrompt } from "./generate-notes"
 import { applyAudioDurationToUntimedTranscript } from "./normalize-untimed-transcript"
 import { formatProcessDryRunReport, planProcessStages } from "./plan-process-stages"
+import { loadVisualFramesManifest } from "./analysis-artifacts"
 import { presentationAnalysisPath } from "./presentation-artifacts"
+import { mergeVisualFramesIntoTimeline } from "./visual-frame-timeline"
 import { processPresentationStages } from "./process-presentation-stages"
 import {
   artifactPaths,
@@ -220,6 +222,7 @@ export async function processMeeting(input: {
 
     await processNotesStage({
       input,
+      meetingPath: input.meetingPath,
       from,
       hasNotes,
       analysisPath,
@@ -591,9 +594,9 @@ async function processVisualFramesStage({
   logStage: (stage: string, status: ProcessingStageStatus, details?: Record<string, unknown>) => Promise<void>
 }): Promise<{ timeline: Awaited<ReturnType<typeof synthesizeTimeline>>; manifest?: VisualFramesManifest }> {
   const hasFramesManifest = await fileExists(paths.framesManifestPath)
-  const presentationMode = input.presentationConfig?.mode ?? "frames_only"
+  const presentationMode = resolvePresentationConfig(input.presentationConfig).mode
   if (!shouldRunVisualFrames(from, hasFramesManifest, isVideo, presentationMode)) {
-    const existing = await loadVisualFramesManifest(paths.framesManifestPath)
+    const existing = await loadVisualFramesManifest(input.meetingPath)
     await logStage("extracting_visual_frames", "completed", { skipped: true, frameCount: existing?.frames.length ?? 0 })
     return { timeline: mergeVisualFramesIntoTimeline(timeline, existing), manifest: existing }
   }
@@ -621,6 +624,7 @@ async function processVisualFramesStage({
 
 async function processNotesStage({
   input,
+  meetingPath,
   from,
   hasNotes,
   analysisPath,
@@ -638,6 +642,7 @@ async function processNotesStage({
     llmProvider: { complete(input: LlmCompletionInput): Promise<LlmCompletionResult> }
     notesSystemPrompt?: string
   }
+  meetingPath: string
   from: ProcessFromStage
   hasNotes: boolean
   analysisPath: string
@@ -666,7 +671,7 @@ async function processNotesStage({
     })
   }
 
-  const manifest = visualFramesManifest ?? (await loadVisualFramesManifest(paths.framesManifestPath))
+  const manifest = visualFramesManifest ?? (await loadVisualFramesManifest(input.meetingPath))
 
   const prompt = buildProductionNotesPrompt({
     meetingId: meetingData.id,
@@ -706,41 +711,6 @@ async function processNotesStage({
   await Bun.write(paths.notesPath, enrichedMarkdown)
   await Bun.write(join(analysisPath, "notes.structured.json"), JSON.stringify({ ...structuredNotes, markdown: enrichedMarkdown }, null, 2))
   await logStage("generating_notes", "completed", { frameCount: manifest?.frames.length ?? 0 })
-}
-
-
-async function loadVisualFramesManifest(path: string): Promise<VisualFramesManifest | undefined> {
-  const file = Bun.file(path)
-  if (!(await file.exists())) return undefined
-  return file.json() as Promise<VisualFramesManifest>
-}
-
-function mergeVisualFramesIntoTimeline(
-  timeline: Awaited<ReturnType<typeof synthesizeTimeline>>,
-  manifest: VisualFramesManifest | undefined,
-  timelineEvents?: import("../domain/timeline").VisualFrameTimelineEvent[],
-): Awaited<ReturnType<typeof synthesizeTimeline>> {
-  const speechEvents = timeline.events.filter((event) => event.type !== "visual_frame")
-  const frameEvents = timelineEvents ?? manifestToTimelineEvents(manifest)
-  if (frameEvents.length === 0) return timeline
-
-  return {
-    ...timeline,
-    events: [...speechEvents, ...frameEvents].sort((a, b) => a.startMs - b.startMs),
-  }
-}
-
-function manifestToTimelineEvents(manifest: VisualFramesManifest | undefined): import("../domain/timeline").VisualFrameTimelineEvent[] {
-  if (!manifest) return []
-  return manifest.frames.map((frame) => ({
-    id: `visual_${frame.id}`,
-    type: "visual_frame" as const,
-    startMs: frame.startMs,
-    frameId: frame.id,
-    framePath: frame.path,
-    caption: frame.caption,
-    trigger: frame.trigger,
-  }))
 }
 
 

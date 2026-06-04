@@ -1,6 +1,5 @@
-import { join } from "node:path"
-
 import { resolvePresentationConfig } from "../config/presentation-config"
+import { loadPresentationAnalysis, loadVisualFramesManifest } from "./analysis-artifacts"
 import type { GranaryPresentationConfig } from "../config/presentation-config"
 import type { PresentationAnalysis } from "../domain/presentation"
 import type { PresentationSegmentsFile } from "../domain/presentation-deck"
@@ -39,7 +38,7 @@ export async function processPresentationStages(input: {
     return loadPresentationAnalysis(input.meetingPath)
   }
 
-  const manifest = input.visualFramesManifest ?? await loadFramesManifest(input.meetingPath)
+  const manifest = input.visualFramesManifest ?? await loadVisualFramesManifest(input.meetingPath)
   if (!manifest || manifest.frames.length === 0) {
     await input.logStage("detecting_presentation", "completed", { skipped: true, reason: "no_frames" })
     return undefined
@@ -129,16 +128,3 @@ export async function processPresentationStages(input: {
   return analysis
 }
 
-async function loadFramesManifest(meetingPath: string): Promise<VisualFramesManifest | undefined> {
-  const path = join(meetingPath, "analysis", "frames.manifest.json")
-  const file = Bun.file(path)
-  if (!(await file.exists())) return undefined
-  return file.json() as Promise<VisualFramesManifest>
-}
-
-async function loadPresentationAnalysis(meetingPath: string): Promise<PresentationAnalysis | undefined> {
-  const path = presentationAnalysisPath(meetingPath)
-  const file = Bun.file(path)
-  if (!(await file.exists())) return undefined
-  return file.json() as Promise<PresentationAnalysis>
-}
