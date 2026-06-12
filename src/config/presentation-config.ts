@@ -36,6 +36,19 @@ export type GranaryPresentationConfig = {
     maxSnippets?: number
     queryFrom?: "meeting_title" | "deck_summary" | "transcript_excerpt"
   }
+  /** Optional vision LLM pass to refine frame timestamps from preview strips. */
+  curator?: {
+    enabled?: boolean
+    previewIntervalMs?: number
+    maxPreviewFrames?: number
+    previewWidthPx?: number
+    maxImagesPerRequest?: number
+    includeHeuristicHints?: boolean
+    /** Override vision model for curation; defaults to presentation.vision.model */
+    model?: string
+    /** Snap curator timestamps to nearest preview frame within this tolerance. */
+    maxPreviewSnapMs?: number
+  }
   /** Caps cost/latency for cloud vision calls. */
   limits?: {
     maxSlidesPerMeeting?: number
@@ -53,6 +66,7 @@ export const DEFAULT_PRESENTATION_CONFIG: Required<{
   detection: Required<NonNullable<GranaryPresentationConfig["detection"]>>
   deck: Required<NonNullable<GranaryPresentationConfig["deck"]>>
   memory: Required<NonNullable<GranaryPresentationConfig["memory"]>>
+  curator: Required<NonNullable<GranaryPresentationConfig["curator"]>>
   limits: Required<NonNullable<GranaryPresentationConfig["limits"]>>
 }> = {
   mode: "frames_only",
@@ -75,6 +89,16 @@ export const DEFAULT_PRESENTATION_CONFIG: Required<{
     enabled: false,
     maxSnippets: 5,
     queryFrom: "meeting_title",
+  },
+  curator: {
+    enabled: false,
+    previewIntervalMs: 45_000,
+    maxPreviewFrames: 120,
+    previewWidthPx: 320,
+    maxImagesPerRequest: 24,
+    includeHeuristicHints: true,
+    model: "",
+    maxPreviewSnapMs: 15_000,
   },
   limits: {
     maxSlidesPerMeeting: 40,
@@ -101,6 +125,7 @@ export function resolvePresentationConfig(
     detection: { ...DEFAULT_PRESENTATION_CONFIG.detection, ...partial.detection },
     deck: { ...DEFAULT_PRESENTATION_CONFIG.deck, ...partial.deck },
     memory,
+    curator: { ...DEFAULT_PRESENTATION_CONFIG.curator, ...partial.curator },
     limits: { ...DEFAULT_PRESENTATION_CONFIG.limits, ...partial.limits },
   }
 }

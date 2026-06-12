@@ -1,9 +1,15 @@
+import type { FrameCuration } from "../../domain/frame-curation"
 import type { PresentationAnalysis } from "../../domain/presentation"
 import type { VisionCompletionInput, VisionLlmProvider } from "../../extension-api/extension-registry"
+import { FRAME_CURATION_SYSTEM_PROMPT } from "../../pipeline/parse-frame-curation"
 
 export function createDemoVisionLlmProvider(): VisionLlmProvider {
   return {
     async completeWithImages(input: VisionCompletionInput) {
+      if (input.system === FRAME_CURATION_SYSTEM_PROMPT) {
+        return { text: JSON.stringify(buildDemoFrameCuration(input), null, 2) }
+      }
+
       const slideCount = input.images.length
       const analysis: PresentationAnalysis = {
         meetingId: "demo",
@@ -28,4 +34,33 @@ export function createDemoVisionLlmProvider(): VisionLlmProvider {
       return { text: JSON.stringify(analysis, null, 2), raw: analysis }
     },
   }
+}
+
+function buildDemoFrameCuration(input: VisionCompletionInput): FrameCuration {
+  const selected = input.images.slice(0, Math.min(3, input.images.length)).map((image, index) => {
+    const idMatch = image.label?.match(/p_\d{2}_\d{2}_\d{3}/)
+    const startMatch = image.label?.match(/@ (\d{2}:\d{2})/)
+    const startMs = startMatch ? parseMmSs(startMatch[1]) : index * 45_000
+
+    return {
+      startMs,
+      source: "curator" as const,
+      previewFrameId: idMatch?.[0],
+      reason: `Demo curated slide change ${index + 1}`,
+    }
+  })
+
+  return {
+    meetingId: "demo",
+    model: "demo",
+    curatedAt: new Date().toISOString(),
+    previewFrameCount: input.images.length,
+    selected,
+    droppedHeuristicCount: 0,
+  }
+}
+
+function parseMmSs(value: string): number {
+  const [minutes, seconds] = value.split(":").map(Number)
+  return (minutes * 60 + seconds) * 1000
 }

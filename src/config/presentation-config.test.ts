@@ -12,6 +12,11 @@ describe("resolvePresentationConfig", () => {
     expect(resolvePresentationConfig({ mode: "deck_with_memory" }).memory.enabled).toBe(true)
   })
 
+  test("defaults curator to disabled", () => {
+    expect(resolvePresentationConfig({}).curator.enabled).toBe(false)
+    expect(resolvePresentationConfig({}).curator.previewIntervalMs).toBe(45_000)
+  })
+
   test("merges deck_with_memory overrides", () => {
     const config = resolvePresentationConfig({
       mode: "deck_with_memory",

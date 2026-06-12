@@ -9,6 +9,7 @@ const EMPHASIS_SIGNALS = new Set(["engagement", "emphasis", "excitement", "confi
 
 const TRIGGER_PRIORITY: Record<VisualFrameTrigger, number> = {
   visual_phrase: 100,
+  curator: 85,
   social_emphasis: 70,
   long_monologue: 50,
   sparse_sample: 10,
@@ -73,10 +74,13 @@ export function planVisualFrameCandidates(input: {
     }
   }
 
-  return selectCandidates(candidates, config)
+  return dedupeVisualFrameCandidates(candidates, config)
 }
 
-function selectCandidates(candidates: VisualFrameCandidate[], config: VisualFramesConfig): VisualFrameCandidate[] {
+export function dedupeVisualFrameCandidates(
+  candidates: VisualFrameCandidate[],
+  config: VisualFramesConfig,
+): VisualFrameCandidate[] {
   const sorted = [...candidates].sort((a, b) => {
     if (b.priority !== a.priority) return b.priority - a.priority
     return a.startMs - b.startMs

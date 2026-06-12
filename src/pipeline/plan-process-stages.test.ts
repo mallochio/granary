@@ -149,6 +149,8 @@ describe("formatProcessDryRunReport", () => {
       social: { wouldRun: true, clipCount: 3, clipCountSource: "transcript" },
       timeline: { wouldRun: true },
       visualFrames: { wouldRun: true },
+      previewFrames: { wouldRun: false },
+      frameCuration: { wouldRun: false },
       presentation: { wouldRun: false },
       presentationVision: { wouldRun: false },
       notes: { wouldRun: true },
