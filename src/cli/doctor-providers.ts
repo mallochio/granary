@@ -6,6 +6,7 @@ export function listRegisteredProviders(registry: ExtensionRegistry): {
   transcription: string[]
   social: string[]
   llm: string[]
+  vision: string[]
   commands: string[]
 } {
   return {
@@ -13,6 +14,7 @@ export function listRegisteredProviders(registry: ExtensionRegistry): {
     transcription: [...registry.transcriptionProviders.keys()],
     social: [...registry.socialAnalysisProviders.keys()],
     llm: [...registry.llmProviders.keys()],
+    vision: [...registry.visionLlmProviders.keys()],
     commands: [...registry.commands.keys()],
   }
 }

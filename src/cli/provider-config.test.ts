@@ -44,6 +44,14 @@ describe("resolveProviderConfig", () => {
     expect(config.openRouterModel).toBe("openai/gpt-4o-mini")
   })
 
+  test("enables vision provider when curator is enabled in frames_only mode", () => {
+    const config = resolveProviderConfig({ OPENROUTER_API_KEY: "or-key" }, {
+      presentation: { mode: "frames_only", curator: { enabled: true }, vision: { provider: "openrouter" } },
+    })
+
+    expect(config.visionProviderId).toBe("openrouter")
+  })
+
   test("env model overrides configured LLM model", () => {
     const config = resolveProviderConfig({ OPENROUTER_MODEL: "anthropic/claude-3.5-sonnet" }, {
       llm: { model: "openai/gpt-4o-mini" },

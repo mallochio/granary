@@ -21,7 +21,11 @@ export function resolveProviderConfig(env: Record<string, string | undefined>, c
   const llmProviderId = env.GRANARY_LLM_PROVIDER ?? config.llm?.provider ?? (openRouterApiKey ? "openrouter" : "demo")
 
   let visionProviderId = "demo"
-  if (presentation.mode === "deck" || presentation.mode === "deck_with_memory") {
+  const needsVision =
+    presentation.mode === "deck"
+    || presentation.mode === "deck_with_memory"
+    || presentation.curator.enabled
+  if (needsVision) {
     const configured = presentation.vision.provider
     if (configured === "openrouter" && openRouterApiKey) {
       visionProviderId = "openrouter"
