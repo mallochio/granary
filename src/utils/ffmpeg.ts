@@ -23,8 +23,10 @@ export function buildExtractJpegFrameAtCommand(input: {
   inputPath: string
   outputPath: string
   timestampMs: number
+  widthPx?: number
+  quality?: number
 }): string[] {
-  return [
+  const args = [
     "ffmpeg",
     "-y",
     "-ss",
@@ -33,10 +35,12 @@ export function buildExtractJpegFrameAtCommand(input: {
     input.inputPath,
     "-frames:v",
     "1",
-    "-q:v",
-    "2",
-    input.outputPath,
   ]
+  if (input.widthPx) {
+    args.push("-vf", `scale=${input.widthPx}:-2`)
+  }
+  args.push("-q:v", String(input.quality ?? 2), input.outputPath)
+  return args
 }
 
 export function buildSpeakerClipCommand(input: {
