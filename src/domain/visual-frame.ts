@@ -1,5 +1,6 @@
 export type VisualFrameTrigger =
   | "visual_phrase"
+  | "curator"
   | "long_monologue"
   | "social_emphasis"
   | "sparse_sample"

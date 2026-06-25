@@ -35,7 +35,9 @@ import {
   artifactPaths,
   fileExists,
   shouldRunExtractAudio,
+  shouldRunFrameCuration,
   shouldRunNotes,
+  shouldRunPreviewFrames,
   shouldRunSocial,
   shouldRunTimeline,
   shouldRunTranscribe,
@@ -186,7 +188,12 @@ export async function processMeeting(input: {
     })
 
     const { timeline: timelineWithFrames, manifest: visualFramesManifest } = await processVisualFramesStage({
-      input: { meetingPath: input.meetingPath, runCommand: input.runCommand, presentationConfig: input.presentationConfig },
+      input: {
+        meetingPath: input.meetingPath,
+        runCommand: input.runCommand,
+        presentationConfig: input.presentationConfig,
+        visionProvider: input.visionProvider,
+      },
       from,
       isVideo,
       originalMediaPath,
@@ -580,11 +587,12 @@ async function processVisualFramesStage({
     meetingPath: string
     runCommand(command: string[]): Promise<void>
     presentationConfig?: GranaryPresentationConfig
+    visionProvider?: VisionLlmProvider
   }
   from: ProcessFromStage
   isVideo: boolean
   originalMediaPath: string
-  meetingData: { id: string }
+  meetingData: { id: string; title: string }
   transcript: SpeakerTranscript
   timeline: Awaited<ReturnType<typeof synthesizeTimeline>>
   durationMs: number | undefined
@@ -593,31 +601,90 @@ async function processVisualFramesStage({
   logStage: (stage: string, status: ProcessingStageStatus, details?: Record<string, unknown>) => Promise<void>
 }): Promise<{ timeline: Awaited<ReturnType<typeof synthesizeTimeline>>; manifest?: VisualFramesManifest }> {
   const hasFramesManifest = await fileExists(paths.framesManifestPath)
-  const presentationMode = resolvePresentationConfig(input.presentationConfig).mode
+  const presentationConfig = resolvePresentationConfig(input.presentationConfig)
+  const presentationMode = presentationConfig.mode
   if (!shouldRunVisualFrames(from, hasFramesManifest, isVideo, presentationMode)) {
     const existing = await loadVisualFramesManifest(input.meetingPath)
     await logStage("extracting_visual_frames", "completed", { skipped: true, frameCount: existing?.frames.length ?? 0 })
     return { timeline: mergeVisualFramesIntoTimeline(timeline, existing), manifest: existing }
   }
 
+  const hasPreviewManifest = await fileExists(paths.previewFramesManifestPath)
+  const hasCuration = await fileExists(paths.frameCurationPath)
+  const curatorEnabled = presentationConfig.curator.enabled
+
+  if (curatorEnabled) {
+    const runPreview = shouldRunPreviewFrames(from, hasPreviewManifest, curatorEnabled, isVideo, presentationMode)
+    const runCuration = shouldRunFrameCuration(
+      from,
+      hasCuration,
+      curatorEnabled,
+      isVideo,
+      Boolean(input.visionProvider),
+      presentationMode,
+    )
+
+    if (runPreview) {
+      setStage("extracting_preview_frames")
+      await logStage("extracting_preview_frames", "started")
+    }
+    if (runCuration) {
+      setStage("curating_visual_frames")
+      await logStage("curating_visual_frames", "started")
+    }
+  }
+
   setStage("extracting_visual_frames")
   await logStage("extracting_visual_frames", "started")
 
-  const { manifest, timelineEvents } = await extractVisualFrames({
+  const { manifest, timelineEvents, curation } = await extractVisualFrames({
     meetingId: meetingData.id,
     meetingPath: input.meetingPath,
+    meetingTitle: meetingData.title,
     videoPath: originalMediaPath,
     transcript,
     timeline,
     durationMs,
     runCommand: input.runCommand,
+    presentationConfig,
+    visionProvider: input.visionProvider,
+    skipPreview: !shouldRunPreviewFrames(from, hasPreviewManifest, curatorEnabled, isVideo, presentationMode),
+    skipCuration: !shouldRunFrameCuration(
+      from,
+      hasCuration,
+      curatorEnabled,
+      isVideo,
+      Boolean(input.visionProvider),
+      presentationMode,
+    ),
   })
+
+  if (curatorEnabled) {
+    if (shouldRunPreviewFrames(from, hasPreviewManifest, curatorEnabled, isVideo, presentationMode)) {
+      await logStage("extracting_preview_frames", "completed", {
+        previewFrameCount: (await Bun.file(paths.previewFramesManifestPath).json() as { frames: unknown[] }).frames.length,
+      })
+    } else if (hasPreviewManifest) {
+      await logStage("extracting_preview_frames", "completed", { skipped: true })
+    }
+
+    if (curation) {
+      await logStage("curating_visual_frames", "completed", { selectedCount: curation.selected.length })
+    } else if (curatorEnabled && !input.visionProvider) {
+      await logStage("curating_visual_frames", "completed", { skipped: true, reason: "no_vision_provider" })
+    } else if (hasCuration) {
+      await logStage("curating_visual_frames", "completed", { skipped: true })
+    }
+  }
 
   await Bun.write(paths.framesManifestPath, JSON.stringify(manifest, null, 2))
 
   const timelineWithFrames = mergeVisualFramesIntoTimeline(timeline, manifest, timelineEvents)
   await Bun.write(paths.timelinePath, JSON.stringify(timelineWithFrames, null, 2))
-  await logStage("extracting_visual_frames", "completed", { frameCount: manifest.frames.length })
+  await logStage("extracting_visual_frames", "completed", {
+    frameCount: manifest.frames.length,
+    curated: Boolean(curation),
+  })
   return { timeline: timelineWithFrames, manifest }
 }
 
@@ -840,6 +907,8 @@ async function runProcessDryRun(input: {
   const hasNotes = await fileExists(paths.notesPath)
   const hasTimeline = await fileExists(paths.timelinePath)
   const hasFramesManifest = await fileExists(paths.framesManifestPath)
+  const hasPreviewFramesManifest = await fileExists(paths.previewFramesManifestPath)
+  const hasFrameCuration = await fileExists(paths.frameCurationPath)
   const hasPresentationSegments = await fileExists(paths.presentationSegmentsPath)
   const hasPresentationDeck = await fileExists(paths.presentationDeckPath)
   const hasPresentationAnalysis = await fileExists(paths.presentationAnalysisPath)
@@ -864,10 +933,13 @@ async function runProcessDryRun(input: {
       hasNotes,
       hasTimeline,
       hasFramesManifest,
+      hasPreviewFramesManifest,
+      hasFrameCuration,
       hasPresentationSegments,
       hasPresentationDeck,
       hasPresentationAnalysis,
       presentationMode,
+      presentationConfig: input.presentationConfig,
       transcript,
       durationMs: durationMs || undefined,
       hasMemoryStore: Boolean(input.memoryStore),

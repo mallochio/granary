@@ -1,14 +1,17 @@
 import type { ProcessFromStage } from "../cli/parse-process-args"
-import type { PresentationAnalysisMode } from "../config/presentation-config"
+import { resolvePresentationConfig } from "../config/presentation-config"
+import type { GranaryPresentationConfig, PresentationAnalysisMode } from "../config/presentation-config"
 import type { SpeakerTranscript } from "../domain/transcript"
 import { type ClipPlanningConfig, DEFAULT_CLIP_PLANNING_CONFIG } from "./clip-planning-config"
 import {
   shouldRunExtractAudio,
+  shouldRunFrameCuration,
   shouldRunNotes,
   shouldRunPresentationAnalysis,
   shouldRunPresentationDeck,
   shouldRunPresentationDetect,
   shouldRunPresentationVision,
+  shouldRunPreviewFrames,
   shouldRunSocial,
   shouldRunTimeline,
   shouldRunTranscribe,
@@ -23,6 +26,9 @@ export type ProcessStageArtifacts = {
   hasNotes: boolean
   hasTimeline: boolean
   hasFramesManifest: boolean
+  hasPreviewFramesManifest?: boolean
+  hasFrameCuration?: boolean
+  presentationConfig?: GranaryPresentationConfig
   hasPresentationSegments: boolean
   hasPresentationDeck: boolean
   hasPresentationAnalysis: boolean
@@ -40,6 +46,8 @@ export type ProcessStagePlan = {
   social: { wouldRun: boolean; clipCount: number; clipCountSource: "transcript" | "estimate" }
   timeline: { wouldRun: boolean }
   visualFrames: { wouldRun: boolean }
+  previewFrames: { wouldRun: boolean }
+  frameCuration: { wouldRun: boolean }
   presentation: { wouldRun: boolean }
   presentationVision: { wouldRun: boolean }
   notes: { wouldRun: boolean }
@@ -65,6 +73,8 @@ export function planProcessStages(
   const socialEnabled = hasArtifacts.socialEnabled ?? true
   const wouldRunSocial = shouldRunSocial(from, hasArtifacts.isVideo, socialEnabled)
   const mode = hasArtifacts.presentationMode
+  const presentationConfig = resolvePresentationConfig(hasArtifacts.presentationConfig)
+  const curatorEnabled = presentationConfig.curator.enabled
 
   let clipCount = 0
   let clipCountSource: ProcessStagePlan["social"]["clipCountSource"] = "estimate"
@@ -93,6 +103,25 @@ export function planProcessStages(
     visualFrames: {
       wouldRun: shouldRunVisualFrames(from, hasArtifacts.hasFramesManifest, hasArtifacts.isVideo, mode),
     },
+    previewFrames: {
+      wouldRun: shouldRunPreviewFrames(
+        from,
+        Boolean(hasArtifacts.hasPreviewFramesManifest),
+        curatorEnabled,
+        hasArtifacts.isVideo,
+        mode,
+      ),
+    },
+    frameCuration: {
+      wouldRun: shouldRunFrameCuration(
+        from,
+        Boolean(hasArtifacts.hasFrameCuration),
+        curatorEnabled,
+        hasArtifacts.isVideo,
+        Boolean(hasArtifacts.hasVisionProvider),
+        mode,
+      ),
+    },
     presentation: { wouldRun: wouldRunPresentation },
     presentationVision: {
       wouldRun: shouldRunPresentationVision(
@@ -119,6 +148,8 @@ export function formatProcessDryRunReport(meetingId: string, plan: ProcessStageP
     `  social: ${plan.social.wouldRun ? socialDetail : "skip"}`,
     `  timeline: ${plan.timeline.wouldRun ? "run" : "skip"}`,
     `  visual_frames: ${plan.visualFrames.wouldRun ? "run" : "skip"}`,
+    `  preview_frames: ${plan.previewFrames.wouldRun ? "run" : "skip"}`,
+    `  frame_curation: ${plan.frameCuration.wouldRun ? "run" : "skip"}`,
     `  presentation: ${plan.presentation.wouldRun ? "run" : "skip"}`,
     `  presentation_vision: ${plan.presentationVision.wouldRun ? "run" : "skip"}`,
     `  notes: ${plan.notes.wouldRun ? "run" : "skip"}`,

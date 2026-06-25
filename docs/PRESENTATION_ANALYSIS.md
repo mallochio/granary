@@ -256,10 +256,43 @@ Text notes already use memory in `generate-notes`; this is **additional** contex
 
 ---
 
+## Phase 7 — Frame curation (shipped)
+
+Optional vision pass refines **when** to screenshot before final JPEG extraction.
+
+| Step | Artifact |
+|------|----------|
+| Coarse preview strip (local ffmpeg) | `analysis/frames/preview/*.jpg`, `frames.preview.manifest.json` |
+| Vision curator (batched) | `frames.curation.json` |
+| Merge with heuristics + extract | `frames.manifest.json` (triggers include `curator`) |
+
+Config (`presentation.curator`):
+
+```json
+{
+  "presentation": {
+    "mode": "frames_only",
+    "curator": {
+      "enabled": true,
+      "previewIntervalMs": 45000,
+      "maxPreviewFrames": 120,
+      "maxImagesPerRequest": 24
+    },
+    "vision": { "provider": "openrouter" }
+  }
+}
+```
+
+Eval: `bun scripts/eval-frame-curation.ts <meeting-path> <gold.json>`.
+
+---
+
 ## Pipeline stage order (final)
 
 | Stage | When |
 |-------|------|
+| `extracting_preview_frames` | `curator.enabled` + video |
+| `curating_visual_frames` | `curator.enabled` + vision provider |
 | `extracting_visual_frames` | video + mode ≠ `off` |
 | `detecting_presentation` | mode ≥ `deck` |
 | `building_presentation_deck` | mode ≥ `deck` |
