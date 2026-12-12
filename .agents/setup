@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Prepares a fresh orb for Granary: system tools for media tests, Bun, and dependencies.
+# Idempotent: a warm run (restored snapshot) skips every step it can confirm is done.
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$repo_root"
+
+started="$(date +%s)"
+step() { printf '[setup +%ss] %s\n' "$(( $(date +%s) - started ))" "$*"; }
+
+sudo_cmd=""
+if [ "$(id -u)" -ne 0 ]; then sudo_cmd="sudo"; fi
+
+# 1. System packages: ffmpeg/ffprobe for the media tests, unzip for the Bun installer.
+apt_pkgs=()
+command -v ffmpeg >/dev/null 2>&1 || apt_pkgs+=(ffmpeg)
+command -v unzip >/dev/null 2>&1 || apt_pkgs+=(unzip)
+if [ "${#apt_pkgs[@]}" -gt 0 ]; then
+  step "apt-get install ${apt_pkgs[*]}"
+  $sudo_cmd apt-get update -qq
+  $sudo_cmd env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${apt_pkgs[@]}"
+else
+  step "ffmpeg and unzip present"
+fi
+
+# 2. Bun, installed to ~/.local/bin (already on PATH in orb shells). CI uses latest Bun too.
+export BUN_INSTALL="$HOME/.local"
+export PATH="$BUN_INSTALL/bin:$PATH"
+if ! command -v bun >/dev/null 2>&1; then
+  step "installing bun"
+  curl --compressed -fsSL https://bun.sh/install | bash
+fi
+step "bun $(bun --version)"
+
+# 3. Dependencies from the lockfile. A warm run reuses Bun's cache and node_modules.
+step "bun install --frozen-lockfile"
+bun install --frozen-lockfile
+step "setup complete"
