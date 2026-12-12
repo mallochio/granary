@@ -230,6 +230,7 @@ $RECYCLE.BIN/
 
 ### Granary (project) ###
 .granary/
+.amp/portals/*
 legacy/
 *.bun-build
 .junie/
