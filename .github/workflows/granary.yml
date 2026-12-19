@@ -1,0 +1,81 @@
+# Granary's only workflow. Blurt's own workflows were removed on import: they
+# release and publish as AssemblyAI, need runners and secrets this repository
+# doesn't have, and their issue bots would act on this repository's issues.
+# When merging upstream (`git merge blurt/main`), keep them deleted.
+#
+# Builds and tests on GitHub's macOS runner, then uploads the unsigned
+# (ad-hoc signed) app for manual testing. It never signs, notarizes, releases
+# or calls a paid API: every test runs against doubles.
+name: Granary
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: granary-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Show the toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Run the engine, Blurt and Granary provider tests
+        run: swift test -Xswiftc -warnings-as-errors
+
+      - name: Install pinned XcodeGen
+        run: scripts/ci-xcodegen.sh
+
+      - name: Generate the Xcode project
+        run: |
+          (cd App/Blurt && xcodegen generate --quiet)
+          scripts/check-package-pins.sh --seed Blurt
+
+      - name: Build Granary.app (Release, ad-hoc signed)
+        working-directory: App/Blurt
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Blurt.xcodeproj \
+            -scheme Blurt \
+            -configuration Release \
+            -destination 'generic/platform=macOS' \
+            -derivedDataPath "$RUNNER_TEMP/derived" \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=YES \
+            build
+
+      - name: Check and package the app
+        run: |
+          app="$RUNNER_TEMP/derived/Build/Products/Release/Blurt.app"
+          plist="$app/Contents/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")" = io.github.mallochio.granary
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$plist")" = Granary
+          test -z "$(/usr/libexec/PlistBuddy -c 'Print :SUFeedURL' "$plist" 2>/dev/null)"
+          codesign --verify --deep --strict "$app"
+          lipo -archs "$app/Contents/MacOS/Blurt"
+          mkdir -p "$RUNNER_TEMP/out"
+          ditto "$app" "$RUNNER_TEMP/out/Granary.app"
+          (cd "$RUNNER_TEMP/out" && ditto -c -k --keepParent Granary.app Granary.zip)
+
+      - name: Upload Granary.app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Granary-${{ github.sha }}
+          path: ${{ runner.temp }}/out/Granary.zip
+          retention-days: 30
