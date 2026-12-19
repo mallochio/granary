@@ -14,6 +14,17 @@ After you stop recording, Granary **queues processing in the background** (one m
 
 `dictation/` holds Granary's menu-bar app, built on AssemblyAI's [Blurt](https://github.com/AssemblyAI/blurt) (MIT) and imported with `git subtree` (`git subtree pull --prefix=dictation blurt main` brings in upstream changes). Hold the dictation key, speak, and the cleaned-up text is pasted. Dictation runs on any OpenAI-compatible transcription endpoint, Mistral `voxtral-mini-transcribe-3` by default, and the cleanup prompt is editable in Settings › Styles › Dictation service. AssemblyAI stays selectable. The `Dictation app` workflow builds an ad-hoc signed `Granary.app` on every push; download it from the run's artifacts.
 
+## Running the app (untested on a real Mac)
+
+Nothing in `dictation/` has run on a real Mac yet: CI compiles it, runs its unit tests against fake services, and builds the app, but no person has dictated with it. The app is ad-hoc signed and not notarized.
+
+1. Open the latest green **Dictation app** run under Actions, download the `Granary-<commit>` artifact and unzip it. Or build it yourself on macOS 26 with Xcode 26: `cd dictation && scripts/ci-xcodegen.sh && (cd App/Blurt && xcodegen generate) && open App/Blurt/Blurt.xcodeproj`, then run the Blurt scheme.
+2. Run `xattr -dr com.apple.quarantine Granary.app`, move it to /Applications and open it.
+3. Grant **Microphone** and **Accessibility** when asked (Accessibility pastes the text). Because the signature is ad-hoc, every new build needs Accessibility granted again: remove the old Granary entry in System Settings › Privacy & Security › Accessibility first.
+4. In setup, paste a Mistral API key under Transcription service. Settings › Styles › Dictation service holds the endpoint, the models and the cleanup prompt.
+
+Known to be untested: dictation against the live Mistral API, `context_bias` taking effect, the cleanup prompt editor, switching to AssemblyAI, and everything that touches the Keychain.
+
 ## Why Granary (supercharged Granola)
 
 [Granola](https://www.granola.ai/)-style notes are the baseline: calendar-aware capture, diarized transcript, and structured meeting summaries. Granary adds a local-first pipeline that stays on your machine:
