@@ -1,5 +1,5 @@
 public import AssemblyAI
-public import BlurtEngine
+import BlurtEngine
 public import Foundation
 
 /// Meeting notes from the cleanup endpoint's `chat/completions`, with the notes
