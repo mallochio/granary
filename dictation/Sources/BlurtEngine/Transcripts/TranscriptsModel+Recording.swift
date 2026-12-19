@@ -302,4 +302,35 @@
       if dropUnsent { recording.pump.cancel() }
     }
   }
+
+  @MainActor
+  extension TranscriptsModel.Recording {
+    /// Stops only the recording this watch belongs to. A stop is treated
+    /// like pressing Stop, so the same meeting isn't automatically restarted.
+    func watchForQuiet(in model: TranscriptsModel) {
+      Task { [weak model, realtime] in
+        while true {
+          try? await Task.sleep(for: RecordingQuietStop.checkInterval)
+          guard let model, model.isRecording, model.recording?.realtime === realtime else {
+            return
+          }
+          if Self.stopIfQuietOrTooLong(in: model, now: .now) {
+            return
+          }
+        }
+      }
+    }
+
+    /// The watch supplies the clock instant; tests can advance it directly.
+    static func stopIfQuietOrTooLong(in model: TranscriptsModel, now: ContinuousClock.Instant) -> Bool {
+      guard model.isRecording, !model.isPaused, let recording = model.recording,
+        let reason = recording.quietStop.reason(now: now, maximumLength: model.maximumRecordingLength)
+      else {
+        return false
+      }
+      model.automaticStop = reason
+      model.stopRecording()
+      return true
+    }
+  }
 #endif
