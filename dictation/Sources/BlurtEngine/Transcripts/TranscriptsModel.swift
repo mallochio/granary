@@ -56,6 +56,11 @@
     public var saveFailed: Bool { writer.saveFailed }
     /// The last recording lost audio on disk. Dismissing the warning clears this.
     public var incompleteRecording = false
+    /// Granary: why the last recording ended on its own, quiet or too long,
+    /// until the user dismisses the notice.
+    public var automaticStop: RecordingStopReason?
+    /// Granary: the longest a recording runs before it stops on its own.
+    public var maximumRecordingLength: Duration = .seconds(3 * 60 * 60)
     /// The facet on show. Always `.full` when a transcript opens.
     public internal(set) var selection = TranscriptFacet.full
     /// Every facet in hand for the open transcript; `.full` is the transcript.

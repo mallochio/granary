@@ -45,8 +45,11 @@
       // One ordered feed from the recorder's queue to the socket: the recorder
       // yields each slice as it is mixed, and a single task sends them in turn.
       let (audio, feed) = AsyncStream.makeStream(of: Data.self)
-      let pump = Task {
-        for await slice in audio { await realtime.send(slice) }
+      let pump = Task { [weak self] in
+        for await slice in audio {
+          self?.heardAudio(slice, at: .now)
+          await realtime.send(slice)
+        }
       }
       do {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -70,8 +73,7 @@
         turns: applyTurns(from: realtime),
         quietStop: RecordingQuietStop(now: .now)
       )
-      // Granary: a session that streams no words can't tell quiet from talk.
-      if realtime.hearsWords { watchForQuiet(url) }
+      watchForQuiet(url)
       if byUser { noteUserStartedRecording() }
     }
 
@@ -104,6 +106,9 @@
     /// doesn't count. Stops as the user would: an auto-recorded meeting that's
     /// somehow still on isn't recorded again until it ends. The watch ends by
     /// itself once that recording does, however it ended.
+    ///
+    /// Granary: also ends it once it has captured `maximumRecordingLength`,
+    /// and says why it ended (`automaticStop`).
     private func watchForQuiet(_ url: URL) {
       Task { [weak self] in
         while true {
@@ -111,12 +116,36 @@
           guard let self, isRecording, let recording, recording.url == url else {
             return
           }
-          if !isPaused, recording.quietStop.isOver(now: .now) {
-            stopRecording()
+          if stopIfQuietOrTooLong(now: .now) {
             return
           }
         }
       }
+    }
+
+    /// Granary: stops the recording, as Stop does, when it has been quiet for
+    /// `RecordingQuietStop.after` or has reached `maximumRecordingLength`, and
+    /// records why. True when it stopped. The watch calls it every few
+    /// seconds; tests call it with their own instants.
+    @discardableResult
+    func stopIfQuietOrTooLong(now: ContinuousClock.Instant) -> Bool {
+      guard isRecording, !isPaused, let recording,
+        let reason = recording.quietStop.reason(now: now, maximumLength: maximumRecordingLength)
+      else {
+        return false
+      }
+      automaticStop = reason
+      stopRecording()
+      return true
+    }
+
+    /// Granary: a slice of the recording's audio. A session that streams no
+    /// words can't say when something was said, so the audio's level does.
+    func heardAudio(_ slice: Data, at now: ContinuousClock.Instant) {
+      guard let recording, !recording.realtime.hearsWords, RecordingQuietStop.isSpeech(slice) else {
+        return
+      }
+      self.recording?.quietStop.heard(at: now)
     }
 
     /// Pauses or resumes the recording. Paused, nothing is captured, written
@@ -131,9 +160,11 @@
       if let pausedAt {
         do {
           try recorder.resume()
-          clockStart += Date.now.timeIntervalSince(pausedAt)
+          let pause = Date.now.timeIntervalSince(pausedAt)
+          clockStart += pause
           self.pausedAt = nil
           recording?.quietStop.heard(at: .now)
+          recording?.quietStop.resumed(after: .seconds(pause))
         } catch {
           liveTranscriptionFailed(error)
         }
