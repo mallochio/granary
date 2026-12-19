@@ -208,6 +208,7 @@ targets:
           - CFBundleURLName: io.github.mallochio.granary.mac
             CFBundleURLSchemes: [blurt]
         NSMicrophoneUsageDescription: Granary sends your voice to the transcription service you set in Settings to transcribe dictations and recordings.
+        NSCalendarsFullAccessUsageDescription: Granary reads the title and attendees of the meeting you are recording, so their names are spelled right in the transcript.
         # The main window's Record button: system audio beside the microphone.
         NSAudioCaptureUsageDescription: Granary sends audio from your Mac and microphone to the transcription service you set in Settings to transcribe meetings and calls.
         # Required to send Apple Events at all: without this key macOS terminates
@@ -241,6 +242,8 @@ targets:
         com.apple.security.app-sandbox: false
         com.apple.security.device.audio-input: true
         com.apple.security.network.client: true
+        # Granary: the recorded meeting's attendees, as transcription vocabulary.
+        com.apple.security.personal-information.calendars: true
         # The hardened runtime blocks outgoing Apple Events unless the app carries
         # this exception. Blurt is notarized WITH the hardened runtime (see
         # release-build.sh), so the entitlement — not just the usage string — is

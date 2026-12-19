@@ -115,7 +115,7 @@ final class AppCoordinator {
     self.transcriptStream = stream
 
     self.mic = resolvedComponents.mic
-    self.transcripts = transcripts ?? .production()
+    self.transcripts = transcripts ?? .production(provider: provider)
     self.transcripts.setAutoRecordMeetings(SettingSwitch(.meetingAutoRecord).isEnabled)
     self.session = DictationSession(
       mic: resolvedComponents.mic,

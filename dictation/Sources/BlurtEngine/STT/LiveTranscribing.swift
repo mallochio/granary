@@ -17,4 +17,12 @@ public protocol LiveTranscribing: AnyObject, Sendable {
   func finish() async
   /// Closes at once, dropping anything not yet sent.
   func cancel() async
+  /// Granary: whether `turns` carries the words as they're spoken. A session
+  /// that doesn't (`SilentLiveTranscription`) never hears one, so quiet can't
+  /// end its recording (`RecordingQuietStop`).
+  var hearsWords: Bool { get }
+}
+
+extension LiveTranscribing {
+  public var hearsWords: Bool { true }
 }
