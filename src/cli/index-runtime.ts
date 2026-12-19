@@ -6,8 +6,6 @@ export type CliHandlers = Partial<Record<Exclude<CliHandlerKey, "process">, CliH
 export function buildCliRuntime(input: {
   granaryHome: string
   runCli(args: string[], options: { granaryHome: string }): Promise<{ exitCode: number }>
-  openText?: CliHandler
-  openTui?: CliHandler
   help?: CliHandler
   handlers?: CliHandlers
 }) {
@@ -19,11 +17,6 @@ export function buildCliRuntime(input: {
 
       const route = resolveCliRoute(args)
       if (route.kind === "unknown") return { exitCode: 1 }
-
-      if (route.kind === "open") {
-        if (route.mode === "tui") return input.openTui ? input.openTui(route.args) : { exitCode: 1 }
-        return input.openText ? input.openText(route.args) : { exitCode: 1 }
-      }
 
       if (route.key === "process") {
         return input.runCli(route.args, { granaryHome: input.granaryHome })

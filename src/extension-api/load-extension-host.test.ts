@@ -6,21 +6,12 @@ import { join } from "node:path"
 import { loadExtensionHost } from "./load-extension-host"
 
 describe("loadExtensionHost", () => {
-  test("registers non-stub interhuman provider when key is set", async () => {
+  test("registers built-in providers for the configured keys", async () => {
     const granaryHome = await mkdtemp(join(tmpdir(), "granary-load-host-"))
     await writeFile(join(granaryHome, "config.json"), "{}\n")
-    const host = await loadExtensionHost({
-      GRANARY_SOCIAL_PROVIDER: "interhuman",
-      INTERHUMAN_API_KEY: "test-key",
-    }, granaryHome)
-    const provider = host.registry.socialAnalysisProviders.get("interhuman")
-    expect(provider).toBeDefined()
+    const host = await loadExtensionHost({ OPENROUTER_API_KEY: "test-key" }, granaryHome)
 
-    try {
-      await provider?.analyzeClip(join(granaryHome, "missing.mp4"))
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      expect(message.includes("INTERHUMAN_API_KEY is not set")).toBe(false)
-    }
+    expect([...host.registry.llmProviders.keys()].sort()).toEqual(["demo", "openrouter"])
+    expect([...host.registry.transcriptionProviders.keys()].sort()).toEqual(["demo", "mistral"])
   })
 })

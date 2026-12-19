@@ -13,7 +13,7 @@ function event(id: string, startMs: number, endMs: number) {
 
 describe("resolveTickAction", () => {
   const now = new Date("2026-05-24T10:00:00Z")
-  const config = { daemon: { autoRecord: "on" as const, leadMinutes: 2, captureVideo: false } }
+  const config = { daemon: { autoRecord: "on" as const, leadMinutes: 2 } }
 
   test("returns none when autoRecord is off", () => {
     const action = resolveTickAction({
@@ -78,7 +78,7 @@ describe("resolveTickAction", () => {
       capture: null,
       config,
     })
-    expect(action).toEqual({ type: "start_capture", event: calendarEvent, includeVideo: false })
+    expect(action).toEqual({ type: "start_capture", event: calendarEvent })
   })
 
   test("does not auto-start when autoRecord is prompt", () => {

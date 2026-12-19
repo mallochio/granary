@@ -19,7 +19,6 @@ describe("processMeeting status", () => {
       meetingPath,
       runCommand: async () => {},
       transcriptionProvider: { async transcribe() { return { speakers: [], segments: [] } } },
-      socialAnalysisProvider: { async analyzeClip() { return { signals: [] } } },
       llmProvider: { async complete() { return { text: "Notes" } } },
     })
 

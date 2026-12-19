@@ -1,7 +1,6 @@
 import { copyFile, mkdir, readdir } from "node:fs/promises"
 import { basename, join } from "node:path"
 
-import type { NormalizedSocialSignal } from "../domain/social-signal"
 import type { MeetingTimeline } from "../domain/timeline"
 import type { FfprobeRunner } from "../utils/ffprobe-runner"
 import { type MeetingMedia, inferMeetingMedia } from "./meeting-media"
@@ -18,13 +17,11 @@ export type MeetingIndex = {
   media: MeetingMedia
   calendarEventId?: string
   durationMs?: number
-  socialAnalysisPartial?: boolean
   lastError?: { message: string; stage: string }
 }
 
 export type MeetingArtifacts = {
   timeline: MeetingTimeline
-  social: { signals: NormalizedSocialSignal[] }
   notes: string
 }
 
@@ -81,7 +78,6 @@ export class FileMeetingStore {
     const analysisPath = join(this.rootPath, id, "analysis")
     return {
       timeline: (await Bun.file(join(analysisPath, "timeline.json")).json()) as MeetingArtifacts["timeline"],
-      social: (await Bun.file(join(analysisPath, "social.normalized.json")).json()) as MeetingArtifacts["social"],
       notes: await Bun.file(join(analysisPath, "notes.md")).text(),
     }
   }

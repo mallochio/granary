@@ -1,6 +1,6 @@
 import type { LlmProvider } from "../../extension-api/extension-registry"
 
-/** OpenRouter model id for DeepSeek V4 Flash (notes, chat). See https://openrouter.ai/deepseek/deepseek-v4-flash */
+/** OpenRouter model id for DeepSeek V4 Flash (notes). See https://openrouter.ai/deepseek/deepseek-v4-flash */
 export const DEFAULT_OPENROUTER_MODEL = "deepseek/deepseek-v4-flash"
 
 export function createOpenRouterLlmProvider(input: {

@@ -1,13 +1,8 @@
 import { homedir } from "node:os"
 import { join } from "node:path"
 
-import { DEFAULT_CHAT_SYSTEM_PROMPT } from "../pipeline/build-chat-prompt"
-import { DEFAULT_CLIP_PLANNING_CONFIG } from "../pipeline/clip-planning-config"
 import { DEFAULT_OPENROUTER_MODEL } from "../providers/llm/openrouter-llm-provider"
 import { DEFAULT_VOXTRAL_MODEL } from "../providers/transcription/mistral-voxtral-transcription-provider"
-import { DEFAULT_PRESENTATION_CONFIG, type GranaryPresentationConfig } from "./presentation-config"
-
-export type { GranaryPresentationConfig, PresentationAnalysisMode } from "./presentation-config"
 
 export type GranaryConfig = {
   storagePath?: string
@@ -15,31 +10,16 @@ export type GranaryConfig = {
     provider?: string
     model?: string
   }
-  interhuman?: {
-    maxParallelUploads?: number
-    clipPaddingMs?: number
-    minClipDurationMs?: number
-    maxClipDurationMs?: number
-    cropActiveSpeaker?: boolean
-    tileConfidenceThreshold?: number
-    tileSampleFps?: number
-    cropPaddingPx?: number
-  }
   llm?: {
     provider?: string
     model?: string
     systemPrompt?: string
   }
-  social?: {
-    enabled?: boolean
-  }
-  presentation?: GranaryPresentationConfig
   daemon?: {
     calendarIcsUrl?: string
     leadMinutes?: number
     autoRecord?: "off" | "prompt" | "on"
     autoProcess?: boolean
-    captureVideo?: boolean
     pollIntervalMs?: number
     agendaHorizonHours?: number
   }
@@ -49,25 +29,12 @@ export function defaultGranaryConfig(granaryHome: string): Required<GranaryConfi
   return {
     storagePath: join(granaryHome, "meetings"),
     transcription: { provider: "mistral", model: DEFAULT_VOXTRAL_MODEL },
-    interhuman: {
-      maxParallelUploads: 2,
-      clipPaddingMs: DEFAULT_CLIP_PLANNING_CONFIG.paddingMs,
-      minClipDurationMs: DEFAULT_CLIP_PLANNING_CONFIG.minDurationMs,
-      maxClipDurationMs: DEFAULT_CLIP_PLANNING_CONFIG.maxDurationMs,
-      cropActiveSpeaker: false,
-      tileConfidenceThreshold: 0.65,
-      tileSampleFps: 1,
-      cropPaddingPx: 8,
-    },
-    llm: { provider: "openrouter", model: DEFAULT_OPENROUTER_MODEL, systemPrompt: DEFAULT_CHAT_SYSTEM_PROMPT },
-    social: { enabled: true },
-    presentation: DEFAULT_PRESENTATION_CONFIG,
+    llm: { provider: "openrouter", model: DEFAULT_OPENROUTER_MODEL },
     daemon: {
       calendarIcsUrl: "",
       leadMinutes: 2,
       autoRecord: "prompt" as const,
       autoProcess: true,
-      captureVideo: false,
       pollIntervalMs: 60_000,
       agendaHorizonHours: 24,
     },

@@ -1,0 +1,99 @@
+import Foundation
+import Testing
+
+@testable import BlurtEngine
+
+@Suite("RecentDictations")
+struct RecentDictationsTests {
+  private let epoch = Date(timeIntervalSinceReferenceDate: 0)
+
+  @Test("records newest-first")
+  func newestFirst() {
+    var recent = RecentDictations()
+    recent.record("one", at: epoch)
+    recent.record("two", at: epoch.addingTimeInterval(1))
+    #expect(recent.entries.map(\.text) == ["two", "one"])
+  }
+
+  @Test("caps at capacity, dropping the oldest")
+  func capsAtCapacity() {
+    // One over the cap, so the oldest falls off and the count lands exactly on it.
+    var recent = RecentDictations()
+    let texts = (1...(RecentDictations.capacity + 1)).map { "u\($0)" }
+    for (offset, text) in texts.enumerated() {
+      recent.record(text, at: epoch.addingTimeInterval(Double(offset)))
+    }
+    #expect(recent.entries.count == RecentDictations.capacity)
+    #expect(recent.entries.first?.text == texts.last)  // newest kept
+    #expect(recent.entries.last?.text == "u2")  // "u1" was the oldest
+  }
+
+  @Test("shows only displayCapacity rows out of a much deeper history")
+  func displaysOnlyTheNewestFew() {
+    var recent = RecentDictations()
+    for (offset, text) in ["a", "b", "c", "d", "e", "f"].enumerated() {
+      recent.record(text, at: epoch.addingTimeInterval(Double(offset)))
+    }
+    #expect(RecentDictations.displayCapacity < RecentDictations.capacity)
+    #expect(recent.entries.count == 6)
+    #expect(recent.displayed.map(\.text) == ["f", "e", "d", "c", "b"])
+  }
+
+  @Test("projects the history oldest-first for the request's context turns")
+  func spokenOldestFirst() {
+    // `entries` is newest-first for the UI; `stt_prompt` wants the
+    // opposite. Reversing at this boundary is what keeps one storage order.
+    var recent = RecentDictations()
+    for (offset, text) in ["a", "b", "c"].enumerated() {
+      recent.record(text, at: epoch.addingTimeInterval(Double(offset)))
+    }
+    #expect(recent.spokenOldestFirst == ["a", "b", "c"])
+  }
+
+  @Test("an unreplayable entry is listed but never projected into the request")
+  func unreplayableEntriesStayLocal() {
+    // A dictation into a field whose security couldn't be checked: the Recent
+    // list and saved history keep it, `stt_prompt` never sees it.
+    var recent = RecentDictations()
+    recent.record("a", at: epoch)
+    recent.record("maybe a password", at: epoch.addingTimeInterval(1), replayable: false)
+    recent.record("c", at: epoch.addingTimeInterval(2))
+    #expect(recent.entries.map(\.text) == ["c", "maybe a password", "a"])
+    #expect(recent.spokenOldestFirst == ["a", "c"])
+  }
+
+  @Test("entries keep a stable, unique id as newer ones push in")
+  func stableUniqueIDs() {
+    var recent = RecentDictations()
+    recent.record("first", at: epoch)
+    let firstID = recent.entries[0].id
+    recent.record("second", at: epoch.addingTimeInterval(1))
+
+    // The original entry kept the id it was assigned...
+    #expect(recent.entries.first { $0.text == "first" }?.id == firstID)
+    // ...the newer one got a different id...
+    #expect(recent.entries[0].id != firstID)
+    // ...and all ids are distinct.
+    #expect(Set(recent.entries.map(\.id)).count == recent.entries.count)
+  }
+
+  @Test("preserves the timestamp it was recorded with")
+  func preservesTimestamp() {
+    var recent = RecentDictations()
+    let when = Date(timeIntervalSinceReferenceDate: 12_345)
+    recent.record("hi", at: when)
+    #expect(recent.entries[0].timestamp == when)
+  }
+
+  @Test("preserves the style it was recorded with, including none")
+  func preservesStyle() {
+    var recent = RecentDictations()
+    recent.record("styled", at: Date(timeIntervalSinceReferenceDate: 0), style: "Casual")
+    // No *custom* style (the base Default treatment, enhanced transcripts
+    // off, or a host that supplies no style) records nil, which the row
+    // renders as the bare timestamp with no style chip.
+    recent.record("unstyled", at: Date(timeIntervalSinceReferenceDate: 1))
+    #expect(recent.entries[0].style == nil)
+    #expect(recent.entries[1].style == "Casual")
+  }
+}

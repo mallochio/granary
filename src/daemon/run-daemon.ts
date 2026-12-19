@@ -85,7 +85,6 @@ async function tickCalendar(input: { granaryHome: string; env: Record<string, st
     env: input.env,
     title: action.event.title,
     eventId: action.event.id,
-    includeVideo: action.includeVideo,
   })
   const freshState = await readDaemonState(input.granaryHome)
   freshState.events[action.event.id] = { status: "recording" }

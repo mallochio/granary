@@ -20,7 +20,6 @@ export async function startMeetingCapture(input: {
   env: Record<string, string | undefined>
   title: string
   eventId?: string
-  includeVideo?: boolean
   runCommand?: (command: string[]) => Promise<void>
 }): Promise<{ meetingId: string; sessionId: string }> {
   const active = getActiveMeetSession()
@@ -30,10 +29,7 @@ export async function startMeetingCapture(input: {
   const meetingPath = join(input.granaryHome, "meetings", meetingId)
   await mkdir(join(meetingPath, "media"), { recursive: true })
 
-  const includeVideo = input.includeVideo ?? false
-  const media = includeVideo
-    ? { kind: "video" as const, originalPath: "media/original.mp4" }
-    : { kind: "audio" as const, originalPath: "media/original.wav" }
+  const media = { kind: "audio" as const, originalPath: "media/original.wav" }
 
   const now = new Date().toISOString()
   await Bun.write(join(meetingPath, "meeting.json"), JSON.stringify({
@@ -54,7 +50,6 @@ export async function startMeetingCapture(input: {
     meetingPath,
     title: input.title,
     platform: process.platform,
-    includeVideo,
   })
   await startCaptureSession(session, input.runCommand)
   setActiveMeetSession(meetingId, session.id)

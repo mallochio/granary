@@ -20,7 +20,6 @@ describe("runCli non-demo process", () => {
     const registry = createExtensionRegistry()
     await registry.load((granary) => {
       granary.registerTranscriptionProvider("tx", { async transcribe() { return { speakers: [], segments: [{ id: "t1", speakerId: "speaker_a", startMs: 1000, endMs: 3000, text: "Real transcript" }] } } })
-      granary.registerSocialAnalysisProvider("social", { async analyzeClip() { return { signals: [] } } })
       granary.registerLlmProvider("llm", { async complete() { return { text: "Real notes" } } })
     })
 
@@ -28,7 +27,7 @@ describe("runCli non-demo process", () => {
       granaryHome: tempDir,
       runCommand: async () => {},
       registry,
-      providerConfig: { transcriptionProviderId: "tx", socialProviderId: "social", llmProviderId: "llm" },
+      providerConfig: { transcriptionProviderId: "tx", llmProviderId: "llm" },
     })
 
     expect(result.exitCode).toBe(0)

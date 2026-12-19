@@ -47,8 +47,6 @@ jobs:
       - uses: oven-sh/setup-bun@v1
       - run: bun install --frozen-lockfile
       - run: bun test src
-      - name: Build menubar + embedded CLI (compile check)
-        run: bash scripts/build-granary-menubar.sh
 
       - name: Shellcheck install script
         run: |

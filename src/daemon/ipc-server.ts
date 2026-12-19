@@ -1,7 +1,6 @@
 import { mkdir, unlink } from "node:fs/promises"
 import { type Server, type Socket, createServer } from "node:net"
 
-import { loadGranaryConfig } from "../config/granary-config"
 import { readActiveCapture } from "./active-capture-file"
 import { buildAgenda, loadConferenceEvents } from "./agenda"
 import { startMeetingCapture, stopMeetingCapture } from "./capture-control"
@@ -74,7 +73,6 @@ async function handleAgenda(_host: DaemonHost, _request: Extract<IpcRequest, { o
 }
 
 async function handleRecord(host: DaemonHost, request: Extract<IpcRequest, { op: "record" }>): Promise<IpcResponse> {
-  const config = await loadGranaryConfig(host.granaryHome)
   let title = request.title ?? "Meeting"
   if (request.eventId) {
     const events = await loadConferenceEvents(host.granaryHome).catch(() => [])
@@ -86,7 +84,6 @@ async function handleRecord(host: DaemonHost, request: Extract<IpcRequest, { op:
     env: host.env,
     title,
     eventId: request.eventId,
-    includeVideo: Boolean(config.daemon?.captureVideo),
   })
   if (request.eventId) {
     const state = await readDaemonState(host.granaryHome)

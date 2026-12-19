@@ -1,0 +1,126 @@
+import BlurtEngine
+import SwiftUI
+
+struct OverlayView: View {
+  /// The panel measures labels with the same font and margins as the view.
+  static let statusFont = NSFont.systemFont(ofSize: 12, weight: .medium)
+  static let textInset: CGFloat = 10
+
+  // Only WaveformBarsLevel reads the live level. Meter ticks should never
+  // rebuild the rest of the pill or recompute the bar layout.
+  let bridge: OverlayBridge
+
+  @Environment(\.accessibilityReduceMotion)
+  private var reduceMotion
+
+  private var state: OverlayUIState { bridge.state }
+  private var height: CGFloat { OverlayWindowController.pillSize.height }
+
+  /// Only the drawn capsule changes shape. Resizing the panel would interrupt
+  /// the transition with a fade and change its position on screen.
+  private var capsule: CenteredCapsule {
+    switch state {
+    case .idle, .connecting, .pasted, .done:
+      CenteredCapsule(width: height)
+
+    default:
+      CenteredCapsule(width: bridge.pillWidth)
+    }
+  }
+
+  private var stateAnimation: Animation? {
+    reduceMotion || !bridge.animatesStateChange ? nil : .easeInOut(duration: 0.2)
+  }
+
+  var body: some View {
+    ZStack { content }
+      .font(Font(Self.statusFont))
+      .lineLimit(1)
+      .foregroundStyle(.white)
+      .frame(width: bridge.pillWidth, height: height)
+      // Fixed ink stays consistent over light and dark windows, even during
+      // the panel's fade-in. The rim keeps the silhouette on dark desktops.
+      .background(capsule.fill(BlurtBrand.ink))
+      .overlay(capsule.strokeBorder(.white.opacity(0.18), lineWidth: 1))
+      .mask(capsule)
+      .compositingGroup()
+      .shadow(color: .black.opacity(0.22), radius: 6, y: 2)
+      .animation(stateAnimation, value: state)
+      .contentShape(Rectangle())
+      .padding(OverlayWindowController.shadowMargin)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(state.accessibilityLabel)
+      .accessibilityIdentifier(UITestIdentifiers.overlayPill)
+  }
+
+  @ViewBuilder private var content: some View {
+    switch state {
+    case .idle:
+      Color.clear
+
+    case .connecting:
+      // The meter is the cue to speak. Keep it hidden until capture is live.
+      connectingRing
+
+    case .recording, .speaking:
+      HStack(spacing: 6) {
+        Image(systemName: state == .recording ? "mic.fill" : "speaker.wave.2.fill")
+          .accessibilityHidden(true)
+          .font(.system(size: 13, weight: .medium))
+          .frame(width: 18)
+        WaveformMeter(bridge: bridge, animated: !reduceMotion, color: BlurtBrand.greenOnDark)
+      }
+      .padding(.leading, 12)
+      .padding(.trailing, 10)
+
+    case .processing, .rewriting, .composing, .commanding:
+      statusLine
+
+    case .pasted, .done:
+      Image(systemName: "checkmark")
+        .accessibilityHidden(true)
+        .font(.system(size: 13, weight: .bold))
+        .foregroundStyle(BlurtBrand.greenOnDark)
+
+    case .noTarget, .noted:
+      statusLine.help(state.accessibilityLabel)
+
+    case .error:
+      statusLine
+        .foregroundStyle(BlurtBrand.errorOrange)
+        .help(state.accessibilityLabel)
+    }
+  }
+
+  private var connectingRing: some View {
+    TimelineView(.animation(minimumInterval: MicCapture.meterIntervalSeconds, paused: reduceMotion)) { timeline in
+      let angle = MeterBarGeometry.rotationDegrees(time: timeline.date.timeIntervalSinceReferenceDate, period: 1)
+      Circle()
+        .stroke(BlurtBrand.greenOnDark.opacity(0.25), lineWidth: 2)
+        .overlay {
+          Circle()
+            .trim(from: 0, to: 0.33)
+            .stroke(BlurtBrand.greenOnDark, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            .rotationEffect(.degrees(reduceMotion ? -90 : angle))
+        }
+        .frame(width: 12, height: 12)
+    }
+  }
+
+  private var statusLine: some View {
+    Group {
+      if let notice = state.pillNotice {
+        // Preserve the diagnosis even when a long device or app name must be cut.
+        HStack(spacing: 0) {
+          Text(notice.subject + " ").truncationMode(.middle)
+          Text(notice.predicate).fixedSize().layoutPriority(1)
+        }
+      } else if let text = state.pillText {
+        Text(text)
+      }
+    }
+    .padding(.horizontal, Self.textInset)
+    // Hover anywhere on a notice to read the full explanation.
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+  }
+}
