@@ -12,14 +12,8 @@
     "typecheck": "bun build --target=bun src/cli/index.ts --outdir /tmp/granary-typecheck",
     "lint": "biome check src scripts",
     "doctor": "bun src/cli/index.ts doctor",
-    "open": "bun src/cli/index.ts open",
     "build:standalone": "bun build src/cli/index.ts --compile --outfile dist/granary",
-    "build:menubar": "bash scripts/build-granary-menubar.sh",
-    "build:dmg": "bash scripts/build-release.sh",
     "smoke:binary": "bash scripts/smoke-release-binary.sh"
-  },
-  "dependencies": {
-    "@opentui/core": "^0.2.12"
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",

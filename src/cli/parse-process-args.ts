@@ -1,4 +1,6 @@
-export type ProcessFromStage = "scratch" | "transcript" | "social" | "notes"
+export const PROCESS_FROM_STAGES = ["scratch", "transcript", "notes"] as const
+
+export type ProcessFromStage = (typeof PROCESS_FROM_STAGES)[number]
 
 export type ParsedProcessArgs = {
   meetingId: string
@@ -17,10 +19,18 @@ export function parseProcessArgs(args: string[]): ParsedProcessArgs | null {
     if (args[index] === "--demo") demo = true
     if (args[index] === "--dry-run") dryRun = true
     if (args[index] === "--from" && args[index + 1]) {
-      from = args[index + 1] as ProcessFromStage
+      from = parseProcessFromStage(args[index + 1])
       index++
     }
   }
 
   return { meetingId: args[1], demo, dryRun, from }
+}
+
+function parseProcessFromStage(value: string): ProcessFromStage {
+  const stage = PROCESS_FROM_STAGES.find((candidate) => candidate === value)
+  if (!stage) {
+    throw new Error(`Unknown --from stage "${value}". Valid values: ${PROCESS_FROM_STAGES.join(", ")}.`)
+  }
+  return stage
 }

@@ -19,8 +19,10 @@ describe("granary-config", () => {
     tempDir = ""
   })
 
-  test("defaultGranaryConfig enables social analysis by default", () => {
-    expect(defaultGranaryConfig("/tmp/granary").social.enabled).toBe(true)
+  test("defaultGranaryConfig has no social or interhuman sections", () => {
+    const config = defaultGranaryConfig("/tmp/granary") as Record<string, unknown>
+    expect(config.social).toBeUndefined()
+    expect(config.interhuman).toBeUndefined()
   })
 
   test("defaultGranaryConfig sets daemon.autoProcess to true", () => {

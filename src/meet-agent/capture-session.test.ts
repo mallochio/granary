@@ -16,10 +16,8 @@ describe("capture session", () => {
     const command = buildCaptureCommand({
       outputPath: "/tmp/out.wav",
       platform: "darwin",
-      includeVideo: false,
     })
-    expect(command[0]).toBe("ffmpeg")
-    expect(command.join(" ")).toContain("avfoundation")
+    expect(command).toEqual(["ffmpeg", "-f", "avfoundation", "-i", ":0", "-y", "/tmp/out.wav"])
   })
 
   test("start and stop writes capture metadata", async () => {
@@ -32,7 +30,6 @@ describe("capture session", () => {
       meetingPath,
       title: "Standup",
       platform: "linux",
-      includeVideo: false,
     })
 
     await startCaptureSession(session, async () => {})
@@ -52,7 +49,6 @@ describe("capture session", () => {
       meetingPath,
       title: "Standup Error Test",
       platform: process.platform,
-      includeVideo: false,
     })
 
     const originalPath = process.env.PATH

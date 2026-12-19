@@ -16,24 +16,6 @@ describe("extractMemoryDocuments", () => {
       notes: "# Summary\nIt was a good meeting.\n# Action Items\n- Fix onboarding"
     })
 
-    const withSocial = extractMemoryDocuments({
-      meetingId: "m1",
-      meetingTitle: "Planning",
-      transcript: {
-        speakers: [{ id: "A", label: "Speaker A", source: "test" }],
-        segments: [{ id: "t1", speakerId: "A", startMs: 0, endMs: 1000, text: "Hello" }],
-      },
-      socialSignals: [{
-        id: "s1",
-        signal: "hesitation",
-        startMs: 0,
-        endMs: 1000,
-        speakerId: "A",
-        probability: "high",
-      }],
-    })
-    expect(withSocial.some((doc) => doc.kind === "social_signal")).toBe(true)
-
     expect(documents.length).toBeGreaterThanOrEqual(2)
     expect(documents.some((doc) => doc.kind === "note_section")).toBe(true)
 

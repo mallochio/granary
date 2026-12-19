@@ -23,7 +23,6 @@ describe("processMeeting processing status", () => {
         statuses.push((await Bun.file(join(meetingPath, "meeting.json")).json()).status)
         return { speakers: [], segments: [] }
       } },
-      socialAnalysisProvider: { async analyzeClip() { return { signals: [] } } },
       llmProvider: { async complete() { return { text: "Notes" } } },
     })
 

@@ -36,7 +36,6 @@ describe("processMeeting dry run", () => {
           return { speakers: [], segments: [] }
         },
       },
-      socialAnalysisProvider: { async analyzeClip() { throw new Error("should not analyze") } },
       llmProvider: { async complete() { throw new Error("should not call llm") } },
     })
 
@@ -46,10 +45,10 @@ describe("processMeeting dry run", () => {
     expect(reports[0]).toContain("Dry run: m1")
     expect(reports[0]).toContain("extract_audio: run")
     expect(reports[0]).toContain("transcribe: run")
-    expect(reports[0]).toContain("social:")
+    expect(reports[0]).toContain("notes: run")
   })
 
-  test("uses transcript clip count when transcript artifact exists", async () => {
+  test("skips transcription when resuming from an existing transcript", async () => {
     tempDir = await mkdtemp(join(tmpdir(), "granary-dry-run-transcript-"))
     const meetingPath = join(tempDir, "m1")
     await mkdir(join(meetingPath, "media"), { recursive: true })
@@ -64,16 +63,15 @@ describe("processMeeting dry run", () => {
     const reports: string[] = []
     await processMeeting({
       meetingPath,
-      from: "social",
+      from: "transcript",
       dryRun: true,
       writeDryRunReport: (text) => reports.push(text),
       runCommand: async () => {},
       transcriptionProvider: { async transcribe() { return { speakers: [], segments: [] } } },
-      socialAnalysisProvider: { async analyzeClip() { return { signals: [] } } },
       llmProvider: { async complete() { return { text: "" } } },
     })
 
     expect(reports[0]).toContain("transcribe: skip")
-    expect(reports[0]).toContain("social: 1 clips (transcript)")
+    expect(reports[0]).toContain("timeline: run")
   })
 })

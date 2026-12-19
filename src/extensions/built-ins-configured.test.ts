@@ -5,25 +5,6 @@ import { loadExtensions } from "../extension-api/load-extensions"
 import { createBuiltInExtensions } from "./built-ins"
 
 describe("createBuiltInExtensions", () => {
-  test("uses real Interhuman provider when API key and dependencies are supplied", async () => {
-    const requests: { url: string; init: RequestInit }[] = []
-    const registry = createExtensionRegistry()
-
-    await loadExtensions(registry, createBuiltInExtensions({
-      interhumanApiKey: "key",
-      fetch: async (url, init) => {
-        requests.push({ url, init })
-        return new Response(JSON.stringify({ signals: [] }), { status: 200 })
-      },
-      readFile: async () => new Blob(["video"], { type: "video/mp4" }),
-    }))
-
-    await registry.socialAnalysisProviders.get("interhuman")?.analyzeClip("clip.mp4")
-
-    expect(requests[0].url).toBe("https://api.interhuman.ai/v1/upload/analyze")
-    expect(requests[0].init.headers.Authorization).toBe("Bearer key")
-  })
-
   test("uses real OpenRouter provider when API key is supplied", async () => {
     const requests: { url: string; init: RequestInit }[] = []
     const registry = createExtensionRegistry()

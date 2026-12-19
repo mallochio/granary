@@ -7,8 +7,6 @@ export type ProcessingLogEntry = {
 const STAGE_ORDER = [
   "extracting_audio",
   "transcribing",
-  "segmenting_video",
-  "analyzing_social",
   "synthesizing_timeline",
   "generating_notes",
   "indexing_memory",

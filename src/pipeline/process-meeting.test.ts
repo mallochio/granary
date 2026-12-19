@@ -11,7 +11,7 @@ describe("processMeeting", () => {
   let tempDir = ""
   afterEach(async () => { if (tempDir) await rm(tempDir, { recursive: true, force: true }) })
 
-  test("writes transcript social timeline and notes artifacts using injected providers", async () => {
+  test("writes transcript timeline and notes artifacts using injected providers", async () => {
     tempDir = await mkdtemp(join(tmpdir(), "granary-process-"))
     const meetingPath = join(tempDir, "m1")
     await Bun.write(join(meetingPath, "media", "original.mp4"), "video")
@@ -23,7 +23,6 @@ describe("processMeeting", () => {
       meetingPath,
       runCommand: async () => {},
       transcriptionProvider: { async transcribe() { return { speakers: [{ id: "speaker_a", label: "Speaker A", source: "diarization" }], segments: [{ id: "t1", speakerId: "speaker_a", startMs: 1000, endMs: 4000, text: "Hello" }] } } },
-      socialAnalysisProvider: { async analyzeClip() { return { signals: [{ id: "s1", signal: "engagement", meetingStartMs: 1000, meetingEndMs: 2000, attribution: { type: "single_speaker_clip", speakerId: "speaker_a", confidence: 1 } }] } } },
       llmProvider: { async complete() { return { text: "# Summary\nSummary [00:01]" } } },
       memoryStore: {
         async upsertMeeting() {},
@@ -40,6 +39,9 @@ describe("processMeeting", () => {
     expect(timeline.events.some((event: MeetingTimelineEvent) => event.type === "note" && event.section === "summary")).toBe(true)
     expect(storedDocs.length).toBeGreaterThan(0)
     expect(storedDocs[0].kind).toBe("transcript_segment")
+    expect(timeline.events.map((event: MeetingTimelineEvent) => event.type).sort()).toEqual(["note", "transcript"])
+    expect(await Bun.file(join(meetingPath, "analysis", "social.normalized.json")).exists()).toBe(false)
+    expect(await Bun.file(join(meetingPath, "analysis", "frames.manifest.json")).exists()).toBe(false)
   })
 
   test("passes configured notes system prompt to the analysis model", async () => {
@@ -60,7 +62,6 @@ describe("processMeeting", () => {
             return { speakers: [{ id: "speaker_a", label: "Speaker A", source: "diarization" }], segments: [{ id: "t1", speakerId: "speaker_a", startMs: 1000, endMs: 5000, text: "Hello" }] }
           },
         },
-        socialAnalysisProvider: { async analyzeClip() { return { signals: [] } } },
         llmProvider: {
           async complete(input) {
             seenSystem = input.system

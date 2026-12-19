@@ -43,13 +43,11 @@ export async function runMeetCommand(input: {
   }
 
   if (subcommand === "start") {
-    const title = input.args.slice(2).filter((value) => value !== "--video").join(" ") || "Meeting"
-    const includeVideo = input.args.includes("--video")
+    const title = input.args.slice(2).join(" ") || "Meeting"
     const result = await startMeetingCapture({
       granaryHome: input.granaryHome,
       env,
       title,
-      includeVideo,
       runCommand: input.runCommand,
     })
     input.stdout.write(`Recording ${title} (${result.meetingId})\n`)
@@ -71,6 +69,6 @@ export async function runMeetCommand(input: {
     return { exitCode: 0 }
   }
 
-  input.stdout.write("Usage: granary meet watch <calendar.ics> | granary meet start [title] [--video] | granary meet stop\n")
+  input.stdout.write("Usage: granary meet watch <calendar.ics> | granary meet start [title] | granary meet stop\n")
   return { exitCode: 1 }
 }
