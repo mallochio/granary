@@ -16,11 +16,17 @@ describe("parseProcessArgs", () => {
       dryRun: true,
       from: "scratch",
     })
-    expect(parseProcessArgs(["process", "m1", "--from", "social"])).toEqual({
+    expect(parseProcessArgs(["process", "m1", "--from", "notes"])).toEqual({
       meetingId: "m1",
       demo: false,
       dryRun: false,
-      from: "social",
+      from: "notes",
     })
+  })
+
+  test("rejects the removed social stage and lists the valid stages", () => {
+    expect(() => parseProcessArgs(["process", "m1", "--from", "social"])).toThrow(
+      'Unknown --from stage "social". Valid values: scratch, transcript, notes.',
+    )
   })
 })

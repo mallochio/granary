@@ -21,7 +21,6 @@ describe("processMeeting audio extraction", () => {
       meetingPath,
       runCommand: async (command) => { commands.push(command) },
       transcriptionProvider: { async transcribe() { return { speakers: [], segments: [] } } },
-      socialAnalysisProvider: { async analyzeClip() { return { signals: [] } } },
       llmProvider: { async complete() { return { text: "Notes" } } },
     })
 

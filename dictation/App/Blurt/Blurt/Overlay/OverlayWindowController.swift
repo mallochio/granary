@@ -1,0 +1,358 @@
+import AppKit
+import BlurtEngine
+import SwiftUI
+
+final class OverlayWindowController {
+  // Keep the live meter and brief status labels the same width.
+  static let pillSize = CGSize(width: 138, height: 28)
+  // Leave room for the shadow. Saved drag origins include this margin.
+  static let shadowMargin: CGFloat = 28
+  // The pill/panel size relationship is the engine's, next to the `panelOrigin`
+  // that backs the placement clearance off by the same margin — so a change to
+  // `shadowMargin` is checked on both sides rather than only one.
+  private static let panelSize = OverlayPlacement.panelSize(
+    pillSize: pillSize, shadowMargin: shadowMargin
+  )
+  // Ceiling for a pill that writes its reason out (`OverlayUIState.pillNotice`):
+  // room for the sentence with an ordinary device name; a longer one truncates
+  // rather than stretching the pill across the screen.
+  private static let maxPillWidth: CGFloat = 340
+
+  // The pill fades in fast — the appear is tied to the user's keypress, so a snappy
+  // ramp reads as instant response — but fades out gently. Asymmetric on purpose.
+  private static let appearFadeDuration: Double = 0.08
+  private static let dismissFadeDuration: Double = 0.2
+
+  /// Persistence for the dragged origin lives in the engine next to the clamping
+  /// it feeds, and is registered in `PersistedSettings.allDefaultsKeys` so reset
+  /// sweeps clear it.
+  private static let originStore = OverlayOriginStore()
+
+  private let panel: NSPanel
+  private let hosting: NSHostingView<OverlayView>
+  private let bridge = OverlayBridge()
+  private var suppressOriginPersist = false
+
+  // The revert timer for a transient notice; its dwell comes from the engine
+  // (`OverlayUIState.noticeDwellSeconds`, unit-tested there).
+  private var errorRevertTask: Task<Void, Never>?
+  /// Bumped by every `setVisible`, so a fade-out's completion can tell it was superseded.
+  private var fadeGeneration = 0
+  /// Whether a fade-out is under way, so a show during it fades back in.
+  private var fadingOut = false
+
+  // Token for the block-based didMove observer so `deinit` can deregister it.
+  // `nonisolated(unsafe)` because the nonisolated deinit reads it: it's written
+  // once in init and read once in deinit, both with exclusive access, so the
+  // unchecked access is sound.
+  nonisolated(unsafe) private var didMoveObserver: (any NSObjectProtocol)?
+
+  /// How much wider than standard the panel is right now. The persisted drag
+  /// origin is always the *standard* panel's, so the two places that cross that
+  /// boundary — placing the panel and saving a drag — shift by half of this.
+  private var extraPanelWidth: CGFloat { panel.frame.width - Self.panelSize.width }
+
+  init() {
+    self.hosting = NSHostingView(rootView: OverlayView(bridge: bridge))
+    self.hosting.wantsLayer = true
+    self.hosting.layer?.backgroundColor = .clear
+    // This controller sizes the panel (`resizePanel(toPillWidth:)`), keeping the
+    // pill centred as it widens. Left at its default, the hosting view would also
+    // resize the window to fit the content whenever the width changed, anchored at
+    // a corner.
+    self.hosting.sizingOptions = []
+    self.panel = FloatingPanel.make(
+      size: Self.panelSize,
+      collectionBehavior: [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary],
+      contentView: hosting
+    )
+    panel.isMovable = true
+    panel.isMovableByWindowBackground = true
+    // This controller owns the pill's fades (see `setVisible`), so AppKit must not
+    // add its own. Left at `.default`, AppKit infers `.utilityWindow` for an
+    // NSPanel — which fades on `orderOut` — so `dismissPanel()` ran a *second*
+    // fade after the alpha ramp had already finished, with full alpha restored and
+    // the content settled to `.idle`: the error notice faded out, then an
+    // empty capsule reappeared and faded out again. `.none` makes ordering out
+    // immediate, so the alpha ramp is the only fade the user sees.
+    panel.animationBehavior = .none
+
+    // `queue: nil` so the block runs synchronously on the posting thread —
+    // always main for window moves, hence the `assumeIsolated`. `queue: .main`
+    // would bounce delivery through an OperationQueue hop, running the block a
+    // run-loop pass *after* `reposition()` has already cleared
+    // `suppressOriginPersist`, so the programmatic placement would be persisted
+    // as if the user had dragged the pill there.
+    self.didMoveObserver = NotificationCenter.default.addObserver(
+      forName: NSWindow.didMoveNotification,
+      object: panel,
+      queue: nil
+    ) { [weak self] _ in
+      MainActor.assumeIsolated {
+        self?.handleDidMove()
+      }
+    }
+  }
+
+  // MARK: - Pill width
+
+  /// Grow only when the label and its margins won't fit the standard pill.
+  static func pillWidth(for state: OverlayUIState) -> CGFloat {
+    guard let text = state.pillText else {
+      return pillSize.width
+    }
+    let measured = NSAttributedString(string: text, attributes: [.font: OverlayView.statusFont]).size().width
+    // SwiftUI rounds each run of a structured notice separately. Leave one
+    // point per run so an ordinary device name won't truncate by one letter.
+    let roundingRoom: CGFloat = state.pillNotice == nil ? 0 : 2
+    let width = measured.rounded(.up) + OverlayView.textInset * 2 + roundingRoom
+    return min(max(width, pillSize.width), maxPillWidth)
+  }
+
+  func show(state: OverlayUIState) {
+    #if UITEST_HOOKS
+      UITestState.shared.recordNotice(of: state)
+    #endif
+    // A new press supersedes the pending dismissal of any previous notice.
+    errorRevertTask?.cancel()
+    errorRevertTask = nil
+
+    // Keep the last content through the fade. Reset it only once hidden.
+    if case .idle = state {
+      setVisible(false)
+      return
+    }
+
+    // Transcribing and injecting both show "Processing…". Skip a redundant
+    // redraw, but still announce repeated notices and restart their timer.
+    if bridge.state != state {
+      let width = Self.pillWidth(for: state)
+      let resizes = width != bridge.pillWidth
+      bridge.animatesStateChange = !resizes
+      if resizes {
+        // The window resizes a frame before SwiftUI redraws at the new size, so
+        // swap under a transparent panel; `setVisible(true)` below fades it back
+        // in with the pill's usual appear ramp.
+        if panel.isVisible { panel.alphaValue = 0 }
+        bridge.pillWidth = width
+        bridge.state = state
+        resizePanel(toPillWidth: width)
+      } else {
+        bridge.state = state
+      }
+    }
+    // Announce transient notices since the panel never gets VoiceOver focus.
+    if let dwell = state.noticeDwellSeconds {
+      NSAccessibility.post(
+        element: NSApp as Any,
+        notification: .announcementRequested,
+        userInfo: [
+          .announcement: state.accessibilityLabel,
+          .priority: NSAccessibilityPriorityLevel.high.rawValue,
+        ]
+      )
+      errorRevertTask = Task { [weak self] in
+        try? await Task.sleep(for: .seconds(dwell))
+        guard let self, !Task.isCancelled else {
+          return
+        }
+        show(state: .idle)
+      }
+    }
+    setVisible(true)
+  }
+
+  /// Hides the pill immediately, without the fade. Called when the app drops out
+  /// of its fully-configured state (a permission revoked, the key cleared).
+  ///
+  /// This hides the pill; it does **not** disarm the trigger — the `CGEventTap`
+  /// stays installed, so a press while not-ready still runs and the pill comes back
+  /// to report the failure. That's deliberate: tearing the tap down would depend on
+  /// `ensureRunning()` succeeding again to restore dictation, and a tap that failed
+  /// to reinstall is a far worse failure than an error flash. `WizardController`
+  /// surfaces the setup window on the same not-ready edge, which is what actually
+  /// routes the user to the fix.
+  func hide() {
+    errorRevertTask?.cancel()
+    errorRevertTask = nil
+    guard panel.isVisible else {
+      // Still settle the content when the panel is already off screen (the pill
+      // may have been hidden mid-notice) — `dismissPanel` would have done it.
+      settleContent()
+      return
+    }
+    dismissPanel()
+  }
+
+  /// Shared final step of every dismiss path: order the panel out, restore full
+  /// alpha for the next show, and settle the pill content back to idle.
+  private func dismissPanel() {
+    fadingOut = false
+    panel.orderOut(nil)
+    panel.alphaValue = 1
+    settleContent()
+  }
+
+  /// Disable the implicit state animation so the capsule does not keep
+  /// collapsing offscreen after the panel fades out.
+  private func settleContent() {
+    defer { resizePanel(toPillWidth: Self.pillSize.width) }
+    var transaction = Transaction()
+    transaction.disablesAnimations = true
+    withTransaction(transaction) {
+      bridge.state = .idle
+      bridge.pillWidth = Self.pillSize.width
+      // Clear the level too, or the pill's next appearance renders its bars at the
+      // PREVIOUS dictation's loudness until the first new meter tick (~50 ms)
+      // replaces it — a one-frame "already talking" flash at the start of every
+      // dictation. `MicCapture.stop()` cancels the meter task without a final zero
+      // yield, so nothing else resets this.
+      bridge.level = 0
+    }
+  }
+
+  /// Drives the pill on/off screen, fading unless Reduce Motion is on. Idempotent
+  /// and re-entrant: a key-down during the fade-out re-targets alpha back to 1,
+  /// and the in-flight fade's completion only orders the panel out if no later
+  /// call has superseded it — so a quick hide→show never strands a hidden panel.
+  /// A generation, not the alpha it ended at: `show` zeroes alpha itself to
+  /// resize under a transparent panel, and that must not read as the fade-out
+  /// having finished.
+  private func setVisible(_ visible: Bool) {
+    fadeGeneration &+= 1
+    let generation = fadeGeneration
+    let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    if visible {
+      // Already up, opaque, and not fading out: nothing to ramp. Without this,
+      // each phase change during one dictation spun up an `NSAnimationContext`
+      // group animating alpha from 1 to 1 (~3 per dictation). Anything else
+      // falls through and re-targets alpha to 1 — the re-entrancy the doc
+      // comment above promises: a panel zeroed for a resize, or one fading out.
+      // The fade-out needs `fadingOut`, not its alpha: that still reads 1 the
+      // instant the fade starts, so a hide→show in one pass (any phase that
+      // hides the pill, then one that shows it) returned here and left the
+      // fade running — the pill invisible for the whole command (2026-11-04).
+      if panel.isVisible, panel.alphaValue >= 1, !fadingOut {
+        return
+      }
+      fadingOut = false
+      if !panel.isVisible {
+        reposition()
+        panel.alphaValue = reduceMotion ? 1 : 0
+        panel.orderFrontRegardless()
+      }
+      if reduceMotion {
+        panel.alphaValue = 1
+      } else {
+        NSAnimationContext.runAnimationGroup { context in
+          context.duration = Self.appearFadeDuration
+          panel.animator().alphaValue = 1
+        }
+      }
+    } else {
+      guard panel.isVisible else {
+        return
+      }
+      if reduceMotion {
+        dismissPanel()
+        return
+      }
+      fadingOut = true
+      NSAnimationContext.runAnimationGroup(
+        { context in
+          context.duration = Self.dismissFadeDuration
+          panel.animator().alphaValue = 0
+        },
+        completionHandler: { [weak self] in
+          // NSAnimationContext completion handlers run on the main thread.
+          MainActor.assumeIsolated {
+            guard let self, self.fadeGeneration == generation, self.panel.alphaValue < 0.01 else {
+              return
+            }
+            self.dismissPanel()
+          }
+        }
+      )
+    }
+  }
+
+  func pushLevel(_ value: Float) {
+    bridge.pushLevel(value)
+  }
+
+  /// Resizes the panel to hold a `width`-wide pill. Widening grows it evenly on
+  /// both sides, so the pill stays centred where it was, then clamps it onto the
+  /// screen — a pill dragged near an edge would otherwise push its notice off
+  /// it. Returning to the standard width goes back to the pill's own placement
+  /// (`reposition`), not the centre of a notice that may have been clamped. A
+  /// programmatic move either way, so it isn't persisted as a drag.
+  private func resizePanel(toPillWidth width: CGFloat) {
+    let target = OverlayPlacement.panelSize(
+      pillSize: CGSize(width: width, height: Self.pillSize.height), shadowMargin: Self.shadowMargin
+    )
+    let delta = target.width - panel.frame.width
+    guard delta != 0 else {
+      return
+    }
+    var frame = panel.frame
+    frame.origin.x -= delta / 2
+    frame.size.width += delta
+    if width > Self.pillSize.width, let screen = panel.screen ?? NSScreen.main {
+      // Clamp x only: widening changes width/x, not y; clamping y would lift the pill.
+      frame.origin.x =
+        OverlayPlacement.clamped(
+          origin: frame.origin, size: frame.size, into: screen.visibleFrame
+        ).x
+    }
+    suppressOriginPersist = true
+    panel.setFrame(frame, display: false)
+    suppressOriginPersist = false
+    if width == Self.pillSize.width { reposition() }
+  }
+
+  private func reposition() {
+    guard let main = NSScreen.main else {
+      return
+    }
+    // All the placement policy — which screen, default bottom-center, the
+    // clearance, the pill-vs-panel shadow correction, and clamping a stale
+    // dragged origin back on screen — is the engine's `OverlayPlacement`,
+    // unit-tested there. This passes only what the shell owns: the panel size,
+    // the screens, and the shadow inset.
+    let customOrigin = Self.originStore.origin.map { CGPoint(x: $0.x - extraPanelWidth / 2, y: $0.y) }
+    let visibleFrame = OverlayPlacement.visibleFrame(
+      for: customOrigin,
+      panelSize: panel.frame.size,
+      among: NSScreen.screens.map(\.visibleFrame),
+      fallback: main.visibleFrame
+    )
+    let origin = OverlayPlacement.panelOrigin(
+      panelSize: panel.frame.size,
+      visibleFrame: visibleFrame,
+      customOrigin: customOrigin,
+      shadowMargin: Self.shadowMargin
+    )
+    suppressOriginPersist = true
+    panel.setFrameOrigin(origin)
+    suppressOriginPersist = false
+  }
+
+  private func handleDidMove() {
+    guard !suppressOriginPersist else {
+      return
+    }
+    let origin = panel.frame.origin
+    Self.originStore.origin = CGPoint(x: origin.x + extraPanelWidth / 2, y: origin.y)
+  }
+
+  /// OverlayWindowController lives for the whole app session, so this never runs
+  /// in practice — but tearing the observer down (and cancelling any pending
+  /// error-flash revert) mirrors the `[weak self]` care above and documents that
+  /// the registrations are owned, not leaked.
+  deinit {
+    if let didMoveObserver {
+      NotificationCenter.default.removeObserver(didMoveObserver)
+    }
+    errorRevertTask?.cancel()
+  }
+}

@@ -6,7 +6,6 @@ import { join } from "node:path"
 const TARGET_API_KEYS = [
   "OPENROUTER_API_KEY",
   "MISTRAL_API_KEY",
-  "INTERHUMAN_API_KEY",
 ]
 
 export function createExecutableRuntimeConfig(input: {
@@ -80,9 +79,7 @@ function readKeychainApiKey(
     if (val) return val
   }
 
-  const shellEnvServices = key === "INTERHUMAN_API_KEY"
-    ? [`shell-env/${key}`, "shell-env/CINTERHUMAN_API_KEY"]
-    : [`shell-env/${key}`]
+  const shellEnvServices = [`shell-env/${key}`]
 
   for (const service of shellEnvServices) {
     if (account) {

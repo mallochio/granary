@@ -37,9 +37,7 @@ describe("processMeeting clears lastError", () => {
           }
         },
       },
-      socialAnalysisProvider: { async analyzeClip() { return { signals: [] } } },
       llmProvider: { async complete() { return { text: "# Summary\nok" } } },
-      clipPlanning: { mergeGapMs: 750, paddingMs: 0, minDurationMs: 0, maxClipDurationMs: 120_000 },
     })
 
     const meeting = await Bun.file(join(meetingPath, "meeting.json")).json()

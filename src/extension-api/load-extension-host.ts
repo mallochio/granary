@@ -10,12 +10,10 @@ export async function loadExtensionHost(env: Record<string, string | undefined>,
   const providerConfig = resolveProviderConfig(env, await loadGranaryConfig(granaryHome))
 
   await loadExtensions(host.registry, createBuiltInExtensions({
-    interhumanApiKey: providerConfig.interhumanApiKey,
     fetch,
     readFile: async (path) => new Blob([await Bun.file(path).bytes()]),
     openRouterApiKey: providerConfig.openRouterApiKey,
     openRouterModel: providerConfig.openRouterModel,
-    openRouterVisionModel: providerConfig.openRouterVisionModel,
     mistralApiKey: providerConfig.mistralApiKey,
     mistralTranscriptionModel: providerConfig.mistralTranscriptionModel,
   }))

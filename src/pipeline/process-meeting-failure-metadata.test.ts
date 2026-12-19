@@ -28,7 +28,6 @@ describe("processMeeting failure metadata", () => {
       meetingPath,
       runCommand: async () => {},
       transcriptionProvider: { async transcribe() { throw new Error("transcription failed") } },
-      socialAnalysisProvider: { async analyzeClip() { return { signals: [] } } },
       llmProvider: { async complete() { return { text: "Notes" } } },
     })).rejects.toThrow("transcription failed")
 

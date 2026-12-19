@@ -8,7 +8,6 @@ export type CaptureSession = {
   meetingPath: string
   title: string
   outputPath: string
-  includeVideo: boolean
   startedAt: string
 }
 
@@ -18,12 +17,8 @@ export const activeProcesses = new Map<string, ChildProcess>()
 export function buildCaptureCommand(input: {
   outputPath: string
   platform: NodeJS.Platform
-  includeVideo: boolean
 }): string[] {
   if (input.platform === "darwin") {
-    if (input.includeVideo) {
-      return ["ffmpeg", "-f", "avfoundation", "-i", "1:0", "-y", input.outputPath]
-    }
     return ["ffmpeg", "-f", "avfoundation", "-i", ":0", "-y", input.outputPath]
   }
 
@@ -35,17 +30,14 @@ export function createCaptureSession(input: {
   meetingPath: string
   title: string
   platform: NodeJS.Platform
-  includeVideo: boolean
 }): CaptureSession {
-  const extension = input.includeVideo ? "mp4" : "wav"
-  const outputPath = join(input.meetingPath, "media", `capture.${extension}`)
+  const outputPath = join(input.meetingPath, "media", "capture.wav")
   const session: CaptureSession = {
     id: `${input.meetingId}-${Date.now()}`,
     meetingId: input.meetingId,
     meetingPath: input.meetingPath,
     title: input.title,
     outputPath,
-    includeVideo: input.includeVideo,
     startedAt: new Date().toISOString(),
   }
   activeSessions.set(session.id, session)
@@ -63,7 +55,6 @@ export async function startCaptureSession(
   const command = buildCaptureCommand({
     outputPath: session.outputPath,
     platform: process.platform,
-    includeVideo: session.includeVideo,
   })
 
   if (runCommand) {
@@ -108,15 +99,12 @@ export async function stopCaptureSession(
         title: string
         startedAt: string
       }
-      const hasMp4 = await Bun.file(join(input.meetingPath, "media", "capture.mp4")).exists()
-      const extension = hasMp4 ? "mp4" : "wav"
       session = {
         id: sessionId,
         meetingId: sessionId.split("-").slice(0, 5).join("-"),
         meetingPath: input.meetingPath,
         title: captureData.title || "Meeting",
-        outputPath: join(input.meetingPath, "media", `capture.${extension}`),
-        includeVideo: hasMp4,
+        outputPath: join(input.meetingPath, "media", "capture.wav"),
         startedAt: captureData.startedAt || new Date().toISOString(),
       }
     } catch {

@@ -8,20 +8,10 @@ describe("resolveCliRoute", () => {
     expect(resolveCliRoute([])).toEqual({ kind: "handler", key: "status", args: [] })
   })
 
-  test("routes open to tui mode by default", () => {
-    expect(resolveCliRoute(["open", "m1"])).toEqual({
-      kind: "open",
-      mode: "tui",
-      args: ["open", "m1"],
-    })
-  })
-
-  test("routes open --print to text mode", () => {
-    expect(resolveCliRoute(["open", "--print", "m1"])).toEqual({
-      kind: "open",
-      mode: "text",
-      args: ["open", "--print", "m1"],
-    })
+  test("returns unknown for the removed open, browse and chat commands", () => {
+    expect(resolveCliRoute(["open", "m1"])).toEqual({ kind: "unknown" })
+    expect(resolveCliRoute(["browse"])).toEqual({ kind: "unknown" })
+    expect(resolveCliRoute(["chat", "--all", "budget"])).toEqual({ kind: "unknown" })
   })
 
   test("normalizes speaker rename alias", () => {
@@ -49,14 +39,6 @@ describe("buildCliRuntime", () => {
     const runtime = buildCliRuntime({
       granaryHome: "/tmp/granary",
       runCli: async () => ({ exitCode: 9 }),
-      openTui: async () => {
-        calls.push("browse")
-        return { exitCode: 0 }
-      },
-      openText: async () => {
-        calls.push("open")
-        return { exitCode: 0 }
-      },
       handlers: {
         doctor: async () => {
           calls.push("doctor")
@@ -75,10 +57,9 @@ describe("buildCliRuntime", () => {
 
     expect(await runtime.run([])).toEqual({ exitCode: 0 })
     expect(await runtime.run(["doctor"])).toEqual({ exitCode: 0 })
-    expect(await runtime.run(["open"])).toEqual({ exitCode: 0 })
-    expect(await runtime.run(["open", "--print"])).toEqual({ exitCode: 0 })
+    expect(await runtime.run(["open"])).toEqual({ exitCode: 1 })
     expect(await runtime.run(["import", "meeting.mp4"])).toEqual({ exitCode: 0 })
-    expect(calls).toEqual(["status", "doctor", "browse", "open", "import"])
+    expect(calls).toEqual(["status", "doctor", "import"])
   })
 
   test("routes daemon and skip commands", async () => {

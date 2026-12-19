@@ -4,7 +4,6 @@ export type MemoryDocumentKind =
   | "decision"
   | "action_item"
   | "open_question"
-  | "social_signal"
   | "meeting_summary"
 
 export type MemoryDocument = {

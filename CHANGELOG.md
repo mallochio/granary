@@ -4,6 +4,23 @@ All notable changes are documented here. Version numbers follow [package.json](p
 
 ## [Unreleased]
 
+### Removed
+
+The `v0.3.0` tag and release are the way back to the TUI, chat, social-signal analysis, the menubar app and video capture. The visual-frame and presentation analysis was never released; it last exists at commit `06284309` on `main`.
+
+- **TUI** — `src/tui/`, the `@opentui/core` dependency, `granary open` (TUI and `--print`), `granary browse`, `granary chat --tui`, and the `open` package script
+- **Chat** — the `granary chat` command (`<meeting-id> <query>` and `--all <query>`) and its prompt builder; cross-meeting lookup is `granary memory search`. `llm.systemPrompt` now only sets the notes system prompt and no longer defaults to the chat prompt
+- **Interhuman social-signal analysis** — the Interhuman provider and extension, the social analysis provider slot in the extension API (`registerSocialAnalysisProvider`), speaker clip planning, speaker tile detection/tracking/cropping, the social stage and its log stages (`segmenting_video`, `analyzing_social`, tile stages), `social_signal` timeline events, the "Social & Engagement Observations" notes section, social signals in memory indexing, the `social` and `interhuman` config sections, `GRANARY_SOCIAL_PROVIDER` / `INTERHUMAN_API_KEY`, the Interhuman doctor checks, and `process --from social` (now rejected with a list of the valid stages: `scratch`, `transcript`, `notes`)
+- **Visual frames and presentation analysis** — frame extraction and curation, presentation segment detection, slide decks, presentation vision analysis, the vision provider slot in the extension API (`registerVisionLlmProvider`) with the OpenRouter and demo vision providers, frame embeds and the "Presentation & Slides" section in notes, the `presentation` config section, `OPENROUTER_VISION_MODEL`, `scripts/eval-frame-curation.ts`, and `docs/PRESENTATION_ANALYSIS.md`
+- **Video capture** — `daemon.captureVideo`, `granary meet start --video`, and the screen-capture ffmpeg input; recordings are audio only. Importing a video file still works and uses its audio track
+- **Menubar app and DMG** — `macos/GranaryMenubar/`, the app/icon/DMG/notarize/release build scripts, the `build:menubar` and `build:dmg` package scripts, and the `release.yml` and `release-granary-dmg.yml` workflows. Until the new app in `dictation/` is wired to the daemon, record with `granary record` / `granary stop` and check `granary status`
+
+### Changed
+
+- `scripts/install.sh` installs only the CLI binary, from a local `dist/` built by `scripts/build-granary-binary.sh` (`GRANARY_INSTALL_FROM_DIR`)
+- Meetings processed by older versions keep loading: leftover social, frame, presentation and chat artifacts are ignored, and regenerating notes keeps only transcript events from an old `timeline.json`
+- `granary export` no longer rewrites `frames/` image paths in notes; the Notion format uses a default icon for section kinds it does not know (old `presentation` and social sections)
+
 ## [0.3.0] - 2026-06-01
 
 ### Added

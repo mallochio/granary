@@ -44,7 +44,6 @@ describe("processMeeting with Mistral transcription", () => {
           return transcriptionProvider.transcribe(audioPath)
         },
       },
-      socialAnalysisProvider: { async analyzeClip() { return { signals: [] } } },
       llmProvider: { async complete() { return { text: "# Summary\nDone" } } },
     })
 

@@ -128,19 +128,36 @@ describe("buildGranaryRuntime CLI", () => {
     const result = await runtime.run(["--help"])
     expect(result.exitCode).toBe(0)
     expect(output).toContain("Usage:")
-    expect(output).toContain("chat --tui")
+    expect(output).toContain("memory search <query>")
+    expect(output).not.toContain("chat")
+    expect(output).not.toContain("browse")
   })
 
-  test("chat --all uses demo LLM", async () => {
+  test("removed chat command exits with an error", async () => {
     tempDir = await mkdtemp(join(tmpdir(), "granary-chat-"))
     const runtime = buildGranaryRuntime({
       granaryHome: tempDir,
       env: { GRANARY_LLM_PROVIDER: "demo" },
       stdout: { write(text) { output += text } },
     })
-    const result = await runtime.run(["chat", "--all", "roadmap"])
-    expect(result.exitCode).toBe(0)
-    expect(output).toContain("Thinking")
+    expect(await runtime.run(["chat", "--all", "roadmap"])).toEqual({ exitCode: 1 })
+  })
+
+  test("process --from social fails with the valid stages", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "granary-from-social-"))
+    let ranProcess = false
+    const runtime = buildGranaryRuntime({
+      granaryHome: tempDir,
+      env: {},
+      stdout: { write(text) { output += text } },
+      runCli: async () => {
+        ranProcess = true
+        return { exitCode: 0 }
+      },
+    })
+    expect(await runtime.run(["process", "m1", "--from", "social"])).toEqual({ exitCode: 1 })
+    expect(ranProcess).toBe(false)
+    expect(output).toBe('Unknown --from stage "social". Valid values: scratch, transcript, notes.\n')
   })
 
   test("passes process commands to the injected shell runner", async () => {
@@ -169,7 +186,6 @@ describe("buildGranaryRuntime CLI", () => {
       granaryHome: tempDir,
       env: {
         GRANARY_TRANSCRIPTION_PROVIDER: "demo",
-        GRANARY_SOCIAL_PROVIDER: "demo",
         GRANARY_LLM_PROVIDER: "demo",
       },
       stdout: { write() {} },
@@ -185,15 +201,11 @@ describe("buildGranaryRuntime CLI", () => {
       hasRegistry: true,
       providerConfig: {
         transcriptionProviderId: "demo",
-        socialProviderId: "demo",
         llmProviderId: "demo",
-        interhumanApiKey: undefined,
         openRouterApiKey: undefined,
         openRouterModel: undefined,
-        openRouterVisionModel: "google/gemini-2.5-flash-preview",
         mistralApiKey: undefined,
         mistralTranscriptionModel: undefined,
-        visionProviderId: "demo",
       },
     }])
   })
@@ -204,7 +216,6 @@ describe("buildGranaryRuntime CLI", () => {
       granaryHome: tempDir,
       env: {
         GRANARY_TRANSCRIPTION_PROVIDER: "mistral",
-        GRANARY_SOCIAL_PROVIDER: "demo",
         GRANARY_LLM_PROVIDER: "demo",
         MISTRAL_API_KEY: "mistral-key",
       },

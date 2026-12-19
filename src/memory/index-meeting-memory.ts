@@ -1,4 +1,3 @@
-import type { NormalizedSocialSignal } from "../domain/social-signal"
 import type { SpeakerTranscript } from "../domain/transcript"
 import type { MemoryDocument } from "./memory-store"
 
@@ -6,7 +5,6 @@ export function extractMemoryDocuments(input: {
   meetingId: string
   meetingTitle?: string
   transcript: SpeakerTranscript
-  socialSignals?: NormalizedSocialSignal[]
   notes?: string
 }): MemoryDocument[] {
   const documents: MemoryDocument[] = []
@@ -21,19 +19,6 @@ export function extractMemoryDocuments(input: {
       endMs: segment.endMs,
       content: segment.text,
       metadata: meetingMetadata(input.meetingTitle),
-    })
-  }
-
-  for (const signal of input.socialSignals ?? []) {
-    documents.push({
-      id: `${input.meetingId}-${signal.id}`,
-      meetingId: input.meetingId,
-      kind: "social_signal",
-      speakerId: signal.speakerId,
-      startMs: signal.startMs,
-      endMs: signal.endMs,
-      content: buildSignalContent(signal),
-      metadata: meetingMetadata(input.meetingTitle, { probability: signal.probability }),
     })
   }
 
@@ -77,11 +62,6 @@ export function extractNoteSectionDocuments(meetingId: string, notes: string, me
   }
 
   return documents
-}
-
-function buildSignalContent(signal: NormalizedSocialSignal): string {
-  const rationale = signal.rationale ? `: ${signal.rationale}` : ""
-  return `[${signal.signal}] during ${signal.speakerId} turn${rationale}`
 }
 
 function classifyNoteSectionKind(heading: string): string {

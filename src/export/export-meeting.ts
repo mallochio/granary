@@ -45,38 +45,17 @@ export async function exportMeetingAsMarkdown(
 
   if (!structured) {
     const notesMd = await Bun.file(notesMarkdownPath(meetingPath)).text().catch(() => "")
-    return formatFallbackMarkdown(title, rewriteFramePathsForExport(notesMd), format)
-  }
-
-  const exportNotes = {
-    ...structured,
-    markdown: rewriteFramePathsForExport(structured.markdown),
-    sections: structured.sections.map((section) => ({
-      ...section,
-      content: rewriteFramePathsForExport(section.content),
-      attachments: section.attachments?.map((attachment) => ({
-        ...attachment,
-        path: rewriteFramePath(attachment.path),
-      })),
-    })),
+    return formatFallbackMarkdown(title, notesMd, format)
   }
 
   switch (format) {
     case "obsidian":
-      return formatObsidianMarkdown(title, exportNotes)
+      return formatObsidianMarkdown(title, structured)
     case "notion":
-      return formatNotionMarkdown(title, exportNotes)
+      return formatNotionMarkdown(title, structured)
     default:
-      return formatPlainMarkdown(title, exportNotes)
+      return formatPlainMarkdown(title, structured)
   }
-}
-
-function rewriteFramePathsForExport(markdown: string): string {
-  return markdown.replace(/\(frames\//g, "(analysis/frames/")
-}
-
-function rewriteFramePath(path: string): string {
-  return path.startsWith("frames/") ? path.replace(/^frames\//, "analysis/frames/") : path
 }
 
 function formatFallbackMarkdown(title: string, notesMd: string, format: MarkdownExportFormat): string {
@@ -169,12 +148,12 @@ function notionIconForSection(kind: NotesSection["kind"]): string {
       return "📌"
     case "risks":
       return "⚠️"
-    case "social_observations":
-      return "👥"
     case "relevant_past_context":
       return "🗂️"
     case "open_questions":
       return "❓"
+    default:
+      return "📝"
   }
 }
 

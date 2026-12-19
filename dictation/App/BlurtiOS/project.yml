@@ -1,0 +1,453 @@
+# XcodeGen spec for Blurt on iPhone and iPad: the app (listens and transcribes) plus the
+# keyboard it ships (drops the words into whatever app you are typing in).
+#
+# Like App/Blurt/project.yml this is the source of truth, but unlike it the
+# generated BlurtiOS.xcodeproj is NOT committed: nobody opens a stale one, CI
+# runs `xcodegen generate` right before it builds, and a local checkout does the
+# same (`cd App/BlurtiOS && xcodegen generate`). The Info.plist and entitlements
+# files below are generated from the `info:`/`entitlements:` blocks the same way.
+#
+# Two processes, one App Group. The app runs active sessions. The keyboard
+# records standalone presses through WebKit when the session is dormant.
+# The two processes share `group.com.assemblyai.blurt.iphone` (see
+# BlurtiOSCore/BlurtShared.swift). Every id is AssemblyAI-owned
+# (`com.assemblyai.blurt.iphone…`); the team comes from $BLURT_TEAM, never this
+# file. The Mac app keeps its own `dev.alex.blurt` ids: changing them would
+# orphan its Sparkle updates and its granted Accessibility permission.
+#
+# Not `com.assemblyai.blurt.ios`: that one went to a personal team's App Store
+# Connect record before the AssemblyAI organization existed, and a bundle id a
+# build was uploaded under can never be reused, or transferred until the app
+# is released. `.iphone` also leaves `com.assemblyai.blurt` for a Mac app that
+# might one day move off `dev.alex.blurt`.
+name: BlurtiOS
+options:
+  bundleIdPrefix: com.assemblyai
+  deploymentTarget:
+    # Matches Package.swift's `.iOS(.v18)`: an app floor below the package's fails
+    # to resolve the dependency at all.
+    iOS: "18.0"
+  developmentLanguage: en
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+    # iPhone and iPad. Restated on every target below, so no target is left
+    # to XcodeGen's per-target preset. An iPad build has to take all four
+    # orientations (App Store validation, for iPad multitasking): the app's
+    # Info.plist gives the iPad all four and keeps the iPhone portrait.
+    TARGETED_DEVICE_FAMILY: "1,2"
+    # Whoever generates the project signs with their own team: XcodeGen expands
+    # `${BLURT_TEAM}` from the environment (`BLURT_TEAM=XXXXXXXXXX xcodegen
+    # generate`). Unset, it stays a reference that resolves to no team, which is
+    # what CI wants — it builds with signing off. App Groups need a paid team.
+    DEVELOPMENT_TEAM: ${BLURT_TEAM}
+    CODE_SIGN_STYLE: Automatic
+    # One package access identifier for every target, so BlurtiOSCore's
+    # `package` declarations reach the app, the keyboard and the tests (and
+    # nothing outside them) without becoming `public` API.
+    SWIFT_PACKAGE_NAME: BlurtiOS
+packages:
+  # The same local package the Mac app carries, reached from App/BlurtiOS.
+  BlurtEngine:
+    path: ../..
+  # The keyboard's engine: KeyboardKit's free core — the input controller, the
+  # layout, the key views, the callouts — as a binary XCFramework. Closed source
+  # under its own licence (AGENTS.md → Settled decisions): nothing of it is
+  # checked in; SPM downloads the zip at build time and verifies the checksum
+  # its Package.swift pins, as it does LicenseKit 2.4.1, the one package it
+  # pulls in. The exact pins here (this one and LicenseKit's below) fix the
+  # versions; tools/swift-pins/Package.resolved locks each to a commit, since
+  # the generated project, where Xcode writes its own Package.resolved, is not
+  # committed, and ios_resolve_packages holds every resolution to it. Move the
+  # two together. check.sh's dependency guard allows this URL in this file
+  # only, spelled exactly like this, with `exactVersion:` on the next line; a
+  # bump is a reviewed diff here, never a float. No licence key or Pro feature.
+  # The Host plugin resolves the return app on iOS 26.4 and later.
+  KeyboardKit:
+    url: https://github.com/KeyboardKit/KeyboardKit.git
+    exactVersion: 11.3.2
+  # KeyboardKit's one dependency, pinned here because its manifest asks only
+  # for `upToNextMajor(from: "2.4.1")`, so KeyboardKit's exact pin alone does not
+  # fix it: 2.4.2 resolved and the iPhone test host crashed at launch. Declared
+  # for the pin only (no target links it; KeyboardKit's product brings it), and
+  # at the URL that manifest names, so SPM sees one package. Allowlisted in
+  # check.sh like KeyboardKit; move it only with a KeyboardKit bump.
+  LicenseKit:
+    url: https://github.com/LicenseKit/LicenseKit.git
+    exactVersion: 2.4.1
+targets:
+  # The iPhone code's logic, apart from its UI, the way BlurtEngine sits apart
+  # from the Mac shell: the App Group contract, the keyboard's model and rules,
+  # the voice state, term packs. No SwiftUI and no views (those stay in the app
+  # and the keyboard). Capture backends live in their respective targets.
+  # Static, so the app and the keyboard each carry their own
+  # copy alongside the engine's, with no framework to embed and no second copy
+  # of the engine inside one process. ios-test.sh gates its line coverage.
+  BlurtiOSCore:
+    type: framework.static
+    platform: iOS
+    # Pure Swift: nothing that links it needs `-ObjC`. XcodeGen 2.49 turned
+    # this on by default for static frameworks, and with it the keyboard
+    # loaded the engine's objects both through this framework and from its
+    # own BlurtEngine dependency — thousands of duplicate symbols at link.
+    requiresObjCLinking: false
+    sources:
+      - path: BlurtiOSCore
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1,2"
+        PRODUCT_BUNDLE_IDENTIFIER: com.assemblyai.blurt.iphone.core
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        # The keyboard links it, so only extension-safe API.
+        APPLICATION_EXTENSION_API_ONLY: YES
+    dependencies:
+      - package: BlurtEngine
+        product: BlurtEngine
+      # The AssemblyAI SDK library (the key validator's types live there).
+      - package: BlurtEngine
+        product: AssemblyAI
+  # Shared colours, label style, wordmark and design tokens. iOS only,
+  # but for the generated DesignTokens.swift, which the Mac app compiles too
+  # (its Branding/ reads the brand palette from it). Static and extension-safe for the
+  # reasons BlurtiOSCore is: the keyboard links it too.
+  BlurtDesign:
+    type: framework.static
+    platform: iOS
+    # As BlurtiOSCore: pure Swift, no `-ObjC` for whatever links it.
+    requiresObjCLinking: false
+    sources:
+      - path: BlurtDesign
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1,2"
+        PRODUCT_BUNDLE_IDENTIFIER: com.assemblyai.blurt.iphone.design
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        APPLICATION_EXTENSION_API_ONLY: YES
+  BlurtiOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: BlurtiOS/Sources
+      - path: ../Shared/AccountOperation.swift
+      - path: ../Shared/AppStorage+SettingSwitch.swift
+      - path: ../Shared/ToolbarContent+Transcript.swift
+      - path: ../Shared/DictationActivity.swift
+      # Both apps share native cue players. The keyboard plays the same assets in WebKit.
+      - path: ../Blurt/Blurt/SoundPackCatalog.swift
+      - path: ../Blurt/Blurt/CuePair.swift
+      - path: ../Blurt/Blurt/Resources/Sounds
+        buildPhase: resources
+      # Sign in with AssemblyAI's consent sheet, the Mac app's own: the same
+      # web authentication session on both, only the window it hangs off
+      # differs (`#if os(macOS)` there).
+      - path: ../Blurt/Blurt/Wizard/Steps/AccountSignIn.swift
+      - path: ../Blurt/Blurt/Wizard/Steps/ResumeOnce.swift
+      # The app's colour sets, generated from Design/tokens.json: the
+      # system-drawn accent and the launch screen's page colour read them.
+      - path: BlurtiOS/Assets.xcassets
+      # Apple's required-reason declarations: App Group UserDefaults (1C8F.1)
+      # and the bundle's own (CA92.1), the only such API either target uses.
+      - path: BlurtiOS/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      # The app icon and wordmark both apps ship (Design/brand), shared rather
+      # than copied: the Icon Composer file targets iOS too (`squares: shared`).
+      - path: ../../Design/brand/AppIcon.icon
+      - path: ../../Design/brand/blurt-ready-logo.png
+        buildPhase: resources
+      # What the keyboard and the app both need of the keyboard: the
+      # KeyboardApp (KeyboardKit asks for it in both targets) and the layout
+      # with its letters-first opening page, which the tests read against Apple's measured
+      # geometry. The keyboard's views stay the extension's own.
+      - path: BlurtKeyboard/Sources/Shared
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1,2"
+        PRODUCT_BUNDLE_IDENTIFIER: com.assemblyai.blurt.iphone
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # The app-level accent, from the catalog, so system-drawn chrome and our
+        # views agree (see the Mac's project.yml and BlurtBrand).
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        # Warnings are failures for our own code, scoped to the target for the
+        # reason App/Blurt/project.yml gives (the project base collides with the
+        # -suppress-warnings Xcode applies to SPM packages).
+        SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+        # UI code defaults to the main actor (Swift 6.2), like the Mac shell;
+        # the capture path and the App Group plumbing opt out with `nonisolated`.
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    # Sign in with AssemblyAI's BLURT_OAUTH_* settings, from the Mac app's
+    # xcconfigs so both apps sign in to the same Connected App with the same
+    # redirect: production's public values, committed, for every
+    # configuration, and a developer's gitignored sandbox override for Debug
+    # (../Blurt/Config/SignIn.xcconfig). Baked into Info.plist below and read
+    # by `OAuthConfiguration.blurt`; any one empty hides sign-in.
+    configFiles:
+      Debug: ../Blurt/Config/SignIn.xcconfig
+      Release: ../Blurt/Config/SignIn.release.xcconfig
+    info:
+      path: BlurtiOS/Info.plist
+      properties:
+        CFBundleDisplayName: Blurt
+        # The name the system's own prompts use, such as Sign in with
+        # AssemblyAI's "Blurt Wants to Use … to Sign In"; the target's name
+        # (BlurtiOS) otherwise.
+        CFBundleName: Blurt
+        CFBundleShortVersionString: "0.1.1"
+        CFBundleVersion: "10"
+        LSApplicationCategoryType: public.app-category.productivity
+        NSMicrophoneUsageDescription: Blurt sends your dictation to AssemblyAI for transcription. The microphone may stay on between dictations during a session.
+        # Never shown: Blurt doesn't ask for the camera. App Store processing
+        # still requires it (ITMS-90683) because the microphone is opened
+        # through AVCaptureSession/AVCaptureDevice (AudioSource), the capture
+        # API cameras share.
+        NSCameraUsageDescription: Blurt uses the microphone for dictation. It doesn’t use the camera.
+        # Keeps the listening window alive while the user is back in the app
+        # they are typing in: iOS ends a backgrounded app's capture without it.
+        UIBackgroundModes: [audio]
+        # The icon zooms into this before the first frame: the app's own page
+        # colour (Assets.xcassets › Page, light and dark), not a blank system
+        # white that reads as a broken icon mid-launch.
+        UILaunchScreen:
+          UIColorName: Page
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        ITSAppUsesNonExemptEncryption: false
+        # Sign in with AssemblyAI; unset or empty values turn it off (see
+        # `configFiles` above and `OAuthConfiguration.blurt`). The redirect
+        # (`com.assemblyai.blurt://oauth/callback`) needs no URL type: the
+        # web authentication session catches it itself.
+        BlurtOAuthClientID: $(BLURT_OAUTH_CLIENT_ID)
+        BlurtOAuthTokenURL: $(BLURT_OAUTH_TOKEN_URL)
+        BlurtOAuthAuthorizeURL: $(BLURT_OAUTH_AUTHORIZE_URL)
+        BlurtOAuthAPIOrigin: $(BLURT_OAUTH_API_ORIGIN)
+        BlurtOAuthDictationOrigin: $(BLURT_OAUTH_DICTATION_ORIGIN)
+        # `blurt://start` — what the keyboard opens to bring the app forward, the
+        # one moment iOS insists on before the microphone may open.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.assemblyai.blurt.iphone
+            CFBundleURLSchemes: [blurt]
+        # A shared key-term list (`.blurtterms`, JSON): declared so a tap on
+        # one in Messages offers Blurt, which opens it as an import.
+        # Not in place: iOS hands the app a copy in its Inbox, which
+        # `TermPack.from` reads and then deletes — an import, never an edit of
+        # the sender's file (and no security-scoped access to manage).
+        LSSupportsOpeningDocumentsInPlace: false
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Blurt key terms
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+            LSItemContentTypes: [com.assemblyai.blurt.terms]
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.assemblyai.blurt.terms
+            UTTypeDescription: Blurt key terms
+            UTTypeConformsTo: [public.json]
+            UTTypeTagSpecification:
+              public.filename-extension: [blurtterms]
+              public.mime-type: application/vnd.blurt.terms+json
+    entitlements:
+      path: BlurtiOS/BlurtiOS.entitlements
+      properties:
+        com.apple.security.application-groups:
+          [group.com.assemblyai.blurt.iphone]
+    dependencies:
+      - package: BlurtEngine
+        product: BlurtEngine
+      # The provider package that runs the engine on AssemblyAI: the app's
+      # transcriber and key check. The keyboard never transcribes, so only here.
+      - package: BlurtEngine
+        product: BlurtAssemblyAI
+      # The AssemblyAI SDK library: Sign in with AssemblyAI's configuration
+      # type (`OAuthConfiguration`) lives there, as on the Mac.
+      - package: BlurtEngine
+        product: AssemblyAI
+      # Linked and embedded here, and only here (KeyboardKit: "must ONLY be
+      # added to the app target"): its two frameworks (KeyboardKit, LicenseKit)
+      # land in BlurtiOS.app/Frameworks, and the keyboard loads that copy
+      # through its runpath. A copy inside the .appex is the crash KeyboardKit
+      # warns about and an ITMS-90206 rejection (no Frameworks/ in an extension).
+      - package: KeyboardKit
+        product: KeyboardKit
+      - target: BlurtiOSCore
+        embed: false
+      - target: BlurtDesign
+        embed: false
+      - target: BlurtKeyboard
+  # Full Access lets the keyboard use the App Group and stream standalone
+  # dictation. A live app session continues to own its own microphone.
+  BlurtKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      # Shared is listed on its own, exactly as the app lists it, so both
+      # targets reach it through one group. Left inside `Sources` it would
+      # also be the app's separate top-level group, and Xcode warns of a file
+      # reference "a member of multiple groups … a malformed project".
+      - path: ../Blurt/Blurt/SoundPackCatalog.swift
+      - path: ../Blurt/Blurt/Resources/Sounds
+        buildPhase: resources
+      - path: BlurtKeyboard/Sources
+        excludes: [Shared]
+      - path: BlurtKeyboard/Sources/Shared
+      - path: ../Shared/DictationActivity.swift
+      - path: BlurtKeyboard/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1,2"
+        PRODUCT_BUNDLE_IDENTIFIER: com.assemblyai.blurt.iphone.keyboard
+        SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        APPLICATION_EXTENSION_API_ONLY: YES
+        # Where the keyboard finds KeyboardKit and LicenseKit at launch: the
+        # app's Frameworks/, two levels up from PlugIns/BlurtKeyboard.appex.
+        # XcodeGen's app-extension preset sets these same three paths; restated
+        # so a preset change cannot drop the one KeyboardKit needs (missing, the
+        # keyboard dies on load with "Library not loaded: @rpath/KeyboardKit").
+        LD_RUNPATH_SEARCH_PATHS:
+          - $(inherited)
+          - "@executable_path/Frameworks"
+          - "@executable_path/../../Frameworks"
+    info:
+      path: BlurtKeyboard/Info.plist
+      properties:
+        CFBundleDisplayName: Blurt
+        CFBundleShortVersionString: "0.1.1"
+        CFBundleVersion: "10"
+        NSMicrophoneUsageDescription: When you tap Start, the Blurt keyboard sends your voice to AssemblyAI for transcription.
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: false
+            PrefersRightToLeft: false
+            PrimaryLanguage: en-US
+            RequestsOpenAccess: true
+    entitlements:
+      path: BlurtKeyboard/BlurtKeyboard.entitlements
+      properties:
+        com.apple.security.application-groups:
+          [group.com.assemblyai.blurt.iphone]
+    dependencies:
+      - package: BlurtEngine
+        product: BlurtEngine
+      - package: BlurtEngine
+        product: BlurtAssemblyAI
+      # Imported, never linked or embedded here. `link: false` makes the
+      # product a target dependency (XcodeGen), so Xcode unpacks the binary
+      # before this target compiles and `import KeyboardKit` resolves, while
+      # the Frameworks phase stays without it; the runpath above finds the
+      # app's copy at launch.
+      - package: KeyboardKit
+        product: KeyboardKit
+        link: false
+      - package: KeyboardKit
+        product: KeyboardKitHostPlugin
+      - target: BlurtiOSCore
+        embed: false
+      - target: BlurtDesign
+        embed: false
+  # Unit tests for the iPhone code — BlurtiOSCore's logic, and what the app and
+  # keyboard build on it — hosted by the app so `@testable import BlurtiOS`
+  # reaches the shell too (the keyboard's sources are compiled into the app).
+  # Core and BlurtDesign are linked into the host already, so the bundle only
+  # imports them.
+  # Swift Testing; `scripts/ios-test.sh` runs them on a simulator.
+  BlurtiOSTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: BlurtiOSTests
+      - path: BlurtKeyboard/Sources/KeyboardCapturePage.swift
+      # The engine tests' hand-stepped clock, compiled in rather than copied:
+      # the window's heartbeat and the hop's return cap sleep on it here.
+      - path: ../../Tests/BlurtEngineTests/Stubs/TestClock.swift
+      # The design's one source, bundled so DesignTokensTests can pin the
+      # compiled DesignTokens.swift to the file it was generated from.
+      - path: Design/tokens.json
+        buildPhase: resources
+      # The iPhone keyboard's measured geometry, one file per profile — the
+      # oracle scripts/keyboard-parity.sh reads Blurt's keyboard against — so
+      # AppleGeometryTests can check each file parses with every number
+      # scripts/apple-geometry.sh reads off the phone, and says whether a
+      # phone measured it.
+      - path: Design/apple-geometry-glass-402.json
+        buildPhase: resources
+      - path: Design/apple-geometry-classic-390.json
+        buildPhase: resources
+      - path: Design/apple-geometry-classic-375.json
+        buildPhase: resources
+    dependencies:
+      - target: BlurtiOS
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1,2"
+        PRODUCT_BUNDLE_IDENTIFIER: com.assemblyai.blurt.iphone.tests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+  # The Apple-keyboard probe: one XCUITest that launches the app on
+  # `-BlurtProbeField` and reads the system keyboard's key frames, so the
+  # keyboard's geometry tokens are measured, not assumed
+  # (scripts/apple-geometry.sh → Design/apple-geometry.json). Its own scheme,
+  # so `xcodebuild test -scheme BlurtiOS` and the periphery scan never see it.
+  BlurtiOSProbe:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: BlurtiOSProbe
+    dependencies:
+      - target: BlurtiOS
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1,2"
+        PRODUCT_BUNDLE_IDENTIFIER: com.assemblyai.blurt.iphone.probe
+        TEST_TARGET_NAME: BlurtiOS
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+# XcodeGen emits a scheme only where one is declared, and `xcodebuild -scheme`
+# needs a shared one. Building the app builds the keyboard it embeds; testing
+# runs the unit tests against it.
+schemes:
+  BlurtiOS:
+    build:
+      targets:
+        BlurtiOS: all
+        BlurtiOSTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        # In parallel: nothing the tests touch is shared. The App Group is
+        # injected (`SharedStore`), and each test builds its own
+        # (`SharedStore.scratch()`, its Darwin signals prefixed with its own
+        # name); the coordinator's presses and its process defaults are per
+        # instance too. Coordinator tests still write UIPasteboard.general but
+        # never read it back. A test that needs a global again injects it
+        # instead of turning this off. The suites that drive the real window,
+        # coordinator or keyboard model stay `.serialized`: the target is
+        # main-actor by default, so their polled waits all share one thread,
+        # and a few dozen at once starved each other past their 30 s bounds.
+        - name: BlurtiOSTests
+          parallelizable: true
+  BlurtiOSProbe:
+    build:
+      targets:
+        BlurtiOS: all
+        BlurtiOSProbe: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - BlurtiOSProbe

@@ -28,7 +28,6 @@ describe("processMeeting processing log", () => {
       meetingPath,
       runCommand: async () => {},
       transcriptionProvider: { async transcribe() { return { speakers: [], segments: [] } } },
-      socialAnalysisProvider: { async analyzeClip() { return { signals: [] } } },
       llmProvider: { async complete() { return { text: "Notes" } } },
     })
 
@@ -44,7 +43,6 @@ describe("processMeeting processing log", () => {
     const stages = logEntries.map((entry: { stage: string }) => entry.stage)
     expect(stages).toContain("extracting_audio")
     expect(stages).toContain("transcribing")
-    expect(stages).toContain("segmenting_video")
     expect(stages).toContain("synthesizing_timeline")
     expect(stages).toContain("generating_notes")
   })

@@ -42,7 +42,6 @@ describe("processMeeting extensions", () => {
       extensionHost: host,
       runCommand: async () => {},
       transcriptionProvider: { async transcribe() { return { speakers: [], segments: [{ id: "t1", speakerId: "speaker_a", startMs: 0, endMs: 2000, text: "Hi" }] } } },
-      socialAnalysisProvider: { async analyzeClip() { return { signals: [] } } },
       llmProvider: { async complete() { return { text: "## Summary\nDone" } } },
     })
 

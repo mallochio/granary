@@ -1,6 +1,5 @@
 import { join } from "node:path"
 
-import type { NormalizedSocialSignal } from "../domain/social-signal"
 import type { SpeakerTranscript } from "../domain/transcript"
 import { artifactPaths } from "../pipeline/process-stage-artifacts"
 import { extractMemoryDocuments } from "./index-meeting-memory"
@@ -35,11 +34,6 @@ export async function reindexMeetingMemory(input: {
   }
 
   const transcript = await Bun.file(paths.transcriptPath).json() as SpeakerTranscript
-  let signals: NormalizedSocialSignal[] = []
-  if (await Bun.file(paths.socialPath).exists()) {
-    const social = await Bun.file(paths.socialPath).json() as { signals?: NormalizedSocialSignal[] }
-    signals = social.signals ?? []
-  }
 
   const notes = notesExist ? await Bun.file(paths.notesPath).text() : undefined
 
@@ -54,7 +48,6 @@ export async function reindexMeetingMemory(input: {
     meetingId: meeting.id,
     meetingTitle: meeting.title,
     transcript,
-    socialSignals: signals,
     notes,
   })
 

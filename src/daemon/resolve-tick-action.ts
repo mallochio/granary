@@ -6,7 +6,7 @@ import type { DaemonState } from "./daemon-state"
 export type TickAction =
   | { type: "none" }
   | { type: "stop_capture"; eventId?: string }
-  | { type: "start_capture"; event: CalendarEvent; includeVideo: boolean }
+  | { type: "start_capture"; event: CalendarEvent }
 
 export function resolveTickAction(input: {
   now: Date
@@ -38,11 +38,7 @@ export function resolveTickAction(input: {
     const startsIn = event.startAt.getTime() - input.now.getTime()
     if (startsIn > leadMs || startsIn < -5 * 60_000) continue
     if (autoRecord !== "on") continue
-    return {
-      type: "start_capture",
-      event,
-      includeVideo: Boolean(input.config.daemon?.captureVideo),
-    }
+    return { type: "start_capture", event }
   }
 
   return { type: "none" }

@@ -5,7 +5,6 @@ export type CliHandlerKey =
   | "skip"
   | "snooze"
   | "stop"
-  | "browse"
   | "process"
   | "doctor"
   | "meet"
@@ -15,7 +14,6 @@ export type CliHandlerKey =
   | "openMedia"
   | "importMedia"
   | "memory"
-  | "chat"
   | "logs"
   | "exportMeeting"
   | "renameSpeaker"
@@ -24,7 +22,6 @@ export type CliHandlerKey =
 
 export type CliRoute =
   | { kind: "handler"; key: CliHandlerKey; args: string[] }
-  | { kind: "open"; mode: "tui" | "text"; args: string[] }
   | { kind: "unknown" }
 
 const COMMAND_TO_HANDLER: Record<string, CliHandlerKey> = {
@@ -34,7 +31,6 @@ const COMMAND_TO_HANDLER: Record<string, CliHandlerKey> = {
   skip: "skip",
   snooze: "snooze",
   stop: "stop",
-  browse: "browse",
   process: "process",
   doctor: "doctor",
   meet: "meet",
@@ -44,7 +40,6 @@ const COMMAND_TO_HANDLER: Record<string, CliHandlerKey> = {
   "open-media": "openMedia",
   import: "importMedia",
   memory: "memory",
-  chat: "chat",
   logs: "logs",
   export: "exportMeeting",
   "rename-speaker": "renameSpeaker",
@@ -63,12 +58,7 @@ export function resolveCliRoute(rawArgs: string[]): CliRoute {
   const args = normalizeCliArgs(rawArgs)
   if (args.length === 0) return { kind: "handler", key: "status", args }
 
-  const command = args[0]
-  if (command === "open") {
-    return { kind: "open", mode: args.includes("--print") ? "text" : "tui", args }
-  }
-
-  const key = COMMAND_TO_HANDLER[command]
+  const key = COMMAND_TO_HANDLER[args[0]]
   if (key) return { kind: "handler", key, args }
   return { kind: "unknown" }
 }
