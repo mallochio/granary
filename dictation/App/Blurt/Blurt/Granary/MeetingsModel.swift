@@ -24,6 +24,8 @@ final class MeetingsModel {
   private(set) var writingNotes: Set<String> = []
   private(set) var results: [MemoryHit] = []
   private(set) var setupError: String?
+  private(set) var speakerIndexError: String?
+  private var speakerNamesRevision = 0
   /// The calendar meeting under way that isn't recorded or skipped.
   private(set) var calendarPrompt: CalendarPrompt?
   var query = "" {
@@ -70,7 +72,28 @@ final class MeetingsModel {
   }
 
   func notes(of meeting: Meeting) -> String? { library.notes(of: meeting) }
-  func transcript(of meeting: Meeting) -> DiarizedTranscript? { library.transcript(of: meeting) }
+  func transcript(of meeting: Meeting) -> DiarizedTranscript? {
+    _ = speakerNamesRevision  // The view rereads the transcript after a label is saved.
+    return library.transcript(of: meeting)
+  }
+
+  func renameSpeaker(_ id: String, in meeting: Meeting, to name: String) throws {
+    try library.renameSpeaker(id, in: meeting, to: name)
+    speakerNamesRevision += 1
+    speakerIndexError = nil
+    guard let processor else {
+      speakerIndexError = "Name saved. Reopen Granary to refresh meeting search."
+      return
+    }
+    Task {
+      do {
+        try await processor.reindex(meeting)
+        scheduleSearch()
+      } catch {
+        speakerIndexError = "Name saved. Reopen Granary to refresh meeting search."
+      }
+    }
+  }
 
   /// A transcript the endpoint just made: a new meeting, titled after the
   /// calendar event under way when it was recorded, or the same recording's

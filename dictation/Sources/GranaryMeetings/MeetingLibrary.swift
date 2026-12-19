@@ -8,6 +8,12 @@ public struct MeetingRecord: Sendable, Equatable, Codable, Identifiable {
     public let stage: String
   }
 
+  struct LegacySpeaker: Sendable, Equatable, Codable {
+    let id: String
+    let label: String
+    let source: String?
+  }
+
   public var id: String
   public var title: String
   /// "imported", "processing", "processed" or "failed".
@@ -19,9 +25,11 @@ public struct MeetingRecord: Sendable, Equatable, Codable, Identifiable {
   /// The recording or file the transcript came from.
   public var sourceMediaPath: String?
   public var lastError: Failure?
+  var speakers: [LegacySpeaker]?
 
   public init(
-    id: String, title: String, status: String, createdAt: String?, attendees: [String]? = nil, sourceMediaPath: String? = nil
+    id: String, title: String, status: String, createdAt: String?, attendees: [String]? = nil,
+    sourceMediaPath: String? = nil
   ) {
     self.id = id
     self.title = title
@@ -64,9 +72,12 @@ public struct MeetingLibrary: Sendable {
 
   /// The app's library in Application Support, reading `~/.granary/meetings`.
   public static func standard(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Self {
-    let support = (try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true))
+    let support =
+      (try? FileManager.default.url(
+        for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true))
       ?? home.appending(path: "Library/Application Support")
-    let legacyHome = ProcessInfo.processInfo.environment["GRANARY_HOME"].map { URL(filePath: $0) } ?? home.appending(path: ".granary")
+    let legacyHome =
+      ProcessInfo.processInfo.environment["GRANARY_HOME"].map { URL(filePath: $0) } ?? home.appending(path: ".granary")
     return Self(
       writableRoot: support.appending(path: "Granary/meetings"),
       readOnlyRoots: [legacyHome.appending(path: "meetings")]
@@ -99,7 +110,26 @@ public struct MeetingLibrary: Sendable {
   }
 
   public func transcript(of meeting: Meeting) -> DiarizedTranscript? {
-    (try? Data(contentsOf: meeting.transcriptURL)).flatMap { try? JSONDecoder().decode(DiarizedTranscript.self, from: $0) }
+    displayTranscript(of: meeting, overrides: (try? speakerNames()[meeting.id]) ?? [:])
+  }
+
+  func displayTranscript(of meeting: Meeting, overrides: [String: String]) -> DiarizedTranscript? {
+    guard let data = try? Data(contentsOf: meeting.transcriptURL),
+      var transcript = try? JSONDecoder().decode(DiarizedTranscript.self, from: data)
+    else {
+      return nil
+    }
+    var labels = transcript.speakerLabels
+    // The old CLI also stored names on meeting.json. A user correction there
+    // takes precedence over diarization; otherwise keep the transcript label.
+    for speaker in meeting.record.speakers ?? [] where speaker.source == "user" || labels[speaker.id] == nil {
+      labels[speaker.id] = speaker.label
+    }
+    var ids = transcript.speakers.map(\.id)
+    var seen = Set(ids)
+    ids += transcript.segments.map(\.speakerId).filter { seen.insert($0).inserted }
+    transcript.speakers = ids.map { .init(id: $0, label: overrides[$0] ?? labels[$0] ?? $0) }
+    return transcript
   }
 
   public func notes(of meeting: Meeting) -> String? {

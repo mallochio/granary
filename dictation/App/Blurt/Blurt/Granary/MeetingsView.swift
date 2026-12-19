@@ -14,6 +14,7 @@ struct MeetingsView: View {
     } detail: {
       if let meeting = model.meetings.first(where: { $0.id == selection }) {
         MeetingDetailView(model: model, meeting: meeting)
+          .id(meeting.id)
       } else {
         ContentUnavailableView(
           model.meetings.isEmpty ? "No Meetings Yet" : "Choose a Meeting",
@@ -33,13 +34,15 @@ struct MeetingsView: View {
   }
 
   @ViewBuilder private var sidebar: some View {
-    if let error = model.setupError {
+    if let error = model.speakerIndexError ?? model.setupError {
       Text(error).foregroundStyle(.secondary).padding()
     }
     if model.query.trimmingCharacters(in: .whitespaces).isEmpty {
       List(model.meetings, selection: $selection) { meeting in
-        MeetingRow(meeting: meeting, isWritingNotes: model.writingNotes.contains(meeting.record.sourceMediaPath ?? meeting.id))
-          .tag(meeting.id)
+        MeetingRow(
+          meeting: meeting, isWritingNotes: model.writingNotes.contains(meeting.record.sourceMediaPath ?? meeting.id)
+        )
+        .tag(meeting.id)
       }
     } else {
       List(model.results, id: \.document.id, selection: $selection) { hit in
@@ -90,11 +93,25 @@ private struct MeetingRow: View {
 private struct MeetingDetailView: View {
   let model: MeetingsModel
   let meeting: Meeting
+  @State private var speakerToRename: DiarizedTranscript.Speaker?
+
+  init(model: MeetingsModel, meeting: Meeting) {
+    self.model = model
+    self.meeting = meeting
+  }
 
   var body: some View {
+    let transcript = model.transcript(of: meeting)
+    let notes = model.notes(of: meeting)
     ScrollView {
       VStack(alignment: .leading, spacing: 12) {
-        Text(meeting.record.title).font(.title2.bold())
+        HStack(alignment: .firstTextBaseline) {
+          Text(meeting.record.title).font(.title2.bold())
+          Spacer()
+          MeetingExportMenu(
+            library: model.library, meeting: meeting, hasNotes: notes != nil,
+            hasTranscript: transcript?.segments.isEmpty == false)
+        }
         if let attendees = meeting.record.attendees, !attendees.isEmpty {
           Text(attendees.joined(separator: ", ")).foregroundStyle(.secondary)
         }
@@ -107,16 +124,24 @@ private struct MeetingDetailView: View {
           }
           .foregroundStyle(.orange)
         }
-        if let notes = model.notes(of: meeting) {
+        if let notes {
           NotesText(markdown: notes)
         }
-        if let transcript = model.transcript(of: meeting) {
+        if let transcript, !transcript.segments.isEmpty {
           DisclosureGroup("Transcript") {
-            let labels = Dictionary(transcript.speakers.map { ($0.id, $0.label) }, uniquingKeysWith: { first, _ in first })
+            let labels = transcript.speakerLabels
             VStack(alignment: .leading, spacing: 6) {
+              Menu("Rename Speaker", systemImage: "pencil") {
+                ForEach(transcript.speakers, id: \.id) { speaker in
+                  let duplicate = transcript.speakers.contains { $0.id != speaker.id && $0.label == speaker.label }
+                  Button(duplicate ? "\(speaker.label) (\(speaker.id))" : speaker.label) { speakerToRename = speaker }
+                }
+              }
               ForEach(transcript.segments, id: \.id) { segment in
-                Text("\(MeetingNotes.mmss(segment.startMs))  \(labels[segment.speakerId] ?? segment.speakerId): \(segment.text)")
-                  .textSelection(.enabled)
+                Text(
+                  "\(MeetingNotes.mmss(segment.startMs))  \(labels[segment.speakerId] ?? segment.speakerId): \(segment.text)"
+                )
+                .textSelection(.enabled)
               }
             }
           }
@@ -128,6 +153,11 @@ private struct MeetingDetailView: View {
       }
       .padding(20)
       .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .sheet(item: $speakerToRename) { speaker in
+      RenameMeetingSpeakerView(name: speaker.label) { name in
+        try model.renameSpeaker(speaker.id, in: meeting, to: name)
+      }
     }
   }
 }

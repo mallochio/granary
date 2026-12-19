@@ -7,7 +7,7 @@ public import Foundation
 /// Voxtral 2 counted from `speaker_0` and Voxtral 3 counts from `speaker_1`
 /// (https://docs.mistral.ai/studio/audio/speech-to-text/diarize-speakers).
 public struct DiarizedTranscript: Sendable, Equatable, Codable {
-  public struct Speaker: Sendable, Equatable, Codable {
+  public struct Speaker: Sendable, Equatable, Codable, Identifiable {
     public let id: String
     public let label: String
 
@@ -65,7 +65,9 @@ public struct DiarizedTranscript: Sendable, Equatable, Codable {
     var idsByKey: [String: String] = [:]
     var keys: [String] = []
     func speakerID(_ raw: String) -> String {
-      let key = raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "unknown" : raw.trimmingCharacters(in: .whitespacesAndNewlines)
+      let key =
+        raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        ? "unknown" : raw.trimmingCharacters(in: .whitespacesAndNewlines)
       if let existing = idsByKey[key] {
         return existing
       }
@@ -111,7 +113,7 @@ public struct DiarizedTranscript: Sendable, Equatable, Codable {
     guard Set(segments.map(\.speakerId)).count > 1 else {
       return plainText
     }
-    let labels = Dictionary(speakers.map { ($0.id, $0.label) }, uniquingKeysWith: { first, _ in first })
+    let labels = speakerLabels
     var turns: [(speaker: String, text: String)] = []
     for segment in segments {
       if let last = turns.last, last.speaker == segment.speakerId {
@@ -121,6 +123,10 @@ public struct DiarizedTranscript: Sendable, Equatable, Codable {
       }
     }
     return turns.map { "\(labels[$0.speaker] ?? "Speaker ?"): \($0.text)" }.joined(separator: "\n\n")
+  }
+
+  public var speakerLabels: [String: String] {
+    Dictionary(speakers.map { ($0.id, $0.label) }, uniquingKeysWith: { first, _ in first })
   }
 
   /// The words alone, in order.

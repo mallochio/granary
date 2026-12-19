@@ -16,6 +16,7 @@ Nothing here has run on a real Mac yet. CI compiles the app, runs its unit tests
 4. In setup, paste a Mistral API key under Transcription service.
 5. Optional: Settings › Styles › Dictation service › Meeting attendees › **Allow Calendar…**, so recordings are titled after the calendar meeting and its attendees' names are spelled right. The menu bar then offers **Record Meeting** or **Skip** while a calendar meeting is under way.
 6. Optional: Settings › General › **Maximum length** caps the time a recording spends capturing audio (3 hours by default). A recording also stops after 15 minutes without speech. The custom endpoint estimates speech from audio level; AssemblyAI uses live words. Granary keeps the audio for transcription and shows why it stopped.
+7. In **Meetings**, open a meeting and expand **Transcript** to use **Rename Speaker**. Choose **Export** beside the meeting title to save notes (plain, Obsidian or Notion Markdown, or structured JSON when available) or a timestamped transcript with the displayed names. Exports are local; renaming does not rewrite the speech or existing notes.
 
 Known to be untested:
 - dictation and meeting transcription against the live Mistral API, including `context_bias` and diarization;
@@ -26,7 +27,7 @@ Known to be untested:
 
 ## Your old meetings (`~/.granary`)
 
-Granary reads `~/.granary/meetings` in place and never writes, moves or deletes anything there. On launch it indexes those meetings into its own database at `~/Library/Application Support/Granary/memory.db`; new meetings are stored in `~/Library/Application Support/Granary/meetings`, in the same folder layout (`meeting.json`, `analysis/transcript.normalized.json`, `analysis/notes.md`). The old `~/.granary/memory.db` is not opened.
+Granary reads `~/.granary/meetings` in place and never writes, moves or deletes anything there. On launch it indexes those meetings into its own database at `~/Library/Application Support/Granary/memory.db`; new meetings are stored in `~/Library/Application Support/Granary/meetings`, in the same folder layout (`meeting.json`, `analysis/transcript.normalized.json`, `analysis/notes.md`). Speaker-name overrides for both libraries stay in Application Support. The old `~/.granary/memory.db` is not opened.
 
 To check that nothing changed, run this before opening the new app and again after:
 

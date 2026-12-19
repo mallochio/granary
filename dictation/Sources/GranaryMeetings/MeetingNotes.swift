@@ -45,7 +45,9 @@ public enum MeetingNotes {
         "items": [
           "type": "object",
           "properties": [
-            "heading": ["type": "string", "description": "Section heading without leading #, such as Summary or Action Items."],
+            "heading": [
+              "type": "string", "description": "Section heading without leading #, such as Summary or Action Items.",
+            ],
             "body": ["type": "string", "description": "Section content in Markdown, including citations."],
           ] as [String: any Sendable],
           "required": ["heading", "body"],
@@ -62,7 +64,9 @@ public enum MeetingNotes {
   public static func prompt(title: String, transcript: DiarizedTranscript, pastContext: [MemoryHit]) -> String {
     let labels = Dictionary(transcript.speakers.map { ($0.id, $0.label) }, uniquingKeysWith: { first, _ in first })
     let lines = transcript.segments.map { "[\(mmss($0.startMs))] \(labels[$0.speakerId] ?? $0.speakerId): \($0.text)" }
-    let memory = pastContext.map { "[Past Context: \($0.meetingTitle ?? $0.document.meetingID) / \($0.document.kind.rawValue)] \($0.document.content)" }
+    let memory = pastContext.map {
+      "[Past Context: \($0.meetingTitle ?? $0.document.meetingID) / \($0.document.kind.rawValue)] \($0.document.content)"
+    }
     return """
       You are Granary, a local-first meeting intelligence assistant. Produce Granola-like notes, but richer: combine what was said from the Mistral diarized transcript with relevant past memory.
 
@@ -176,22 +180,27 @@ public enum MeetingNotes {
   /// A meeting's passages for the memory index: each transcript segment, the
   /// whole notes, and each `##` notes section, kinded by its heading. A port of
   /// `extractMemoryDocuments`, with the same ids.
-  public static func memoryDocuments(meetingID: String, transcript: DiarizedTranscript, notes: String?) -> [MemoryDocument] {
+  public static func memoryDocuments(meetingID: String, transcript: DiarizedTranscript, notes: String?)
+    -> [MemoryDocument]
+  {
+    let labels = transcript.speakerLabels
     var documents = transcript.segments.map { segment in
-      MemoryDocument(
+      let content = labels[segment.speakerId].map { "\($0): \(segment.text)" } ?? segment.text
+      return MemoryDocument(
         id: "\(meetingID)-\(segment.id)",
         meetingID: meetingID,
         kind: .transcriptSegment,
         speakerID: segment.speakerId,
         startMs: segment.startMs,
         endMs: segment.endMs,
-        content: segment.text
+        content: content
       )
     }
     guard let notes, !notes.isEmpty else {
       return documents
     }
-    documents.append(MemoryDocument(id: "\(meetingID)-notes", meetingID: meetingID, kind: .meetingSummary, content: notes))
+    documents.append(
+      MemoryDocument(id: "\(meetingID)-notes", meetingID: meetingID, kind: .meetingSummary, content: notes))
     for (index, section) in splitSections(notes).enumerated() {
       var lines = section.components(separatedBy: "\n")
       let headingLine = lines.removeFirst().trimmingCharacters(in: .whitespaces)
@@ -202,9 +211,12 @@ public enum MeetingNotes {
       let heading = headingLine.lowercased()
       let kind: MemoryKind =
         heading.contains("decision")
-        ? .decision : heading.contains("action") ? .actionItem : heading.contains("question") ? .openQuestion : .noteSection
+        ? .decision
+        : heading.contains("action") ? .actionItem : heading.contains("question") ? .openQuestion : .noteSection
       documents.append(
-        MemoryDocument(id: "\(meetingID)-note-section-\(index)", meetingID: meetingID, kind: kind, content: "\(headingLine): \(content)")
+        MemoryDocument(
+          id: "\(meetingID)-note-section-\(index)", meetingID: meetingID, kind: kind,
+          content: "\(headingLine): \(content)")
       )
     }
     return documents
