@@ -35,7 +35,9 @@ struct MeetingAutoRecordSection: View {
           Text(hours == 1 ? "1 hour" : "\(hours) hours").tag(hours)
         }
       }
-      .onChange(of: maximumHours) { _, hours in model.maximumRecordingLength = MaximumRecordingLength.duration(hours: hours) }
+      .onChange(of: maximumHours) { _, hours in
+        model.maximumRecordingLength = MaximumRecordingLength.duration(hours: hours)
+      }
     } header: {
       Text("Meetings")
     } footer: {
