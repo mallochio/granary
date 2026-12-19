@@ -1,0 +1,406 @@
+name: Blurt
+options:
+  bundleIdPrefix: dev.alex
+  deploymentTarget:
+    macOS: "15.0"
+  developmentLanguage: en
+# Build configurations. Debug and Release are the usual pair; Debug-Local is a
+# debug variant used only by scripts/dev-build.sh for a clean local install
+# build. It exists so dev-build.sh can drop UITEST_HOOKS by selecting a
+# configuration (-configuration Debug-Local) instead of passing a global
+# SWIFT_ACTIVE_COMPILATION_CONDITIONS override on the xcodebuild command line.
+# That override is applied to EVERY target in the graph — including SwiftPM
+# dependencies — and replaces (not appends to) their value, silently stripping
+# any compilation conditions the dependency packages set for themselves. A
+# per-config setting only touches this app target, so the dependencies keep
+# their own flags. Any custom `configs` map must list every configuration, so
+# Debug/Release are repeated here.
+configs:
+  Debug: debug
+  Debug-Local: debug
+  Release: release
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MACOSX_DEPLOYMENT_TARGET: "15.0"
+    ARCHS: "$(ARCHS_STANDARD)"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "602F699488189767137DF15633B967B1371ACD86"
+    DEVELOPMENT_TEAM: "B2VQF7Q2QY"
+    ENABLE_HARDENED_RUNTIME: YES
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    # The brand green, from Blurt/Assets.xcassets. An app-level accent color has
+    # to come from the asset catalog: SwiftUI's `.tint(_:)` reaches only views,
+    # while AppKit chrome the app never draws itself — the Settings window's
+    # toolbar selection, focus rings, text selection — resolves
+    # `NSColor.controlAccentColor`, which consults *this* setting (falling back
+    # to the user's system accent when it's unset). See `BlurtBrand`.
+    ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    DEAD_CODE_STRIPPING: YES
+    # Sparkle's public EdDSA key (base64), baked into Info.plist as
+    # SUPublicEDKey. Generated once with Sparkle's `generate_keys`; the private
+    # half never leaves the maintainer's keychain and the release-build secret.
+    # release-build.sh refuses to ship while this is still the placeholder.
+    SPARKLE_PUBLIC_ED_KEY: "3RdSHCmCH/BOqgV/FR01c4VZDi6uylEigDq4PFBaCpQ="
+    # The appcast every copy polls, baked into Info.plist as SUFeedURL. A build
+    # setting rather than a literal only so `release-build.sh --staging` can
+    # point an update rehearsal at the sparkle-staging prerelease instead; every
+    # other build — and every release — gets this value, and release-build.sh
+    # reads it back out of the built app against `sparkle_feed_url` in
+    # release-lib.sh.
+    BLURT_SPARKLE_FEED_URL: https://github.com/AssemblyAI/blurt/releases/latest/download/appcast.xml
+  configs:
+    Release:
+      VALIDATE_PRODUCT: YES
+    # Everyday dev builds sign with the Apple Development cert (in the login
+    # keychain), never the Developer ID release key. That key lives in a
+    # dedicated, normally-locked keychain used only by scripts/release-build.sh,
+    # so daily builds must not depend on it being unlocked. Same team
+    # (B2VQF7Q2QY), so DEVELOPMENT_TEAM above still applies. See RELEASE.md.
+    Debug:
+      CODE_SIGN_IDENTITY: "Apple Development"
+    Debug-Local:
+      CODE_SIGN_IDENTITY: "Apple Development"
+packages:
+  BlurtEngine:
+    path: ../..
+  # The app's one remote package: the in-place updater (see ARCHITECTURE.md → Updates).
+  # Pinned to an exact version so an update to the updater is a reviewed diff
+  # here, never a silent float. A version is a tag, so the commit it names is
+  # locked in tools/swift-pins/Package.resolved (the generated project, where
+  # Xcode writes its own, isn't committed) and every resolution is held to it:
+  # move both together (tools/swift-pins/Package.swift says how). The engine
+  # stays dependency-free; check.sh allows this URL and nothing else.
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.10.1
+targets:
+  Blurt:
+    type: application
+    platform: macOS
+    settings:
+      base:
+        # All-lowercase bundle id. macOS records the Accessibility TCC client in
+        # lowercase, but LaunchServices resolves the Privacy list against the
+        # app's declared (case-preserving) id. A mixed-case id therefore never
+        # matches its own TCC record, so Blurt stays invisible in the
+        # Accessibility list. Keeping the canonical id lowercase makes tccd and
+        # LaunchServices agree. Set explicitly to override XcodeGen's derived
+        # `dev.alex.Blurt` (from `bundleIdPrefix` + target name).
+        #
+        # Debug builds carry a DIFFERENT id (and a different display name, and a
+        # different install path — see the post-build script) so a dev build is a
+        # separate app to macOS rather than a replacement for the release. TCC
+        # keys a permission on bundle id + designated requirement, so without the
+        # split, installing a dev build over /Applications/Blurt.app inherits the
+        # release's row while failing the requirement stored with it: the
+        # Accessibility toggle stays switched on and `AXIsProcessTrusted()` keeps
+        # returning false. Two ids means two rows, granted independently, and
+        # neither build can strand the other. (The launch-time self-heal in
+        # `AppDelegate.runAccessibilityGrantMigration` still covers what a split
+        # id cannot: an ad-hoc contributor build, whose requirement changes on
+        # every rebuild under one id, and a rotated release certificate.)
+        #
+        # The **debug** id is the default and `Release` opts in to the shipping
+        # one, not the other way round: a configuration added later then defaults
+        # to the id that cannot disturb a shipped install.
+        PRODUCT_BUNDLE_IDENTIFIER: dev.alex.blurt.dev
+        # Drives CFBundleName/CFBundleDisplayName (see `info:` below) and the
+        # post-build install's destination bundle name, so the two apps are
+        # distinguishable everywhere they are listed side by side: the Dock, the
+        # menu bar, /Applications, and — the one that matters — the Privacy &
+        # Security rows the user has to toggle. PRODUCT_NAME deliberately stays
+        # `Blurt` in both: it names the executable and the built product, which
+        # every script and DerivedData path is written against.
+        BLURT_APP_NAME: Blurt Dev
+        # Treat warnings as errors for our own app code. Scoped to this target
+        # (not project base) so it doesn't collide with the -suppress-warnings
+        # Xcode applies to SPM dependency packages (the engine package).
+        SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+        # The app shell is main-thread UI code, so default every declaration to
+        # @MainActor (Swift 6.2) instead of annotating each type by hand. Scoped
+        # to this target only: the engine package keeps explicit, deliberate
+        # isolation, and genuinely off-main app code (the CGEventTap C callback,
+        # the UI-test pipeline stubs) opts out with `nonisolated`.
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        # A package access identifier so the generated DesignTokens.swift (see
+        # `sources:`), whose declarations are `package` for the iPhone's
+        # BlurtDesign framework, compiles here as it is.
+        SWIFT_PACKAGE_NAME: Blurt
+      configs:
+        # The XCUITest harness + leak/hotkey test seams compile only when
+        # UITEST_HOOKS is set (see the `#if UITEST_HOOKS` blocks). It's on for the
+        # Debug config — so Xcode, check.sh, uitest.sh, and leaks.sh all get the
+        # scaffolding — and off for Debug-Local, which scripts/dev-build.sh selects
+        # for a clean local install build with the test scaffolding excluded.
+        # (DEBUG is listed explicitly since setting this key overrides the value
+        # XcodeGen would otherwise derive for a debug config.)
+        Debug:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG UITEST_HOOKS
+        Debug-Local:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
+        # The shipping identity, opted into by the one configuration that ships.
+        Release:
+          PRODUCT_BUNDLE_IDENTIFIER: dev.alex.blurt
+          BLURT_APP_NAME: Blurt
+    # Sign in with AssemblyAI's BLURT_OAUTH_* settings. Every configuration
+    # signs in to production, whose values are public and committed
+    # (Config/SignIn.release.xcconfig). A dev build can sign in to one of
+    # AssemblyAI's sandbox deployments instead through a gitignored include
+    # (see Config/SignIn.xcconfig). Baked into Info.plist below and read by
+    # `OAuthConfiguration.blurt`.
+    configFiles:
+      Debug: Config/SignIn.xcconfig
+      Debug-Local: Config/SignIn.xcconfig
+      Release: Config/SignIn.release.xcconfig
+    sources:
+      - path: Blurt
+      - path: ../Shared/AccountOperation.swift
+      - path: ../Shared/AppStorage+SettingSwitch.swift
+      - path: ../Shared/ToolbarContent+Transcript.swift
+      - path: ../Shared/DictationActivity.swift
+      # Shared with BlurtUITests: the single source of truth for UI-test
+      # identifiers/sentinels (see Shared/UITestIdentifiers.swift).
+      - path: Shared
+      # The design tokens both apps draw with, generated from
+      # App/BlurtiOS/Design/tokens.json by scripts/design-sync.sh: the brand
+      # palette here comes from the same file as the iPhone's (see BlurtBrand).
+      - path: ../BlurtiOS/BlurtDesign/DesignTokens.swift
+      # The brand assets both apps ship (Design/brand), so neither app's folder
+      # is a dependency of the other.
+      - path: ../../Design/brand/AppIcon.icon
+      - path: ../../Design/brand/blurt-ready-logo.png
+        buildPhase: resources
+    info:
+      path: Blurt/Info.plist
+      properties:
+        # Both come from BLURT_APP_NAME (see settings above), so a debug build is
+        # "Blurt Dev" wherever macOS names it and the release stays "Blurt".
+        CFBundleName: $(BLURT_APP_NAME)
+        CFBundleDisplayName: $(BLURT_APP_NAME)
+        CFBundleVersion: "83"
+        CFBundleShortVersionString: "0.1.84"
+        LSMinimumSystemVersion: "15.0"
+        LSApplicationCategoryType: public.app-category.productivity
+        # Audio and video files open in Blurt to be transcribed — dropped on
+        # the Dock icon, or from Finder's Open With (`application(_:open:)`) —
+        # as an alternate handler, so Blurt never becomes the default app for
+        # a file type.
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Audio or Video File
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.audiovisual-content
+        # `blurt://dictate?style=<name or id>` (`DictationLink`): starts or ends
+        # a dictation in a style from outside Blurt, so a shortcut in Raycast,
+        # Shortcuts or a Stream Deck reaches any style without a trigger key of
+        # its own — and without Blurt taking a key+modifier chord. Routed in
+        # `application(_:open:)`, beside opened files. The iPhone app registers
+        # the same scheme.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.assemblyai.blurt.mac
+            CFBundleURLSchemes: [blurt]
+        NSMicrophoneUsageDescription: Blurt sends your voice to AssemblyAI to transcribe dictations and recordings.
+        # The main window's Record button: system audio beside the microphone.
+        NSAudioCaptureUsageDescription: Blurt sends audio from your Mac and microphone to AssemblyAI to transcribe meetings and calls.
+        # Required to send Apple Events at all: without this key macOS terminates
+        # the process on the first send rather than prompting. Shown in the
+        # "Blurt wants to control Spotify" / "... control Music" consent dialogs, so it
+        # must read as a reason, not a feature name. See MediaPauseController.
+        NSAppleEventsUsageDescription: Blurt pauses music while you dictate and resumes playback when you finish.
+        # Sign in with AssemblyAI; unset or empty values turn it off (see
+        # `configFiles` above and `OAuthConfiguration.blurt`).
+        BlurtOAuthClientID: $(BLURT_OAUTH_CLIENT_ID)
+        BlurtOAuthTokenURL: $(BLURT_OAUTH_TOKEN_URL)
+        BlurtOAuthAuthorizeURL: $(BLURT_OAUTH_AUTHORIZE_URL)
+        BlurtOAuthAPIOrigin: $(BLURT_OAUTH_API_ORIGIN)
+        BlurtOAuthDictationOrigin: $(BLURT_OAUTH_DICTATION_ORIGIN)
+        # Sparkle. The feed is a stable release-asset URL (the
+        # BLURT_SPARKLE_FEED_URL setting above): release-publish.sh attaches
+        # appcast.xml to every release, so /latest/download/ always resolves to
+        # the newest one. The public EdDSA key verifies each update
+        # before it is installed — its private half is the SPARKLE_ED_PRIVATE_KEY
+        # secret release-build.sh signs with (see RELEASE.md). Checks are on by
+        # default (which also skips Sparkle's "check automatically?" prompt) and
+        # daily; installing without asking stays opt-in. Only the shipping bundle
+        # id starts the updater at all (see UpdaterModel).
+        SUFeedURL: $(BLURT_SPARKLE_FEED_URL)
+        SUPublicEDKey: $(SPARKLE_PUBLIC_ED_KEY)
+        SUEnableAutomaticChecks: true
+        SUScheduledCheckInterval: 86400
+    entitlements:
+      path: Blurt/Blurt.entitlements
+      properties:
+        com.apple.security.app-sandbox: false
+        com.apple.security.device.audio-input: true
+        com.apple.security.network.client: true
+        # The hardened runtime blocks outgoing Apple Events unless the app carries
+        # this exception. Blurt is notarized WITH the hardened runtime (see
+        # release-build.sh), so the entitlement — not just the usage string — is
+        # what makes the media pause work in a shipped build.
+        com.apple.security.automation.apple-events: true
+    dependencies:
+      - package: BlurtEngine
+        product: BlurtEngine
+      # The AssemblyAI SDK library (the key validator's types live there).
+      - package: BlurtEngine
+        product: AssemblyAI
+      - package: Sparkle
+        product: Sparkle
+      # The provider package that runs the engine on AssemblyAI (the
+      # transcriber, read-aloud's voice and LLM, sign-in).
+      - package: BlurtEngine
+        product: BlurtAssemblyAI
+    postBuildScripts:
+      - name: Install to /Applications
+        script: |
+          set -e
+          # Debug-only: installs a re-signed copy at a stable path so TCC will
+          # register Blurt in the Accessibility / Input Monitoring lists.
+          # Release builds skip this — the release-build.sh script handles
+          # staging, secure-timestamp signing, DMG creation, and notarization
+          # separately.
+          case "$CONFIGURATION" in
+            Debug | Debug-Local) ;; # local dev + test builds install
+            *)
+              echo "Skipping Install to /Applications for $CONFIGURATION builds."
+              exit 0
+              ;;
+          esac
+          if [ "${CODE_SIGNING_ALLOWED:-YES}" = "NO" ]; then
+            echo "Skipping Install to /Applications: codesigning disabled (CI / health check)."
+            exit 0
+          fi
+          if [ "${CODE_SIGN_IDENTITY:-}" = "-" ]; then
+            # Ad-hoc identity — the UI-test / CI build (scripts/uitest.sh and
+            # check.sh sign ad-hoc so the XCUITest runner satisfies library
+            # validation). The Developer ID re-sign below can't run without the
+            # maintainer's cert, and the tests launch the app straight from
+            # DerivedData, so there's nothing to install.
+            echo "Skipping Install to /Applications: ad-hoc signing (UI test / CI)."
+            exit 0
+          fi
+          # Copy + re-sign into /Applications so TCC sees a permanent path.
+          # (Xcode/CLI builds otherwise live in DerivedData / /tmp — paths
+          # macOS treats as transient and refuses to add to the Privacy
+          # & Security toggle list.) Falls back to ~/Applications if the
+          # system folder isn't writable on this machine.
+          #
+          # The destination is named for BLURT_APP_NAME, not PRODUCT_NAME, so a
+          # debug build lands at "/Applications/Blurt Dev.app" and leaves a
+          # released /Applications/Blurt.app in place. Nothing about the built
+          # product changes — PRODUCT_NAME still names the bundle in
+          # BUILT_PRODUCTS_DIR and the executable inside it — only where this
+          # copy goes and what Finder calls it.
+          if [ -w /Applications ]; then
+            DEST="/Applications/${BLURT_APP_NAME}.app"
+          else
+            DEST="$HOME/Applications/${BLURT_APP_NAME}.app"
+            mkdir -p "$HOME/Applications"
+          fi
+          rm -rf "$DEST"
+          cp -R "$BUILT_PRODUCTS_DIR/${PRODUCT_NAME}.app" "$DEST"
+
+          # Re-sign with the Apple Development cert (login keychain), matching the
+          # build above — NOT the Developer ID release key (dedicated locked
+          # keychain, release-only).
+          # Errors are NOT swallowed.
+          IDENTITY="Apple Development"
+          ENTS="${SRCROOT}/Blurt/Blurt.entitlements"
+          # Pin an explicit, TEAM-based designated requirement. TCC keys the
+          # Accessibility / Input Monitoring grant to the app's designated
+          # requirement, and codesign's DEFAULT DR for an Apple Development cert
+          # pins the specific leaf cert's Common Name ("Apple Development: … (ID)")
+          # — which changes every time that cert rotates (they expire ~yearly and
+          # Xcode reissues them), silently orphaning the grant ("toggle on, still
+          # denied"). A team-based DR stays stable across cert rotation, which is
+          # what keeps a dev build's own Accessibility row granted from one
+          # `dev-build.sh` run to the next. It does NOT make dev and release one
+          # identity to TCC — a release carries codesign's default Developer ID
+          # requirement, which this satisfies in neither direction — and it no
+          # longer needs to: the two are separate apps under separate ids.
+          REQ='designated => identifier "'"${PRODUCT_BUNDLE_IDENTIFIER}"'" and anchor apple generic and certificate leaf[subject.OU] = "'"${DEVELOPMENT_TEAM}"'"'
+          # Inside-out signing: Debug builds emit unsigned dylibs
+          # (__preview.dylib, Blurt.debug.dylib). Signing the bundle
+          # alone doesn't recurse, so verify fails. Sign nested code first.
+          find "$DEST" -type f \( -name "*.dylib" -o -name "*.so" \) \
+            -print0 | while IFS= read -r -d '' f; do
+            codesign --force --sign "$IDENTITY" --options runtime "$f"
+          done
+          codesign --force --sign "$IDENTITY" \
+            --entitlements "$ENTS" \
+            --options runtime \
+            -r="$REQ" \
+            "$DEST"
+          codesign --verify --strict --verbose=1 "$DEST"
+          echo "Installed: $DEST"
+
+          # Keep LaunchServices pointing only at the stable install. This build
+          # also leaves a copy in DerivedData ($BUILT_PRODUCTS_DIR) registered
+          # under the same bundle id; if it lingers, macOS can resolve the id to
+          # that transient path and Blurt disappears from the Accessibility
+          # list. Drop the DerivedData copy and (re)register the install.
+          LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+          "$LSREGISTER" -u "$BUILT_PRODUCTS_DIR/${PRODUCT_NAME}.app" >/dev/null 2>&1 || true
+          "$LSREGISTER" -f "$DEST" >/dev/null 2>&1 || true
+        basedOnDependencyAnalysis: false
+    scheme:
+      testPlans:
+        # Blurt.xctestplan runs the BlurtUITests suite once, with no retry (a
+        # failure is a failure, fixed at its cause), and keeps
+        # screenshots/attachments even on success, so a CI failure has the
+        # UI state attached to the .xcresult. Engine coverage + the sanitizer
+        # passes stay on the SPM `swift test` path in check.sh (SPM tests aren't
+        # xcodebuild targets, so a test plan can't run them).
+        - path: Blurt.xctestplan
+          defaultPlan: true
+      testTargets:
+        - BlurtUITests
+      gatherCoverageData: false
+      commandLineArguments: {}
+      environmentVariables: {}
+      # Keep both runtime diagnostics on (their scheme default): the Main Thread
+      # Checker catches UI/AppKit work off the main thread, and the Thread
+      # Performance Checker flags priority inversions and long main-thread stalls
+      # — both directly relevant to a low-latency audio app.
+      disableMainThreadChecker: false
+      disableThreadPerformanceChecker: false
+  # XCUITest integration suite. A UI-testing bundle that launches the real Blurt
+  # app (built Debug, where the `-BlurtUITest` harness in the UITest*.swift files is
+  # compiled in) and drives the settings window, the menu bar item, and the
+  # record → transcribe → paste pipeline against the app's offline test doubles.
+  # Runs from the `Blurt` scheme's test action (`xcodebuild test`).
+  BlurtUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: BlurtUITests
+      # The shared UI-test identifiers/sentinels, compiled into this bundle too
+      # (it can't import the app module's symbols) — one source, no duplication.
+      - path: Shared
+    dependencies:
+      - target: Blurt
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.alex.blurt.uitests
+        # The app target this bundle drives — XcodeGen wires it as the UI-test
+        # target application, so `XCUIApplication()` launches Blurt.
+        TEST_TARGET_NAME: Blurt
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "6.0"
+        # Warnings are failures for the test sources too, matching the app target.
+        # Scoped here (not project base) to avoid colliding with the
+        # -suppress-warnings Xcode applies to the SPM dependency packages.
+        SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+        # The test bundle is never notarized; keep it out of the hardened-runtime
+        # / signing requirements the app target carries.
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGNING_REQUIRED: NO
+        # Must override the project-base ENABLE_HARDENED_RUNTIME: YES. With the
+        # ad-hoc signing the check/uitest scripts use, the hardened runtime turns
+        # on library validation, which refuses to map the (teamless) ad-hoc
+        # .xctest into the (teamless) ad-hoc XCTRunner — dyld fails the load with
+        # "different Team IDs" and the runner exits before any test runs. The
+        # bundle never ships, so it has no need for the hardened runtime.
+        ENABLE_HARDENED_RUNTIME: NO

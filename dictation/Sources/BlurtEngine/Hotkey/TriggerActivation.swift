@@ -1,0 +1,106 @@
+/// How the dictation trigger key activates a recording. The default keeps one
+/// key doing both jobs — a quick tap toggles recording on and off, a longer
+/// hold is push-to-talk — and the other two narrow it to a single gesture for
+/// users who keep triggering the one they didn't mean. The raw value is what
+/// `TriggerActivationStore` persists, so it follows `DefaultsKey`'s rule:
+/// rename a case freely, its raw value never.
+public enum TriggerActivation: String, CaseIterable, Sendable {
+  /// Tap to toggle *and* hold to talk — the shipped behavior, and the unset
+  /// default (`fromPersisted`).
+  case tapOrHold = "TapOrHold"
+  /// Tap to toggle only: every release latches recording on, however long the
+  /// key was held, and the next tap stops it.
+  case tap = "Tap"
+  /// Hold to talk only: recording runs exactly while the key is down, so a
+  /// release always stops and nothing ever latches.
+  case hold = "Hold"
+
+  /// Menu-picker title, e.g. "Tap or hold".
+  public var label: String {
+    switch self {
+    case .tapOrHold:
+      return "Tap or hold"
+
+    case .tap:
+      return "Tap"
+
+    case .hold:
+      return "Hold"
+    }
+  }
+
+  /// The verb for pressing the key to start, lowercase for mid-sentence use:
+  /// "Click into any text field, tap ⌘ …". Tap-or-hold says "tap" — the
+  /// quicker of its two gestures, and the one a first try reaches for.
+  public var startVerb: String {
+    switch self {
+    case .tapOrHold, .tap:
+      return "tap"
+
+    case .hold:
+      return "hold"
+    }
+  }
+
+  /// Decodes a persisted raw value, falling back to the shipped tap-or-hold
+  /// behavior for unset ("") or unknown values. The single decode-with-default
+  /// rule shared by `TriggerActivationStore` and the `@AppStorage` view that
+  /// reads the raw slot directly (so it re-renders live on a Settings change).
+  public static func fromPersisted(_ raw: String) -> Self {
+    Self(rawValue: raw) ?? .tapOrHold
+  }
+
+  /// How to use a key under this mode, for what it does: the ready screen's
+  /// key rows ("Tap once to start and again to stop. Hold to talk."). Lives here rather than
+  /// at the SwiftUI call site so the wording stays beside the behavior it
+  /// describes (and inside the tested target).
+  public func hint(for action: TriggerKeyAction) -> String {
+    let verb =
+      switch action {
+      case .readAloud:
+        "listen"
+
+      case .ask:
+        "ask"
+
+      case .rewrite:
+        "rewrite"
+
+      case .compose:
+        "give instructions"
+
+      case .command:
+        "give a command"
+
+      case .dictate, .off:
+        "talk"
+      }
+    switch self {
+    case .tapOrHold:
+      return "Tap once to start and again to stop. Hold to \(verb)."
+
+    case .tap:
+      return "Tap once to start and again to stop."
+
+    case .hold:
+      return "Hold to \(verb). Release to stop."
+    }
+  }
+
+  /// Whether releasing the trigger latches the recording on (tap-to-toggle)
+  /// rather than stopping it, given how long this press was held. Only presses
+  /// that *started* the recording ask — a release over an already-latched
+  /// recording always stops (see `DictationKeyGate.modifierUp`).
+  func latchesOnRelease(heldFor held: Duration, holdThreshold: Duration) -> Bool {
+    switch self {
+    case .tapOrHold:
+      return held < holdThreshold
+
+    case .tap:
+      return true
+
+    case .hold:
+      return false
+    }
+  }
+}

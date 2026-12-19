@@ -1,0 +1,192 @@
+name: codeql
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**"]
+  pull_request:
+    branches: [main]
+    paths-ignore: ["docs/**"]
+  schedule:
+    # Weekly re-scan so newly-published CodeQL queries run against main even
+    # during quiet periods. Monday 07:00 UTC.
+    - cron: "0 7 * * 1"
+  workflow_dispatch: # manual run (e.g. to validate the swift scan on a branch)
+
+# Cancel superseded runs on PRs only. On main a cancelled scan isn't free: the
+# Swift job takes ~50 min, so with cancel-in-progress nearly every push to main
+# was cancelled by the next merge — and codeql-action uploads a cancelled
+# analysis as an "unsuccessful execution", which code scanning reports as
+# "CodeQL exited with errors". Without cancellation, main runs queue: GitHub
+# keeps at most one pending run per group and drops the older pending one
+# before it starts (so it uploads nothing), and the in-flight scan finishes.
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # The interpreted languages — cheap (Linux, no build). Runs on every trigger,
+  # PRs included, so issues are caught pre-merge: `actions` covers the workflows
+  # (injection), `python` covers the evals harness under evals/. One matrix job,
+  # so the check names stay "Analyze (actions)" / "Analyze (python)".
+  interpreted:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, python]
+    permissions:
+      security-events: write # upload SARIF results to code scanning
+      actions: read # required to read workflow runs on private repos
+      contents: read # checkout
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: "/language:${{ matrix.language }}"
+
+  # Swift analysis — expensive (a full macOS build). Skipped on PRs: check.yml
+  # already gates every PR with a macOS build, so running a second one here just
+  # to trace it doubles the per-PR cost. Instead it runs on push to main, the
+  # weekly schedule, and manual dispatch — so main + the schedule still scan all
+  # the Swift code, just off the PR critical path.
+  swift:
+    name: Analyze (swift)
+    if: github.event_name != 'pull_request'
+    runs-on: macos-26
+    # Clean scans take 47-70 min, and a timeout reports exactly like a
+    # cancellation ("CodeQL exited with errors") and uploads nothing, so leave
+    # real headroom. 90 wasn't: the scans of 98c5be05 and 5f5639df hit it, both
+    # still in the traced iPhone build — which took 14-34 min on the runs that
+    # finished — after a normal ~25 min Mac build. A scan that reaches 150 is
+    # stuck, not slow.
+    timeout-minutes: 150
+    env:
+      DERIVED: ${{ github.workspace }}/DerivedData-codeql
+    permissions:
+      security-events: write
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Cache the resolved SwiftPM checkouts so we don't re-clone the SDKs'
+      # full git history on every run. Reuse only the reviewed lockfile.
+      - name: Cache SwiftPM checkouts
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.DERIVED }}/SourcePackages
+          key: mac-spm-v1-${{ runner.arch }}-${{ hashFiles('tools/swift-pins/Package.resolved') }}
+
+      # Neither app's project is committed — both are generated from their
+      # project.yml — so generate them before resolving and before tracing starts.
+      - name: Install pinned XcodeGen
+        run: scripts/ci-xcodegen.sh
+      - name: Generate both apps' projects (untraced)
+        run: |
+          REPO_ROOT="$GITHUB_WORKSPACE"
+          source scripts/release-lib.sh
+          source scripts/ios-lib.sh
+          generate_mac_project
+          ios_generate_project
+
+      # Resolve dependencies BEFORE codeql init, so the git clones run natively
+      # (arm64) and untraced. CodeQL's Swift tracer runs the build as an x86_64
+      # (Rosetta) process, which makes dependency resolution — the slow part —
+      # crawl. CodeQL only needs to trace the compile, not the resolve, so we do
+      # the resolve here into the shared DerivedData path the build reuses.
+      - name: Resolve packages (native, untraced)
+        working-directory: App/Blurt
+        run: |
+          xcodebuild -disableAutomaticPackageResolution \
+            -project Blurt.xcodeproj \
+            -scheme Blurt \
+            -derivedDataPath "$DERIVED" \
+            -resolvePackageDependencies
+          # What resolved is the commit the lockfile names (tools/swift-pins).
+          "$GITHUB_WORKSPACE/scripts/check-package-pins.sh" --resolved Blurt \
+            Blurt.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+
+      # Seed check.yml's four iPhone jobs from the default branch. All
+      # runners use the same cache path. Only dependency files are shared.
+      - name: Cache iPhone SwiftPM packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/BlurtiOS/SourcePackages
+          key: ios-spm-v1-${{ runner.arch }}-${{ hashFiles('tools/swift-pins/Package.resolved') }}
+
+      - name: Resolve and verify iPhone packages before tracing
+        run: |
+          REPO_ROOT="$GITHUB_WORKSPACE"
+          source scripts/ios-lib.sh
+          ios_resolve_packages "$RUNNER_TEMP/BlurtiOS"
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: swift
+          build-mode: manual
+
+      # build-mode: manual — build the Blurt.xcodeproj generated above.
+      # Generic destination (no arch pin) so the build produces a universal binary
+      # (arm64 + x86_64). CI runners are arm64 only, so the x86_64 slice is not
+      # tested here — community testing / manual verification on Intel hardware.
+      # -derivedDataPath reuses the packages resolved above. Codesigning is off:
+      # the Developer ID cert only lives on the maintainer's machine.
+      - name: Build Swift
+        working-directory: App/Blurt
+        run: |
+          xcodebuild -disableAutomaticPackageResolution \
+            -project Blurt.xcodeproj \
+            -scheme Blurt \
+            -configuration Debug \
+            -destination 'generic/platform=macOS' \
+            -derivedDataPath "$DERIVED" \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      # The iPhone app, its keyboard and BlurtiOSCore, traced in the same
+      # database: CodeQL analyses whatever the job compiles between init and
+      # analyze, so the Mac build alone would leave App/BlurtiOS unscanned.
+      # Simulator, signing off — nothing here needs a device or a team. One
+      # architecture: CodeQL extracts every compile, and a second slice would
+      # compile and extract every file again for nothing new.
+      - name: Build Swift (iPhone)
+        working-directory: App/BlurtiOS
+        run: |
+          xcodebuild -disableAutomaticPackageResolution \
+            -project BlurtiOS.xcodeproj \
+            -scheme BlurtiOS \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/BlurtiOS" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: "/language:swift"
