@@ -21,7 +21,8 @@ extension AssemblyAITranscriber {
   /// the request carried; a rewrite that is a run of it, or that says nothing
   /// ("."), is not a rewrite of the speech and loses to the verbatim transcript
   /// (`RewriteGrounding`).
-  static func chooseTranscript(verbatim: String, rewrite: String?, enhanced: Bool, instruction: String? = nil)
+  // Granary: `package` so the custom-endpoint provider applies the same guard.
+  package static func chooseTranscript(verbatim: String, rewrite: String?, enhanced: Bool, instruction: String? = nil)
     -> String
   {
     guard enhanced, verbatim.trimmedNonEmpty() != nil, let rewritten = rewrite.trimmedNonEmpty() else {

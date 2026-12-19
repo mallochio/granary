@@ -101,7 +101,9 @@ import BlurtEngine
 /// not a verbatim transcript.
 ///
 /// Exercised by `Tests/BlurtEngineTests/CleanupInstructionTests.swift`.
-enum CleanupInstruction {
+// Granary: `package` so the custom-endpoint provider (Sources/GranaryEndpoint)
+// sends the same cleanup instruction Blurt sends AssemblyAI.
+package enum CleanupInstruction {
   /// The sentence in `text` that pins punctuation and capitalization. Left
   /// as-is it beats a style like "no capitals, no commas" even with the
   /// preamble's precedence clause: the model keeps the standard punctuation the
@@ -235,7 +237,7 @@ enum CleanupInstruction {
   ///
   /// `mode` picks the base: `smartText` for Smart, `text` for Fast — each tuned on, and
   /// measured against, the model that mode runs (see `smartText`).
-  static func sendable(
+  package static func sendable(
     appending custom: String?, mode: RewriteMode = .fast, script: OutputScript = .native, after prior: String? = nil
   ) -> String {
     let style = custom.trimmedNonEmpty()?.prefix(maxUTF8Bytes: StyleProfileStore.characterLimit)
@@ -259,7 +261,7 @@ enum CleanupInstruction {
   }
 
   /// The unstyled instruction for `mode`.
-  static func base(for mode: RewriteMode) -> String {
+  package static func base(for mode: RewriteMode) -> String {
     switch mode {
     case .fast:
       return text
@@ -274,7 +276,7 @@ enum CleanupInstruction {
   /// unscored — but it only ever ships with a user's style after it, where the
   /// unedited rule was overriding that style. An unstyled request still sends
   /// the base byte for byte.
-  static func styled(for mode: RewriteMode) -> String {
+  package static func styled(for mode: RewriteMode) -> String {
     base(for: mode).replacing(preservationRule, with: styledPreservationRule)
   }
 }

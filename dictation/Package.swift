@@ -80,6 +80,10 @@ let package = Package(
     // User-Agent). The engine imports neither this nor the SDK, so another
     // provider's package can sit beside it. See Sources/BlurtAssemblyAI/README.md.
     .library(name: "BlurtAssemblyAI", targets: ["BlurtAssemblyAI"]),
+    // Granary: runs dictation on any OpenAI-compatible transcription endpoint
+    // (Mistral's Voxtral by default), with an optional chat endpoint for the
+    // cleanup. Foundation only. See Sources/GranaryEndpoint/README.md.
+    .library(name: "GranaryEndpoint", targets: ["GranaryEndpoint"]),
   ],
   targets: [
     .target(
@@ -99,6 +103,17 @@ let package = Package(
       name: "BlurtAssemblyAI",
       dependencies: ["BlurtEngine", "AssemblyAI"],
       exclude: ["README.md"],
+      swiftSettings: strictSettings
+    ),
+    .target(
+      name: "GranaryEndpoint",
+      dependencies: ["BlurtEngine", "AssemblyAI", "BlurtAssemblyAI"],
+      exclude: ["README.md"],
+      swiftSettings: strictSettings
+    ),
+    .testTarget(
+      name: "GranaryEndpointTests",
+      dependencies: ["GranaryEndpoint", "BlurtEngine", "AssemblyAI"],
       swiftSettings: strictSettings
     ),
     // The window the live performer suite acts on (`LivePerformerTests`, gated
