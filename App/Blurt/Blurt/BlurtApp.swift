@@ -96,7 +96,7 @@ struct BlurtApp: App {
   /// someone forgot a compilation condition. `HostIdentity.blurt.subsystem` is
   /// the shipping id — the one place that string is written down.
   init() {
-    HostIdentity.configure(HostIdentity.isShippingBundle ? .blurt : .blurtDev)
+    HostIdentity.configure(HostIdentity.isShippingBundle ? .granary : .granaryDev)
     #if DEBUG
       DictationActivity.idle.report()
     #endif
@@ -109,5 +109,5 @@ extension HostIdentity {
   /// asks it whether to start Sparkle — deliberately not via `current`, which
   /// still holds its default if the app delegate (and so the updater) is built
   /// before `BlurtApp.init` configures it, and would start Sparkle in a dev build.
-  static var isShippingBundle: Bool { Bundle.main.bundleIdentifier == blurt.subsystem }
+  static var isShippingBundle: Bool { Bundle.main.bundleIdentifier == granary.subsystem }
 }
