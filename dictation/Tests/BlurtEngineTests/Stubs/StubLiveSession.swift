@@ -23,7 +23,11 @@ final class StubLiveSession: LiveTranscribing {
   var finished: Bool { state.withLock(\.finished) }
   var cancelled: Bool { state.withLock(\.cancelled) }
 
-  init() {
+  /// False for a session that streams no words (Granary's silent session).
+  let hearsWords: Bool
+
+  init(hearsWords: Bool = true) {
+    self.hearsWords = hearsWords
     (turns, continuation) = AsyncThrowingStream.makeStream(of: LiveTurn.self)
   }
 

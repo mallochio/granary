@@ -13,11 +13,16 @@
     /// The live sessions the model opened, oldest first.
     final class Sessions: Sendable {
       private let made = Mutex<[StubLiveSession]>([])
+      let hearWords: Bool
+
+      init(hearWords: Bool) {
+        self.hearWords = hearWords
+      }
 
       var all: [StubLiveSession] { made.withLock { $0 } }
 
       func make() -> StubLiveSession {
-        let fresh = StubLiveSession()
+        let fresh = StubLiveSession(hearsWords: hearWords)
         made.withLock { $0.append(fresh) }
         return fresh
       }
@@ -44,7 +49,8 @@
       apiKey: String? = "key",
       transcriber: StubFileTranscriber = .answering("Speaker A: Hi.\n\nSpeaker B: Hey.", plain: "Hi. Hey."),
       recorder: StubRecordingCapture = StubRecordingCapture(),
-      chat: ScriptedTranscriptChat = ScriptedTranscriptChat()
+      chat: ScriptedTranscriptChat = ScriptedTranscriptChat(),
+      liveSessionsHearWords: Bool = true
     ) throws {
       let scratch = FileManager.default.temporaryDirectory.appending(
         path: "TranscriptsModelTests-\(UUID().uuidString)", directoryHint: .isDirectory
@@ -56,7 +62,7 @@
       self.transcriber = transcriber
       self.chat = chat
       let clipPlayer = StubClipPlayer()
-      let opened = Sessions()
+      let opened = Sessions(hearWords: liveSessionsHearWords)
       self.player = clipPlayer
       self.sessions = opened
       let llm = TranscriptLLM(gateway: GatewayConnection(chat))

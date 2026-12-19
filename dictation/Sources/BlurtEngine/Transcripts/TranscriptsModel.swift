@@ -48,6 +48,36 @@
       let pump: Task<Void, Never>
       let turns: Task<Void, Never>
       var quietStop: RecordingQuietStop
+
+      /// Stops only the recording this watch belongs to. A stop is treated
+      /// like pressing Stop, so the same meeting isn't automatically restarted.
+      @MainActor
+      func watchForQuiet(in model: TranscriptsModel) {
+        Task { [weak model, realtime] in
+          while true {
+            try? await Task.sleep(for: RecordingQuietStop.checkInterval)
+            guard let model, model.isRecording, model.recording?.realtime === realtime else {
+              return
+            }
+            if Self.stopIfQuietOrTooLong(in: model, now: .now) {
+              return
+            }
+          }
+        }
+      }
+
+      /// The watch supplies the clock instant; tests can advance it directly.
+      @MainActor
+      static func stopIfQuietOrTooLong(in model: TranscriptsModel, now: ContinuousClock.Instant) -> Bool {
+        guard model.isRecording, !model.isPaused, let recording = model.recording,
+          let reason = recording.quietStop.reason(now: now, maximumLength: model.maximumRecordingLength)
+        else {
+          return false
+        }
+        model.automaticStop = reason
+        model.stopRecording()
+        return true
+      }
     }
 
     /// The page currently presented in the main window.
@@ -56,6 +86,11 @@
     public var saveFailed: Bool { writer.saveFailed }
     /// The last recording lost audio on disk. Dismissing the warning clears this.
     public var incompleteRecording = false
+    /// Granary: why the last recording ended on its own, quiet or too long,
+    /// until the user dismisses the notice.
+    public var automaticStop: RecordingStopReason?
+    /// Granary: the longest a recording runs before it stops on its own.
+    public var maximumRecordingLength: Duration = .seconds(3 * 60 * 60)
     /// The facet on show. Always `.full` when a transcript opens.
     public internal(set) var selection = TranscriptFacet.full
     /// Every facet in hand for the open transcript; `.full` is the transcript.

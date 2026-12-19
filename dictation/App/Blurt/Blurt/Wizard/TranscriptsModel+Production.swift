@@ -39,7 +39,7 @@ extension TranscriptsModel {
       transcriber = FileTranscriber(apiKeyProvider: assemblyAIKey)
       liveSession = { key in AssemblyAILiveTranscription.blurt(apiKey: key) }
     }
-    return TranscriptsModel(
+    let model = TranscriptsModel(
       apiKey: fileKey,
       transcriber: transcriber,
       llm: TranscriptLLM(apiKeyProvider: assemblyAIKey),
@@ -50,5 +50,7 @@ extension TranscriptsModel {
       player: ClipPlayer(),
       reader: TextReader(services: .assemblyAI())
     )
+    model.maximumRecordingLength = MaximumRecordingLength.current
+    return model
   }
 }

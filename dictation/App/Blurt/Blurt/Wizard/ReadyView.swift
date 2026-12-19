@@ -107,6 +107,21 @@ struct ReadyView: View {
     } message: {
       Text("Blurt kept the available audio and live transcript in the Library. Check your Mac’s free storage.")
     }
+    // Granary: a recording that ended on its own says why, as the
+    // incomplete-recording warning does.
+    .alert(
+      "Recording Stopped",
+      isPresented: Binding(
+        get: { coordinator.transcripts.automaticStop != nil },
+        set: { if !$0 { coordinator.transcripts.automaticStop = nil } }
+      )
+    ) {
+      Button("OK", role: .cancel) {
+        // Dismiss the notice.
+      }
+    } message: {
+      Text(coordinator.transcripts.automaticStop?.message ?? "")
+    }
     .safeAreaInset(edge: .bottom) {
       if coordinator.transcripts.saveFailed {
         HStack {

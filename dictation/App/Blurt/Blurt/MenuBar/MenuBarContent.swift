@@ -31,6 +31,11 @@ struct MenuBarContent: View {
       Divider()
     }
 
+    // Granary: why the last recording stopped on its own, until dismissed.
+    if let transcripts = appDelegate.coordinator?.transcripts, let stop = transcripts.automaticStop {
+      Button(stop.message) { transcripts.automaticStop = nil }
+      Divider()
+    }
     // Granary: the calendar meeting under way, to record or skip.
     if let transcripts = appDelegate.coordinator?.transcripts, !transcripts.isRecording,
       let prompt = meetings.calendarPrompt

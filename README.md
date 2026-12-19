@@ -15,6 +15,7 @@ Nothing here has run on a real Mac yet. CI compiles the app, runs its unit tests
 3. Grant **Microphone** and **Accessibility** when asked (Accessibility pastes the text). Because the signature is ad-hoc, every new build needs Accessibility granted again: remove the old Granary entry in System Settings › Privacy & Security › Accessibility first. Recording a meeting also asks for **system audio** capture.
 4. In setup, paste a Mistral API key under Transcription service.
 5. Optional: Settings › Styles › Dictation service › Meeting attendees › **Allow Calendar…**, so recordings are titled after the calendar meeting and its attendees' names are spelled right. The menu bar then offers **Record Meeting** or **Skip** while a calendar meeting is under way.
+6. Optional: Settings › General › **Maximum length** caps the time a recording spends capturing audio (3 hours by default). A recording also stops after 15 minutes without speech. The custom endpoint estimates speech from audio level; AssemblyAI uses live words. Granary keeps the audio for transcription and shows why it stopped.
 
 Known to be untested:
 - dictation and meeting transcription against the live Mistral API, including `context_bias` and diarization;
