@@ -7,7 +7,9 @@ import {
   mapMistralTranscriptionToSpeakerTranscript,
 } from "./map-mistral-transcript"
 
-export const DEFAULT_VOXTRAL_MODEL = "voxtral-mini-latest"
+/** Voxtral Mini Transcribe 3 supports diarization, segment timestamps and context_bias.
+ * https://docs.mistral.ai/studio/audio/speech-to-text */
+export const DEFAULT_VOXTRAL_MODEL = "voxtral-mini-transcribe-3"
 const MAX_CONTEXT_BIAS_ENTRIES = 50
 export const DEFAULT_MISTRAL_TRANSCRIPTIONS_URL = "https://api.mistral.ai/v1/audio/transcriptions"
 

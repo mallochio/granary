@@ -399,7 +399,7 @@ Secrets live in **environment** (or `$GRANARY_HOME/.env`), not in `config.json`.
 | `GRANARY_LLM_PROVIDER` | e.g. `openrouter`, `demo` |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | LLM (default model: `deepseek/deepseek-v4-flash`) |
 | `GRANARY_TRANSCRIPTION_PROVIDER` | e.g. `mistral` |
-| `MISTRAL_API_KEY`, `MISTRAL_TRANSCRIPTION_MODEL` | Voxtral STT (`voxtral-mini-latest`) |
+| `MISTRAL_API_KEY`, `MISTRAL_TRANSCRIPTION_MODEL` | Voxtral STT (`voxtral-mini-transcribe-3`) |
 | `GRANARY_SOCIAL_PROVIDER` | e.g. `interhuman` (optional) |
 | `INTERHUMAN_API_KEY` | Social clip analysis |
 

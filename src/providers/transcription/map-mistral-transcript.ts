@@ -65,9 +65,9 @@ export function mapMistralTranscriptionToSpeakerTranscript(
     })
     .filter((segment) => segment.text.length > 0)
 
-  const speakers = [...speakerIdsByKey.entries()].map(([key, id]) => ({
+  const speakers = [...speakerIdsByKey.entries()].map(([key, id], index) => ({
     id,
-    label: formatSpeakerLabel(key),
+    label: formatSpeakerLabel(key, index),
     source: "diarization" as const,
   }))
 
@@ -83,10 +83,13 @@ function formatMs(ms: number): string {
   return ms.toString().padStart(9, "0")
 }
 
-function formatSpeakerLabel(key: string): string {
+// Voxtral 2 numbered speakers from speaker_0, Voxtral 3 from speaker_1
+// (https://docs.mistral.ai/studio/audio/speech-to-text/diarize-speakers), so number
+// generic labels by order of first appearance instead of trusting the suffix.
+function formatSpeakerLabel(key: string, index: number): string {
   const normalized = key.replace(/^speaker[_-]?/i, "").trim()
   if (/^\d+$/.test(normalized)) {
-    return `Speaker ${Number(normalized) + 1}`
+    return `Speaker ${index + 1}`
   }
   return `Speaker ${key}`
 }

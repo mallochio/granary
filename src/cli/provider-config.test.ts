@@ -12,7 +12,7 @@ describe("resolveProviderConfig", () => {
       OPENROUTER_API_KEY: "or-key",
       OPENROUTER_MODEL: "model",
       MISTRAL_API_KEY: "mistral-key",
-      MISTRAL_TRANSCRIPTION_MODEL: "voxtral-mini-latest",
+      MISTRAL_TRANSCRIPTION_MODEL: "voxtral-mini-transcribe-3",
     })
 
     expect(config).toEqual({
@@ -25,7 +25,7 @@ describe("resolveProviderConfig", () => {
       openRouterModel: "model",
       openRouterVisionModel: "google/gemini-2.5-flash-preview",
       mistralApiKey: "mistral-key",
-      mistralTranscriptionModel: "voxtral-mini-latest",
+      mistralTranscriptionModel: "voxtral-mini-transcribe-3",
     })
   })
 
