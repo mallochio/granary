@@ -8,8 +8,8 @@ import Foundation
 /// tests without a socket or a clock.
 ///
 /// Granary: a session that streams no words (the custom endpoint without an
-/// AssemblyAI key) hears the audio instead: a slice louder than the overlay's
-/// speech floor (`isSpeech`) counts as something said. And any recording also
+/// AssemblyAI key) hears the audio instead: a slice above the speech floor
+/// (`isSpeech`) counts as something said. And any recording also
 /// stops once it has captured `maximumLength` (paused time not counted), the
 /// backstop for a room that never goes quiet.
 struct RecordingQuietStop: Sendable {
@@ -51,9 +51,8 @@ struct RecordingQuietStop: Sendable {
     return now - started - paused >= maximumLength ? .maximumLength(maximumLength) : nil
   }
 
-  /// Whether a slice of 16 kHz mono S16LE holds speech by its level: its RMS
-  /// in dBFS above `MicCapture.meterFloorDB`, the floor below which the
-  /// overlay's bars read room ambience as silence.
+  /// Whether a slice of mono S16LE is loud enough to count as speech: its
+  /// RMS above -50 dBFS, also the floor used by the overlay's meter.
   static func isSpeech(_ pcm: Data) -> Bool {
     var sumOfSquares = 0.0
     var count = 0
@@ -68,7 +67,7 @@ struct RecordingQuietStop: Sendable {
       return false
     }
     let rms = (sumOfSquares / Double(count)).squareRoot() / Double(Int16.max)
-    return 20 * log10(rms) > Double(MicCapture.meterFloorDB)
+    return 20 * log10(rms) > -50
   }
 }
 

@@ -19,11 +19,12 @@
       model.heardAudio(loud, at: start + .seconds(600))
       model.heardAudio(ambient, at: start + .seconds(900))
 
-      #expect(!model.stopIfQuietOrTooLong(now: start + .seconds(600) + RecordingQuietStop.after - .seconds(1)))
+      let deadline = start + .seconds(600) + RecordingQuietStop.after
+      #expect(!TranscriptsModel.Recording.stopIfQuietOrTooLong(in: model, now: deadline - .seconds(1)))
       #expect(model.isRecording)
-      #expect(model.stopIfQuietOrTooLong(now: start + .seconds(600) + RecordingQuietStop.after))
+      #expect(TranscriptsModel.Recording.stopIfQuietOrTooLong(in: model, now: deadline))
       #expect(model.automaticStop == .quiet)
-      #expect(!model.stopIfQuietOrTooLong(now: start + .seconds(7200)))
+      #expect(!TranscriptsModel.Recording.stopIfQuietOrTooLong(in: model, now: start + .seconds(7200)))
       try await waitUntil { !fixture.transcriber.requested.isEmpty }
       #expect(fixture.transcriber.requested.count == 1)
     }
@@ -39,10 +40,11 @@
       let loud = RecordingQuietStopTests.pcm(amplitude: 0.1)
 
       model.heardAudio(loud, at: start + .seconds(3 * 60 * 60 - 60))
-      #expect(!model.stopIfQuietOrTooLong(now: start + .seconds(3 * 60 * 60 - 1)))
-      #expect(model.stopIfQuietOrTooLong(now: start + .seconds(3 * 60 * 60 + 1)))
+      let deadline = start + .seconds(3 * 60 * 60)
+      #expect(!TranscriptsModel.Recording.stopIfQuietOrTooLong(in: model, now: deadline - .seconds(1)))
+      #expect(TranscriptsModel.Recording.stopIfQuietOrTooLong(in: model, now: deadline + .seconds(1)))
       #expect(model.automaticStop == .maximumLength(.seconds(3 * 60 * 60)))
-      #expect(!model.stopIfQuietOrTooLong(now: start + .seconds(4 * 60 * 60)))
+      #expect(!TranscriptsModel.Recording.stopIfQuietOrTooLong(in: model, now: start + .seconds(4 * 60 * 60)))
       try await waitUntil { !fixture.transcriber.requested.isEmpty }
       #expect(fixture.transcriber.requested.count == 1)
     }
@@ -57,7 +59,8 @@
 
       model.heardAudio(RecordingQuietStopTests.pcm(amplitude: 0.1), at: start + .seconds(600))
 
-      #expect(model.stopIfQuietOrTooLong(now: start + RecordingQuietStop.after + .seconds(1)))
+      #expect(
+        TranscriptsModel.Recording.stopIfQuietOrTooLong(in: model, now: start + RecordingQuietStop.after + .seconds(1)))
       #expect(model.automaticStop == .quiet)
     }
   }

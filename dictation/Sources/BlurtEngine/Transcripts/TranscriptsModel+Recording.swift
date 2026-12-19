@@ -47,7 +47,7 @@
       let (audio, feed) = AsyncStream.makeStream(of: Data.self)
       let pump = Task { [weak self] in
         for await slice in audio {
-          self?.heardAudio(slice, at: .now)
+          if let self, recording?.realtime === realtime { heardAudio(slice, at: .now) }
           await realtime.send(slice)
         }
       }
@@ -73,7 +73,7 @@
         turns: applyTurns(from: realtime),
         quietStop: RecordingQuietStop(now: .now)
       )
-      watchForQuiet(url)
+      recording?.watchForQuiet(in: self)
       if byUser { noteUserStartedRecording() }
     }
 
@@ -100,49 +100,10 @@
       }
     }
 
-    /// Ends the recording at `url` once nothing has been said for
-    /// `RecordingQuietStop.after` — the conversation is over even if no one
-    /// pressed Stop, or the meeting app still holds the mic. Paused time
-    /// doesn't count. Stops as the user would: an auto-recorded meeting that's
-    /// somehow still on isn't recorded again until it ends. The watch ends by
-    /// itself once that recording does, however it ended.
-    ///
-    /// Granary: also ends it once it has captured `maximumRecordingLength`,
-    /// and says why it ended (`automaticStop`).
-    private func watchForQuiet(_ url: URL) {
-      Task { [weak self] in
-        while true {
-          try? await Task.sleep(for: RecordingQuietStop.checkInterval)
-          guard let self, isRecording, let recording, recording.url == url else {
-            return
-          }
-          if stopIfQuietOrTooLong(now: .now) {
-            return
-          }
-        }
-      }
-    }
-
-    /// Granary: stops the recording, as Stop does, when it has been quiet for
-    /// `RecordingQuietStop.after` or has reached `maximumRecordingLength`, and
-    /// records why. True when it stopped. The watch calls it every few
-    /// seconds; tests call it with their own instants.
-    @discardableResult
-    func stopIfQuietOrTooLong(now: ContinuousClock.Instant) -> Bool {
-      guard isRecording, !isPaused, let recording,
-        let reason = recording.quietStop.reason(now: now, maximumLength: maximumRecordingLength)
-      else {
-        return false
-      }
-      automaticStop = reason
-      stopRecording()
-      return true
-    }
-
     /// Granary: a slice of the recording's audio. A session that streams no
     /// words can't say when something was said, so the audio's level does.
     func heardAudio(_ slice: Data, at now: ContinuousClock.Instant) {
-      guard let recording, !recording.realtime.hearsWords, RecordingQuietStop.isSpeech(slice) else {
+      guard !isPaused, let recording, !recording.realtime.hearsWords, RecordingQuietStop.isSpeech(slice) else {
         return
       }
       self.recording?.quietStop.heard(at: now)
