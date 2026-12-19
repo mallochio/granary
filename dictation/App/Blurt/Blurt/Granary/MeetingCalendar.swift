@@ -6,7 +6,7 @@ import Foundation
 /// started (EventKit, with the user's permission). Its title and attendees
 /// become the transcription's vocabulary, PR #18's context bias in Swift.
 nonisolated enum MeetingCalendar {
-  struct Meeting: Sendable, Equatable {
+  nonisolated struct Meeting: Sendable, Equatable {
     let title: String
     let attendees: [String]
   }
