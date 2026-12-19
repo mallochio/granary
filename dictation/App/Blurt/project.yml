@@ -258,6 +258,9 @@ targets:
       # transcriber, read-aloud's voice and LLM, sign-in).
       - package: BlurtEngine
         product: BlurtAssemblyAI
+      # Granary's OpenAI-compatible endpoint provider (dictation's default).
+      - package: BlurtEngine
+        product: GranaryEndpoint
     postBuildScripts:
       - name: Install to /Applications
         script: |

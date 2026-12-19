@@ -28,6 +28,9 @@ struct APIKeyEditorSheet: View {
   /// rotate wording, and whether the "get a key" action is worth showing at all
   /// (once a key exists the user has clearly already found the dashboard).
   let savedKey: String
+  /// Granary: a key for the custom transcription endpoint, which has no
+  /// AssemblyAI dashboard to link to.
+  let isEndpoint: Bool
   /// Reports a newly-stored key back to the settings row.
   var onSaved: (String) -> Void
 
@@ -70,7 +73,7 @@ struct APIKeyEditorSheet: View {
 
   var body: some View {
     SettingsEditorSheet(
-      title: Text(display.isConnected ? "Change API Key" : "AssemblyAI API Key"),
+      title: Text(display.isConnected ? "Change API Key" : isEndpoint ? "Transcription API Key" : "AssemblyAI API Key"),
       explanation: Text(display.rationale)
     ) {
       // A single credential field reads as more native left un-labelled and
@@ -152,7 +155,7 @@ struct APIKeyEditorSheet: View {
       // rather than caption-sized footer text. It doesn't dismiss the sheet, so
       // it sits at the leading edge, away from Cancel / the default action —
       // and the sheet stays open behind the browser, ready for the paste.
-      if !display.isConnected {
+      if !display.isConnected && !isEndpoint {
         Button("Get a Free API Key") { openURL(APIKeyStore.dashboardURL) }
           .accessibilityIdentifier(UITestIdentifiers.apiKeyGetKey)
       }
@@ -171,9 +174,10 @@ struct APIKeyEditorSheet: View {
     }
   }
 
-  init(apiKey: APIKeyModel, savedKey: String, onSaved: @escaping (String) -> Void) {
+  init(apiKey: APIKeyModel, savedKey: String, isEndpoint: Bool = false, onSaved: @escaping (String) -> Void) {
     self.apiKey = apiKey
     self.savedKey = savedKey
+    self.isEndpoint = isEndpoint
     self.onSaved = onSaved
     _draft = State(initialValue: savedKey)
   }

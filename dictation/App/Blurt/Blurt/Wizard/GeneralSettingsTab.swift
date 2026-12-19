@@ -9,7 +9,16 @@ struct GeneralSettingsTab: View {
 
   var body: some View {
     SettingsPane {
-      APIKeyStepView(apiKey: coordinator.apiKey, account: coordinator.account)
+      APIKeyStepView(
+        apiKey: coordinator.apiKey,
+        account: coordinator.account,
+        isEndpoint: coordinator.dictationProvider == .endpoint
+      )
+      // Granary: with the endpoint dictating, the Library, Record and Read
+      // Aloud still run on AssemblyAI, under its own key.
+      if coordinator.dictationProvider == .endpoint {
+        APIKeyStepView(apiKey: coordinator.assemblyAIKey, account: coordinator.account)
+      }
       MicrophoneStepView()
       MeetingAutoRecordSection(model: coordinator.transcripts)
     }

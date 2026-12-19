@@ -32,6 +32,10 @@ import SwiftUI
 struct APIKeyStepView: View {
   var apiKey: APIKeyModel
   var account: AssemblyAIAccount
+  /// Granary: the key belongs to the custom transcription endpoint, so the
+  /// section is the key row alone (AssemblyAI's sign-in fills AssemblyAI's key,
+  /// not this one) under the endpoint's own wording.
+  var isEndpoint = false
 
   /// The key currently in the Keychain, loaded on appear (empty when none).
   @State private var savedKey = ""
@@ -46,7 +50,8 @@ struct APIKeyStepView: View {
   /// Which row shows — the engine's `CredentialRows`, so the rule is tested
   /// rather than restated here.
   private var rows: CredentialRows {
-    .resolve(isKeyStored: display.isConnected, isSignInAvailable: account.isAvailable, status: account.status)
+    if isEndpoint { return .keyRow(connectIsPrimary: !display.isConnected) }
+    return .resolve(isKeyStored: display.isConnected, isSignInAvailable: account.isAvailable, status: account.status)
   }
 
   var body: some View {
@@ -82,15 +87,22 @@ struct APIKeyStepView: View {
         }
       }
     } header: {
-      Text("AssemblyAI")
+      Text(isEndpoint ? "Transcription service" : "AssemblyAI")
     } footer: {
       // HIG asks you to explain why something is needed at the moment you ask
       // for it. This is the only place in the app that says audio leaves the
       // machine before the user has already gone looking for a key.
-      Text(
-        "For dictation, Blurt sends AssemblyAI your audio, recent dictations, text before the cursor, "
-          + "key terms, and any style instructions."
-      )
+      if isEndpoint {
+        Text(
+          "For dictation, Granary sends your audio and key terms to the transcription endpoint set in "
+            + "Styles, and the transcript to its cleanup endpoint."
+        )
+      } else {
+        Text(
+          "For dictation, Blurt sends AssemblyAI your audio, recent dictations, text before the cursor, "
+            + "key terms, and any style instructions."
+        )
+      }
     }
     .onAppear {
       savedKey = apiKey.current ?? ""
@@ -111,7 +123,7 @@ struct APIKeyStepView: View {
       savedKey = apiKey.current ?? ""
     }
     .sheet(isPresented: $isPresentingEditor) {
-      APIKeyEditorSheet(apiKey: apiKey, savedKey: savedKey) { savedKey = $0 }
+      APIKeyEditorSheet(apiKey: apiKey, savedKey: savedKey, isEndpoint: isEndpoint) { savedKey = $0 }
     }
   }
 

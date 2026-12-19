@@ -2,6 +2,7 @@ import AppKit
 import BlurtAssemblyAI
 import BlurtEngine
 import Foundation
+import GranaryEndpoint
 import Observation
 
 @Observable
@@ -26,7 +27,13 @@ final class AppCoordinator {
   /// pipeline↔UI wiring. The wizard and the API-key view observe this directly
   /// rather than reaching through the coordinator (see `APIKeyModel`).
   let apiKey: APIKeyModel
-  var canPreviewReadAloud: Bool { apiKey.hasAPIKey && !apiKey.isKeyRejected }
+  /// Granary: the service dictation runs on, read once at launch (a change in
+  /// Settings applies after a relaunch), and AssemblyAI's own key, which the
+  /// Library, Record and Read Aloud keep using whichever service dictates. With
+  /// AssemblyAI dictating, the two keys are one model.
+  let dictationProvider: EndpointSettings.Provider
+  let assemblyAIKey: APIKeyModel
+  var canPreviewReadAloud: Bool { assemblyAIKey.hasAPIKey && !assemblyAIKey.isKeyRejected }
   /// "Sign in with AssemblyAI", which fills the same key `apiKey` holds. Its
   /// configuration comes from Info.plist; a build without one hides sign-in.
   let account: AssemblyAIAccount
@@ -78,7 +85,7 @@ final class AppCoordinator {
   init(
     onSetupBlocked: @escaping @MainActor (BlurtError) -> Void,
     components: DictationComponents? = nil,
-    apiKey: APIKeyModel = APIKeyModel(),
+    apiKey: APIKeyModel = .granaryDictation(),
     account: AssemblyAIAccount? = nil,
     triggerKeys: TriggerKeySeams? = nil,
     transcripts: TranscriptsModel? = nil
@@ -86,10 +93,17 @@ final class AppCoordinator {
     self.onSetupBlocked = onSetupBlocked
     self.triggerKeySeams = triggerKeys
     self.apiKey = apiKey
+    let provider = EndpointSettings.read().provider
+    self.dictationProvider = provider
+    // An injected account (the UI tests) brings its own key; otherwise
+    // AssemblyAI's account gets AssemblyAI's key, never the endpoint's.
+    let assemblyAIKey = provider == .endpoint && account == nil ? APIKeyModel() : apiKey
+    self.assemblyAIKey = assemblyAIKey
     let resolvedAccount =
-      account ?? AssemblyAIAccount(infoDictionary: Bundle.main.infoDictionary ?? [:], apiKey: apiKey)
+      account ?? AssemblyAIAccount(infoDictionary: Bundle.main.infoDictionary ?? [:], apiKey: assemblyAIKey)
     self.account = resolvedAccount
-    let resolvedComponents = components ?? .production(account: resolvedAccount)
+    let resolvedComponents =
+      components ?? .production(account: resolvedAccount, provider: provider, apiKey: apiKey)
 
     // Buffering the newest is enough: each element is the *whole* ring as of that
     // delivery, not a delta, so a value dropped under contention is one the next

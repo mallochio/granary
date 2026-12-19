@@ -8,6 +8,7 @@ struct StylesSettingsTab: View {
   var body: some View {
     SettingsPane {
       TranscriptionSection()
+      EndpointSection()
       StyleProfilesSection()
     }
   }

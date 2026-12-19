@@ -1,5 +1,6 @@
 import BlurtAssemblyAI
 import BlurtEngine
+import GranaryEndpoint
 
 /// The set of engine collaborators `AppCoordinator` composes into a
 /// `DictationSession` — exactly the three pipeline seams, since
@@ -21,10 +22,21 @@ struct DictationComponents {
   /// The real pipeline: a fresh `MicCapture`, the AssemblyAI dictation transcriber,
   /// and the clipboard-paste injector. This is what `AppCoordinator` builds, so
   /// production behavior is unchanged by the test seam existing.
-  static func production(account: AssemblyAIAccount) -> Self {
-    Self(
+  ///
+  /// Granary: dictation runs on the custom endpoint by default
+  /// (`EndpointTranscriber`), or on AssemblyAI when Settings picks it.
+  static func production(account: AssemblyAIAccount, provider: EndpointSettings.Provider, apiKey: APIKeyModel) -> Self {
+    let transcriber: any TranscriberProtocol
+    switch provider {
+    case .endpoint:
+      transcriber = EndpointTranscriber(onKeyRejected: apiKey.rejectionRecorder())
+
+    case .assemblyAI:
+      transcriber = account.makeTranscriber()
+    }
+    return Self(
       mic: MicCapture(),
-      transcriber: account.makeTranscriber(),
+      transcriber: transcriber,
       injector: KeyInjector()
     ) { PermissionsChecker.microphoneBlocker() }
   }
