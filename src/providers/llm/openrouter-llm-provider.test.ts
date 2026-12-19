@@ -27,7 +27,7 @@ describe("openrouter LLM provider", () => {
     expect(fetchArgs[1].headers).toEqual({
       "Authorization": "Bearer test-key",
       "Content-Type": "application/json",
-      "HTTP-Referer": "https://github.com/davebcn87/granary",
+      "HTTP-Referer": "https://github.com/mallochio/granary",
       "X-Title": "Granary",
     })
     const body = JSON.parse(fetchArgs[1].body as string)

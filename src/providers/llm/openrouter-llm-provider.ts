@@ -22,7 +22,7 @@ export function createOpenRouterLlmProvider(input: {
         headers: {
           "Authorization": `Bearer ${input.apiKey}`,
           "Content-Type": "application/json",
-          "HTTP-Referer": "https://github.com/davebcn87/granary",
+          "HTTP-Referer": "https://github.com/mallochio/granary",
           "X-Title": "Granary",
         },
         body: JSON.stringify({
