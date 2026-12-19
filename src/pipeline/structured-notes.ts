@@ -15,6 +15,54 @@ const sectionKinds: Array<{ heading: string; kind: NotesSectionKind }> = [
   { heading: "visual references", kind: "summary" },
 ]
 
+/** JSON shape requested from LLMs that support structured outputs; rendered back to Markdown. */
+export const NOTES_JSON_SCHEMA = {
+  name: "meeting_notes",
+  schema: {
+    type: "object",
+    properties: {
+      sections: {
+        type: "array",
+        description: "Note sections in order, using the section headings the prompt asks for.",
+        items: {
+          type: "object",
+          properties: {
+            heading: { type: "string", description: "Section heading without leading #, such as Summary or Action Items." },
+            body: { type: "string", description: "Section content in Markdown, including citations and frame embeds." },
+          },
+          required: ["heading", "body"],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ["sections"],
+    additionalProperties: false,
+  },
+} as const
+
+/**
+ * Turns a notes completion into Markdown. JSON that matches NOTES_JSON_SCHEMA becomes one
+ * `## heading` per section; anything else is treated as the Markdown it already is.
+ */
+export function notesMarkdownFromCompletion(text: string): string {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    return text
+  }
+  const sections = (parsed as { sections?: unknown })?.sections
+  if (!Array.isArray(sections) || sections.length === 0) return text
+  const valid = sections.every(
+    (section) => typeof section?.heading === "string" && typeof section?.body === "string",
+  )
+  if (!valid) return text
+  return sections
+    .map((section: { heading: string; body: string }) => `## ${section.heading.replace(/^#+\s*/, "").trim()}\n\n${section.body.trim()}`)
+    .join("\n\n")
+    .concat("\n")
+}
+
 export function parseStructuredNotes(markdown: string): GeneratedNotes {
   const sections: GeneratedNotes["sections"] = []
   const lines = markdown.split("\n")

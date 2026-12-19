@@ -35,6 +35,8 @@ export type LlmCompletionInput = {
   system?: string
   temperature?: number
   maxTokens?: number
+  /** Ask for JSON matching this schema. Providers without support may ignore it, so callers must still parse plain text. */
+  jsonSchema?: { name: string; schema: Record<string, unknown> }
 }
 
 export type LlmCompletionResult = {

@@ -74,4 +74,44 @@ describe("processMeeting", () => {
       await rm(tempDir, { recursive: true, force: true })
     }
   })
+
+  test("renders schema-shaped JSON notes as Markdown and retries without the schema when it is rejected", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "granary-process-json-notes-"))
+    const transcript = { speakers: [{ id: "speaker_a", label: "Speaker A", source: "diarization" as const }], segments: [{ id: "t1", speakerId: "speaker_a", startMs: 1000, endMs: 4000, text: "Ship Friday" }] }
+    const run = async (id: string, complete: (input: { jsonSchema?: unknown }) => Promise<{ text: string }>) => {
+      const meetingPath = join(tempDir, id)
+      await Bun.write(join(meetingPath, "media", "original.wav"), "audio")
+      await Bun.write(join(meetingPath, "meeting.json"), JSON.stringify({ id, title: "Planning", localPath: meetingPath, speakers: [], media: { kind: "audio", originalPath: "media/original.wav" } }))
+      await processMeeting({
+        meetingPath,
+        runCommand: async () => {},
+        transcriptionProvider: { async transcribe() { return transcript } },
+        socialAnalysisProvider: { async analyzeClip() { return { signals: [] } } },
+        llmProvider: { complete },
+      })
+      return {
+        markdown: await Bun.file(join(meetingPath, "analysis", "notes.md")).text(),
+        kinds: (await Bun.file(join(meetingPath, "analysis", "notes.structured.json")).json()).sections.map((section: { kind: string }) => section.kind),
+      }
+    }
+
+    const requests: unknown[] = []
+    const json = await run("json", async (input) => {
+      requests.push(input.jsonSchema)
+      return { text: JSON.stringify({ sections: [{ heading: "Summary", body: "We agreed to ship [00:01]." }, { heading: "## Action Items", body: "- Speaker A ships Friday" }] }) }
+    })
+    expect((requests[0] as { name: string }).name).toBe("meeting_notes")
+    expect(json.markdown).toBe("## Summary\n\nWe agreed to ship [00:01].\n\n## Action Items\n\n- Speaker A ships Friday\n")
+    expect(json.kinds).toEqual(["summary", "action_items"])
+
+    const calls: boolean[] = []
+    const fallback = await run("fallback", async (input) => {
+      calls.push(Boolean(input.jsonSchema))
+      if (input.jsonSchema) throw new Error("OpenRouter API error: 400 structured outputs not supported")
+      return { text: "# Decisions\nShip Friday" }
+    })
+    expect(calls).toEqual([true, false])
+    expect(fallback.markdown).toBe("# Decisions\nShip Friday")
+    expect(fallback.kinds).toEqual(["decisions"])
+  })
 })

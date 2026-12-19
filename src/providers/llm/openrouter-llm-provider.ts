@@ -12,7 +12,7 @@ export function createOpenRouterLlmProvider(input: {
   const model = input.model ?? DEFAULT_OPENROUTER_MODEL
 
   return {
-    async complete({ prompt, system, temperature, maxTokens }) {
+    async complete({ prompt, system, temperature, maxTokens, jsonSchema }) {
       const messages: Array<{ role: string; content: string }> = []
       if (system) messages.push({ role: "system", content: system })
       messages.push({ role: "user", content: prompt })
@@ -30,6 +30,13 @@ export function createOpenRouterLlmProvider(input: {
           messages,
           temperature,
           max_tokens: maxTokens,
+          // https://openrouter.ai/docs/features/structured-outputs
+          ...(jsonSchema && {
+            response_format: {
+              type: "json_schema",
+              json_schema: { name: jsonSchema.name, strict: true, schema: jsonSchema.schema },
+            },
+          }),
         }),
       })
 

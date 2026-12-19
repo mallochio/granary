@@ -61,4 +61,25 @@ describe("openrouter LLM provider", () => {
 
     await expect(provider.complete({ prompt: "Hello" })).rejects.toThrow("missing completion content")
   })
+
+  test("requests strict JSON schema output only when a schema is given", async () => {
+    const bodies: Array<Record<string, unknown>> = []
+    const provider = createOpenRouterLlmProvider({
+      apiKey: "test-key",
+      fetch: async (_url, init) => {
+        bodies.push(JSON.parse(init?.body as string))
+        return new Response(JSON.stringify({ choices: [{ message: { content: "{}" } }] }))
+      },
+    })
+    const schema = { type: "object", properties: {}, additionalProperties: false }
+
+    await provider.complete({ prompt: "Notes", jsonSchema: { name: "meeting_notes", schema } })
+    await provider.complete({ prompt: "Notes" })
+
+    expect(bodies[0].response_format).toEqual({
+      type: "json_schema",
+      json_schema: { name: "meeting_notes", strict: true, schema },
+    })
+    expect("response_format" in bodies[1]).toBe(false)
+  })
 })

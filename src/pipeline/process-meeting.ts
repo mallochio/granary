@@ -46,7 +46,7 @@ import {
 } from "./process-stage-artifacts"
 import { planSpeakerVideoClips } from "./segment-speaker-video"
 import { type ActiveSpeakerCropConfig, type CropPlan, assignSpeakerTiles, buildCropPlans } from "./speaker-tile-crop"
-import { parseStructuredNotes } from "./structured-notes"
+import { NOTES_JSON_SCHEMA, notesMarkdownFromCompletion, parseStructuredNotes } from "./structured-notes"
 import { synthesizeTimeline } from "./synthesize-timeline"
 import { trackVideoTiles } from "./track-video-tiles"
 import { mergeVisualFramesIntoTimeline } from "./visual-frame-timeline"
@@ -753,12 +753,12 @@ async function processNotesStage({
     presentationAnalysis,
   })
 
-  const notes = await input.llmProvider.complete({
-    prompt,
-    system: input.notesSystemPrompt,
-    temperature: 0.2,
-  })
-  const enrichedMarkdown = enrichNotesWithFrames(notes.text, manifest)
+  const request = { prompt, system: input.notesSystemPrompt, temperature: 0.2 }
+  // Models without structured-output support reject the schema, so retry as plain Markdown.
+  const notes = await input.llmProvider
+    .complete({ ...request, jsonSchema: NOTES_JSON_SCHEMA })
+    .catch(() => input.llmProvider.complete(request))
+  const enrichedMarkdown = enrichNotesWithFrames(notesMarkdownFromCompletion(notes.text), manifest)
   const structuredNotes = parseStructuredNotes(enrichedMarkdown)
   const speechEvents = timeline.events.filter((event) => event.type !== "note")
 
