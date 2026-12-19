@@ -1,3 +1,5 @@
+import { parseAttendeeNames } from "../meet-agent/calendar-source"
+
 export type IcsMeetingMetadata = {
   title: string
   attendees: string[]
@@ -5,7 +7,7 @@ export type IcsMeetingMetadata = {
 
 export function parseIcsMeetingMetadata(icsText: string): IcsMeetingMetadata {
   const titleMatch = icsText.match(/^SUMMARY:(.+)$/m)
-  const attendees = [...icsText.matchAll(/^ATTENDEE;CN=([^:;]+):/gm)].map((match) => match[1].trim())
+  const attendees = parseAttendeeNames(icsText)
 
   return {
     title: titleMatch?.[1]?.trim() ?? "Imported meeting",

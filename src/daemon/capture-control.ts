@@ -20,6 +20,7 @@ export async function startMeetingCapture(input: {
   env: Record<string, string | undefined>
   title: string
   eventId?: string
+  attendees?: string[]
   includeVideo?: boolean
   runCommand?: (command: string[]) => Promise<void>
 }): Promise<{ meetingId: string; sessionId: string }> {
@@ -47,6 +48,7 @@ export async function startMeetingCapture(input: {
     speakers: [],
     media,
     calendarEventId: input.eventId,
+    attendees: input.attendees,
   }, null, 2))
 
   const session = createCaptureSession({

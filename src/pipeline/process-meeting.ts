@@ -12,7 +12,7 @@ import type { SpeakerTranscript } from "../domain/transcript"
 import type { VisualFramesManifest } from "../domain/visual-frame"
 import type { ExtensionHost } from "../extension-api/extension-host"
 import type { VisionLlmProvider } from "../extension-api/extension-registry"
-import type { LlmCompletionInput, LlmCompletionResult, SocialAnalysisProvider } from "../extension-api/extension-registry"
+import type { LlmCompletionInput, LlmCompletionResult, SocialAnalysisProvider, TranscribeOptions } from "../extension-api/extension-registry"
 import { hybridMemorySearch } from "../memory/hybrid-search"
 import { extractMemoryDocuments } from "../memory/index-meeting-memory"
 import type { MeetingMemoryStore, MemorySearchResult } from "../memory/memory-store"
@@ -57,7 +57,7 @@ export async function processMeeting(input: {
   meetingPath: string
   granaryHome?: string
   runCommand(command: string[]): Promise<void>
-  transcriptionProvider: { transcribe(audioPath: string): Promise<SpeakerTranscript> }
+  transcriptionProvider: { transcribe(audioPath: string, options?: TranscribeOptions): Promise<SpeakerTranscript> }
   socialAnalysisProvider: SocialAnalysisProvider
   llmProvider: { complete(input: LlmCompletionInput): Promise<LlmCompletionResult> }
   memoryStore?: MeetingMemoryStore
@@ -112,6 +112,7 @@ export async function processMeeting(input: {
     const meetingData = await Bun.file(join(input.meetingPath, "meeting.json")).json() as {
       id: string
       title: string
+      attendees?: string[]
       speakers?: Array<{ id: string; label: string; source?: string }>
     }
 
@@ -142,6 +143,7 @@ export async function processMeeting(input: {
       from,
       hasTranscript,
       audioPath,
+      contextBias: [meetingData.title, ...(meetingData.attendees ?? [])],
       transcriptPath: paths.transcriptPath,
       setStage: (s) => {
         currentStage = s
@@ -335,16 +337,18 @@ async function processTranscribeStage({
   from,
   hasTranscript,
   audioPath,
+  contextBias,
   transcriptPath,
   setStage,
   logStage,
 }: {
   input: {
-    transcriptionProvider: { transcribe(audioPath: string): Promise<SpeakerTranscript> }
+    transcriptionProvider: { transcribe(audioPath: string, options?: TranscribeOptions): Promise<SpeakerTranscript> }
   }
   from: ProcessFromStage
   hasTranscript: boolean
   audioPath: string
+  contextBias: string[]
   transcriptPath: string
   setStage: (stage: string) => void
   logStage: (stage: string, status: ProcessingStageStatus, details?: Record<string, unknown>) => Promise<void>
@@ -352,7 +356,7 @@ async function processTranscribeStage({
   if (shouldRunTranscribe(from, hasTranscript)) {
     setStage("transcribing")
     await logStage("transcribing", "started")
-    let transcript = await input.transcriptionProvider.transcribe(audioPath)
+    let transcript = await input.transcriptionProvider.transcribe(audioPath, { contextBias })
     const maxEndMs = transcript.segments.reduce((max, segment) => Math.max(max, segment.endMs), 0)
     if (maxEndMs === 0 && transcript.segments.length > 0) {
       const probe = await createFfprobeRunner()(audioPath).catch(() => ({ durationMs: undefined }))

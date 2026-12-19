@@ -17,6 +17,7 @@ export type MeetingIndex = {
   speakers: unknown[]
   media: MeetingMedia
   calendarEventId?: string
+  attendees?: string[]
   durationMs?: number
   socialAnalysisPartial?: boolean
   lastError?: { message: string; stage: string }
@@ -34,7 +35,7 @@ export class FileMeetingStore {
     private readonly probeMedia?: FfprobeRunner,
   ) {}
 
-  async importMedia(sourceMediaPath: string, options: { id: string; title: string }): Promise<MeetingIndex> {
+  async importMedia(sourceMediaPath: string, options: { id: string; title: string; attendees?: string[] }): Promise<MeetingIndex> {
     const meetingPath = join(this.rootPath, options.id)
     const mediaPath = join(meetingPath, "media")
     await mkdir(mediaPath, { recursive: true })
@@ -67,6 +68,7 @@ export class FileMeetingStore {
       speakers: [],
       media,
       durationMs,
+      attendees: options.attendees,
     }
 
     await Bun.write(join(meetingPath, "meeting.json"), JSON.stringify(meeting, null, 2))

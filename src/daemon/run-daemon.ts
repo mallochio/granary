@@ -85,6 +85,7 @@ async function tickCalendar(input: { granaryHome: string; env: Record<string, st
     env: input.env,
     title: action.event.title,
     eventId: action.event.id,
+    attendees: action.event.attendees,
     includeVideo: action.includeVideo,
   })
   const freshState = await readDaemonState(input.granaryHome)

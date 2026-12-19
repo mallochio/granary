@@ -1,13 +1,14 @@
 import { readFile } from "node:fs/promises"
 import { basename } from "node:path"
 
-import type { TranscriptionProvider } from "../../extension-api/extension-registry"
+import type { TranscribeOptions, TranscriptionProvider } from "../../extension-api/extension-registry"
 import {
   type MistralTranscriptionResponse,
   mapMistralTranscriptionToSpeakerTranscript,
 } from "./map-mistral-transcript"
 
 export const DEFAULT_VOXTRAL_MODEL = "voxtral-mini-latest"
+const MAX_CONTEXT_BIAS_ENTRIES = 50
 export const DEFAULT_MISTRAL_TRANSCRIPTIONS_URL = "https://api.mistral.ai/v1/audio/transcriptions"
 
 export function createMistralVoxtralTranscriptionProvider(input: {
@@ -24,7 +25,7 @@ export function createMistralVoxtralTranscriptionProvider(input: {
   const endpoint = input.endpoint ?? (input.isOpenRouter ? "https://openrouter.ai/api/v1/audio/transcriptions" : DEFAULT_MISTRAL_TRANSCRIPTIONS_URL)
 
   return {
-    async transcribe(audioPath: string) {
+    async transcribe(audioPath: string, options?: TranscribeOptions) {
       const fileBytes = await readAudioBytes(doReadFile, audioPath)
 
       if (input.isOpenRouter) {
@@ -59,6 +60,13 @@ export function createMistralVoxtralTranscriptionProvider(input: {
       form.append("model", model)
       form.append("diarize", "true")
       form.append("timestamp_granularities", "segment")
+      // Mistral takes one context_bias field per entry; entries count against the model's
+      // context window, so keep a short, deduplicated list.
+      // https://docs.mistral.ai/studio/audio/speech-to-text/bias-context-and-vocabulary
+      const contextBias = [...new Set((options?.contextBias ?? []).map((entry) => entry.trim()).filter(Boolean))]
+      for (const entry of contextBias.slice(0, MAX_CONTEXT_BIAS_ENTRIES)) {
+        form.append("context_bias", entry)
+      }
 
       const response = await doFetch(endpoint, {
         method: "POST",

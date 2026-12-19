@@ -21,8 +21,13 @@ export type SocialAnalysisProvider = {
   analyzeClip(path: string): Promise<SocialAnalysisResult>
 }
 
+export type TranscribeOptions = {
+  /** Names and terms the recording likely contains, such as the meeting title and attendee names. */
+  contextBias?: string[]
+}
+
 export type TranscriptionProvider = {
-  transcribe(path: string): Promise<SpeakerTranscript>
+  transcribe(path: string, options?: TranscribeOptions): Promise<SpeakerTranscript>
 }
 
 export type LlmCompletionInput = {

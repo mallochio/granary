@@ -10,7 +10,7 @@ describe("processMeeting with Mistral transcription", () => {
   let tempDir = ""
   afterEach(async () => { if (tempDir) await rm(tempDir, { recursive: true, force: true }) })
 
-  test("calls transcribe with the extracted audio path string", async () => {
+  test("calls transcribe with the extracted audio path and biases it toward the title and attendees", async () => {
     tempDir = await mkdtemp(join(tmpdir(), "granary-mistral-process-"))
     const meetingPath = join(tempDir, "m1")
     await mkdir(join(meetingPath, "media"), { recursive: true })
@@ -24,14 +24,19 @@ describe("processMeeting with Mistral transcription", () => {
       createdAt: "now",
       updatedAt: "now",
       speakers: [],
+      attendees: ["Siobhán O'Neill", "Tomasz Wróbel"],
     }))
 
     let transcribedPath = ""
+    let requestBody: FormData | undefined
     const transcriptionProvider = createMistralVoxtralTranscriptionProvider({
       apiKey: "test",
-      fetch: async () => new Response(JSON.stringify({
-        segments: [{ speaker_id: "0", start: 1, end: 2, text: "Hello from Mistral" }],
-      })),
+      fetch: async (_url, init) => {
+        requestBody = init?.body as FormData
+        return new Response(JSON.stringify({
+          segments: [{ speaker_id: "0", start: 1, end: 2, text: "Hello from Mistral" }],
+        }))
+      },
       readFile: async () => new Uint8Array([1]),
     })
 
@@ -39,9 +44,9 @@ describe("processMeeting with Mistral transcription", () => {
       meetingPath,
       runCommand: async () => {},
       transcriptionProvider: {
-        async transcribe(audioPath) {
+        async transcribe(audioPath, options) {
           transcribedPath = audioPath
-          return transcriptionProvider.transcribe(audioPath)
+          return transcriptionProvider.transcribe(audioPath, options)
         },
       },
       socialAnalysisProvider: { async analyzeClip() { return { signals: [] } } },
@@ -49,6 +54,7 @@ describe("processMeeting with Mistral transcription", () => {
     })
 
     expect(transcribedPath).toEndWith("media/audio.wav")
+    expect(requestBody?.getAll("context_bias")).toEqual(["Planning", "Siobhán O'Neill", "Tomasz Wróbel"])
     const transcript = await Bun.file(join(meetingPath, "analysis", "transcript.normalized.json")).json()
     expect(transcript.segments[0].text).toBe("Hello from Mistral")
   })

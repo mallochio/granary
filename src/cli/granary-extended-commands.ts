@@ -88,7 +88,7 @@ export async function runImportIcs(ctx: CmdCtx, args: string[]) {
     return { exitCode: 0 }
   }
   const store = new FileMeetingStore(join(ctx.granaryHome, "meetings"), createFfprobeRunner())
-  const meeting = await store.importMedia(mediaPath, { id: crypto.randomUUID(), title: meta.title })
+  const meeting = await store.importMedia(mediaPath, { id: crypto.randomUUID(), title: meta.title, attendees: meta.attendees })
   ctx.stdout.write(`${meeting.id}\n`)
   return { exitCode: 0 }
 }

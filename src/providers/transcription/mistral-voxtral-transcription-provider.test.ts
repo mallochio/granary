@@ -39,6 +39,26 @@ describe("Mistral Voxtral transcription provider", () => {
     expect(result.segments[1]).toMatchObject({ speakerId: "speaker_b", startMs: 2500, text: "Hi" })
   })
 
+  test("sends each context bias entry as its own form field, trimmed and deduplicated", async () => {
+    let capturedBody: FormData | undefined
+    const provider = createMistralVoxtralTranscriptionProvider({
+      apiKey: "mistral-test-key",
+      fetch: async (_url, init) => {
+        capturedBody = init?.body as FormData
+        return new Response(JSON.stringify({ model: DEFAULT_VOXTRAL_MODEL, text: "", segments: [] }))
+      },
+      readFile: async () => new Uint8Array([1]),
+    })
+
+    await provider.transcribe("/tmp/a.wav", {
+      contextBias: ["Q3 Roadmap Sync", " Siobhán O'Neill ", "", "Q3 Roadmap Sync", "Alder Creek Design"],
+    })
+    expect(capturedBody?.getAll("context_bias")).toEqual(["Q3 Roadmap Sync", "Siobhán O'Neill", "Alder Creek Design"])
+
+    await provider.transcribe("/tmp/a.wav")
+    expect(capturedBody?.has("context_bias")).toBe(false)
+  })
+
   test("surfaces API errors", async () => {
     const provider = createMistralVoxtralTranscriptionProvider({
       apiKey: "mistral-test-key",

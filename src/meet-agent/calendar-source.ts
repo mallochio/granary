@@ -8,6 +8,7 @@ export type CalendarEvent = {
   location?: string
   description?: string
   conferenceUrl?: string
+  attendees?: string[]
 }
 
 export function parseCalendarEvents(icsText: string): CalendarEvent[] {
@@ -33,10 +34,19 @@ export function parseCalendarEvents(icsText: string): CalendarEvent[] {
       location: location || undefined,
       description: description || undefined,
       conferenceUrl: findConferenceUrl(blob),
+      attendees: parseAttendeeNames(block),
     })
   }
 
   return events
+}
+
+/** Display names (CN) of ATTENDEE and ORGANIZER lines, deduplicated. */
+export function parseAttendeeNames(icsText: string): string[] {
+  const names = [...icsText.matchAll(/^(?:ATTENDEE|ORGANIZER)[^:\n]*?;CN=(?:"([^"]+)"|([^;:\n]+))/gm)]
+    .map((match) => unescapeIcs((match[1] ?? match[2]).trim()))
+    .filter(Boolean)
+  return [...new Set(names)]
 }
 
 export function upcomingMeetings(events: CalendarEvent[], now: Date, withinMs = 24 * 60 * 60_000): CalendarEvent[] {
