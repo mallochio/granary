@@ -2,7 +2,8 @@ public import Foundation
 
 /// Asks the notes model for a completion: the prompt, and the JSON schema to
 /// answer in when given. Throws when the model or endpoint refuses.
-public typealias NotesCompletion = @Sendable (_ prompt: String, _ jsonSchema: [String: any Sendable]?) async throws -> String
+public typealias NotesCompletion =
+  @Sendable (_ prompt: String, _ jsonSchema: [String: any Sendable]?) async throws -> String
 
 /// Turns a meeting's diarized transcript into notes and search passages: the
 /// TypeScript pipeline's notes and memory stages, after transcription
@@ -48,7 +49,9 @@ public struct MeetingProcessor: Sendable {
     try library.write(transcript, of: meeting)
     try await index.remove(meetingID: meeting.id)
     try await index.upsertMeeting(id: meeting.id, title: meeting.record.title, status: "processing")
-    try await index.upsert(MeetingNotes.memoryDocuments(meetingID: meeting.id, transcript: transcript, notes: nil))
+    try await index.upsert(
+      MeetingNotes.memoryDocuments(
+        meetingID: meeting.id, transcript: library.transcript(of: meeting) ?? transcript, notes: nil))
     return try await writeNotes(for: meeting, transcript: transcript)
   }
 
@@ -61,7 +64,8 @@ public struct MeetingProcessor: Sendable {
     do {
       let query = MeetingNotes.pastContextQuery(title: record.title, transcript: transcript)
       let past = try await index.search(query, limit: 5).filter { $0.document.meetingID != record.id }
-      let prompt = MeetingNotes.prompt(title: record.title, transcript: transcript, pastContext: past)
+      let prompt = MeetingNotes.prompt(
+        title: record.title, transcript: library.transcript(of: meeting) ?? transcript, pastContext: past)
       let completion: String
       do {
         completion = try await complete(prompt, MeetingNotes.jsonSchema)
@@ -70,7 +74,9 @@ public struct MeetingProcessor: Sendable {
       }
       let notes = MeetingNotes.markdown(fromCompletion: completion)
       try library.write(notes: notes, of: meeting)
-      try await index.upsert(MeetingNotes.memoryDocuments(meetingID: record.id, transcript: transcript, notes: notes))
+      try await index.upsert(
+        MeetingNotes.memoryDocuments(
+          meetingID: record.id, transcript: library.transcript(of: meeting) ?? transcript, notes: notes))
       record.status = "processed"
       record.lastError = nil
     } catch {
@@ -79,25 +85,39 @@ public struct MeetingProcessor: Sendable {
     }
     record.updatedAt = Date.now.ISO8601Format()
     try library.write(record, of: meeting)
-    try await index.upsertMeeting(id: record.id, title: record.title, status: record.status, durationMs: record.durationMs)
+    try await index.upsertMeeting(
+      id: record.id, title: record.title, status: record.status, durationMs: record.durationMs)
     return Meeting(record: record, folder: meeting.folder, isReadOnly: false)
   }
 
   /// Puts every processed meeting in the library into the index that isn't
-  /// there yet: Sid's `~/.granary` meetings on first launch. Reads only.
+  /// there yet, and refreshes renamed meetings in case a previous save could
+  /// not update the index. Reads only from the meeting library.
   public func indexLibrary() async throws -> Int {
     let known = try await index.meetingIDs()
+    let renamed = (try? library.speakerNames()) ?? [:]
     var added = 0
-    for meeting in library.meetings() where !known.contains(meeting.id) {
-      let notes = library.notes(of: meeting)
-      guard let transcript = library.transcript(of: meeting), meeting.record.status == "processed" || notes != nil else {
+    for meeting in library.meetings() where !known.contains(meeting.id) || renamed[meeting.id] != nil {
+      guard meeting.record.status == "processed" || library.notes(of: meeting) != nil || renamed[meeting.id] != nil
+      else {
         continue
       }
-      try await index.upsertMeeting(
-        id: meeting.id, title: meeting.record.title, status: "processed", durationMs: meeting.record.durationMs)
-      try await index.upsert(MeetingNotes.memoryDocuments(meetingID: meeting.id, transcript: transcript, notes: notes))
-      added += 1
+      if try await reindex(meeting), !known.contains(meeting.id) { added += 1 }
     }
     return added
+  }
+
+  @discardableResult
+  public func reindex(_ meeting: Meeting) async throws -> Bool {
+    let notes = library.notes(of: meeting)
+    guard notes != nil || library.transcript(of: meeting) != nil else {
+      return false
+    }
+    try await index.upsertMeeting(
+      id: meeting.id, title: meeting.record.title, status: meeting.record.status, durationMs: meeting.record.durationMs)
+    let transcript = library.transcript(of: meeting) ?? .init(speakers: [], segments: [])
+    try await index.upsert(
+      MeetingNotes.memoryDocuments(meetingID: meeting.id, transcript: transcript, notes: notes))
+    return true
   }
 }
