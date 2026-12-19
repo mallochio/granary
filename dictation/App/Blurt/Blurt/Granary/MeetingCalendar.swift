@@ -5,7 +5,7 @@ import Foundation
 /// The calendar event a recording belongs to: the one under way when it
 /// started (EventKit, with the user's permission). Its title and attendees
 /// become the transcription's vocabulary, PR #18's context bias in Swift.
-enum MeetingCalendar {
+nonisolated enum MeetingCalendar {
   struct Meeting: Sendable, Equatable {
     let title: String
     let attendees: [String]
