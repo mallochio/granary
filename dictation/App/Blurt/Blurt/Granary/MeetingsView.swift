@@ -1,0 +1,155 @@
+import GranaryMeetings
+import SwiftUI
+
+/// The Meetings window: every meeting, newest first, or the passages a search
+/// finds across all of them; and the chosen meeting's notes and transcript.
+struct MeetingsView: View {
+  @Bindable var model: MeetingsModel
+  @State private var selection: Meeting.ID?
+
+  var body: some View {
+    NavigationSplitView {
+      sidebar
+        .navigationSplitViewColumnWidth(min: 240, ideal: 280)
+    } detail: {
+      if let meeting = model.meetings.first(where: { $0.id == selection }) {
+        MeetingDetailView(model: model, meeting: meeting)
+      } else {
+        ContentUnavailableView(
+          model.meetings.isEmpty ? "No Meetings Yet" : "Choose a Meeting",
+          systemImage: "person.2.wave.2",
+          description: Text(
+            model.meetings.isEmpty
+              ? "Record a meeting from the menu bar or the main window. Its notes appear here." : "")
+        )
+      }
+    }
+    .searchable(text: $model.query, placement: .sidebar, prompt: "Search all meetings")
+    .onAppear {
+      model.start()
+      model.reload()
+    }
+    .frame(minWidth: 720, minHeight: 460)
+  }
+
+  @ViewBuilder private var sidebar: some View {
+    if let error = model.setupError {
+      Text(error).foregroundStyle(.secondary).padding()
+    }
+    if model.query.trimmingCharacters(in: .whitespaces).isEmpty {
+      List(model.meetings, selection: $selection) { meeting in
+        MeetingRow(meeting: meeting, isWritingNotes: model.writingNotes.contains(meeting.record.sourceMediaPath ?? meeting.id))
+          .tag(meeting.id)
+      }
+    } else {
+      List(model.results, id: \.document.id, selection: $selection) { hit in
+        VStack(alignment: .leading, spacing: 2) {
+          Text(hit.meetingTitle ?? "Meeting").font(.headline)
+          Text(hit.document.content).lineLimit(3).foregroundStyle(.secondary)
+        }
+        .tag(hit.document.meetingID)
+      }
+      .overlay {
+        if model.results.isEmpty {
+          ContentUnavailableView.search(text: model.query)
+        }
+      }
+    }
+  }
+}
+
+private struct MeetingRow: View {
+  let meeting: Meeting
+  let isWritingNotes: Bool
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text(meeting.record.title).font(.headline).lineLimit(1)
+      HStack(spacing: 6) {
+        if let date = meeting.record.createdAt.flatMap({ try? Date($0, strategy: .iso8601) }) {
+          Text(date, format: .dateTime.day().month().hour().minute())
+        }
+        if isWritingNotes || meeting.record.status == "processing" {
+          Label("Writing notes", systemImage: "hourglass").labelStyle(.titleAndIcon)
+        } else if meeting.record.status == "failed" {
+          Label("Notes failed", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+        }
+      }
+      .font(.caption)
+      .foregroundStyle(.secondary)
+    }
+  }
+}
+
+private struct MeetingDetailView: View {
+  let model: MeetingsModel
+  let meeting: Meeting
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 12) {
+        Text(meeting.record.title).font(.title2.bold())
+        if let attendees = meeting.record.attendees, !attendees.isEmpty {
+          Text(attendees.joined(separator: ", ")).foregroundStyle(.secondary)
+        }
+        if meeting.record.status == "failed" {
+          HStack {
+            Label(meeting.record.lastError?.message ?? "Notes failed.", systemImage: "exclamationmark.triangle.fill")
+            if !meeting.isReadOnly {
+              Button("Try Again") { model.retryNotes(meeting) }
+            }
+          }
+          .foregroundStyle(.orange)
+        }
+        if let notes = model.notes(of: meeting) {
+          NotesText(markdown: notes)
+        }
+        if let transcript = model.transcript(of: meeting) {
+          DisclosureGroup("Transcript") {
+            let labels = Dictionary(transcript.speakers.map { ($0.id, $0.label) }, uniquingKeysWith: { first, _ in first })
+            VStack(alignment: .leading, spacing: 6) {
+              ForEach(transcript.segments, id: \.id) { segment in
+                Text("\(Self.mmss(segment.startMs))  \(labels[segment.speakerId] ?? segment.speakerId): \(segment.text)")
+                  .textSelection(.enabled)
+              }
+            }
+          }
+        }
+        if meeting.isReadOnly {
+          Text("From ~/.granary. Granary reads this meeting and never changes it.")
+            .font(.caption).foregroundStyle(.secondary)
+        }
+      }
+      .padding(20)
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
+  }
+
+  static func mmss(_ ms: Int) -> String {
+    String(format: "%02d:%02d", ms / 60_000, (ms / 1000) % 60)
+  }
+}
+
+/// Notes Markdown: headings as headlines, the rest line by line with inline
+/// Markdown (bold, links, citations).
+private struct NotesText: View {
+  let markdown: String
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      ForEach(Array(markdown.components(separatedBy: "\n").enumerated()), id: \.offset) { _, line in
+        if line.hasPrefix("#") {
+          Text(line.drop { $0 == "#" }.trimmingCharacters(in: .whitespaces))
+            .font(.headline)
+            .padding(.top, 6)
+        } else if !line.trimmingCharacters(in: .whitespaces).isEmpty {
+          Text(
+            (try? AttributedString(markdown: line, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+              ?? AttributedString(line)
+          )
+          .textSelection(.enabled)
+        }
+      }
+    }
+  }
+}

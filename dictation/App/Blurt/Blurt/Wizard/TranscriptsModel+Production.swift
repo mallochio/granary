@@ -22,7 +22,11 @@ extension TranscriptsModel {
     switch provider {
     case .endpoint:
       fileKey = { EndpointKeyStore.transcription.current }
-      transcriber = EndpointFileTranscriber(vocabulary: { MeetingCalendar.vocabulary(for: $0) })
+      transcriber = EndpointFileTranscriber(
+        vocabulary: { MeetingCalendar.vocabulary(for: $0) },
+        // Granary: each transcript becomes a meeting with notes (`MeetingsModel`).
+        onTranscript: { url, transcript in Task { @MainActor in MeetingsModel.shared.transcribed(url, transcript) } }
+      )
       liveSession = { _ in
         if let key = APIKeyStore.current, !key.isEmpty {
           return AssemblyAILiveTranscription.blurt(apiKey: key)

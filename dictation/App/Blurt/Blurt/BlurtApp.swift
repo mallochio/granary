@@ -43,6 +43,12 @@ struct BlurtApp: App {
     // reverted twice because the macOS notch can hide the item; here the Dock
     // icon remains the guaranteed entry point, so that hiding only degrades the
     // convenience rather than locking the user out.)
+    // Granary: meetings, their notes, and search across them.
+    Window("Meetings", id: MeetingsModel.windowID) {
+      MeetingsView(model: MeetingsModel.shared)
+    }
+    .defaultLaunchBehavior(.suppressed)
+
     MenuBarExtra {
       MenuBarContent(appDelegate: appDelegate)
     } label: {

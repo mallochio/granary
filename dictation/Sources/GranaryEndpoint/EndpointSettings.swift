@@ -36,6 +36,7 @@ public struct EndpointSettings: Sendable, Equatable {
     case cleanupURL = "EndpointCleanupURL"
     case cleanupModel = "EndpointCleanupModel"
     case cleanupPrompt = "EndpointCleanupPrompt"
+    case notesModel = "EndpointNotesModel"
 
     public var defaultsKey: String { HostIdentity.current.defaultsPrefix + rawValue }
   }
@@ -48,6 +49,8 @@ public struct EndpointSettings: Sendable, Equatable {
   public static let defaultTranscriptionModel = "voxtral-mini-transcribe-3"
   public static let defaultCleanupURL = "https://api.mistral.ai/v1"
   public static let defaultCleanupModel = "mistral-small-latest"
+  /// Meeting notes, on the cleanup endpoint: a larger model than the cleanup's.
+  public static let defaultNotesModel = "mistral-medium-latest"
 
   public var provider: Provider
   public var transcriptionURL: String
@@ -57,6 +60,8 @@ public struct EndpointSettings: Sendable, Equatable {
   public var cleanupModel: String
   /// Blank means Blurt's own cleanup instruction.
   public var cleanupPrompt: String
+  /// The model that writes meeting notes, on the cleanup endpoint.
+  public var notesModel: String
 
   public init(
     provider: Provider = .endpoint,
@@ -64,7 +69,8 @@ public struct EndpointSettings: Sendable, Equatable {
     transcriptionModel: String = EndpointSettings.defaultTranscriptionModel,
     cleanupURL: String = EndpointSettings.defaultCleanupURL,
     cleanupModel: String = EndpointSettings.defaultCleanupModel,
-    cleanupPrompt: String = ""
+    cleanupPrompt: String = "",
+    notesModel: String = EndpointSettings.defaultNotesModel
   ) {
     self.provider = provider
     self.transcriptionURL = transcriptionURL
@@ -72,6 +78,7 @@ public struct EndpointSettings: Sendable, Equatable {
     self.cleanupURL = cleanupURL
     self.cleanupModel = cleanupModel
     self.cleanupPrompt = cleanupPrompt
+    self.notesModel = notesModel
   }
 
   /// The settings as stored, with each unset or blank slot read as its default.
@@ -83,7 +90,8 @@ public struct EndpointSettings: Sendable, Equatable {
       transcriptionModel: stored(.transcriptionModel).trimmedNonEmpty() ?? defaultTranscriptionModel,
       cleanupURL: stored(.cleanupURL).trimmedNonEmpty() ?? defaultCleanupURL,
       cleanupModel: (stored(.cleanupModel) ?? defaultCleanupModel).trimmingCharacters(in: .whitespacesAndNewlines),
-      cleanupPrompt: stored(.cleanupPrompt) ?? ""
+      cleanupPrompt: stored(.cleanupPrompt) ?? "",
+      notesModel: stored(.notesModel).trimmedNonEmpty() ?? defaultNotesModel
     )
   }
 
