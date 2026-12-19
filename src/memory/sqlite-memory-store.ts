@@ -38,11 +38,29 @@ export class SqliteMemoryStore implements MeetingMemoryStore {
         FOREIGN KEY (meeting_id) REFERENCES meetings(id)
       );
 
-      CREATE VIRTUAL TABLE IF NOT EXISTS memory_fts USING fts5(
-        content,
-        document_id UNINDEXED
-      );
     `)
+    this.ensureStemmedFtsIndex()
+  }
+
+  // memory_fts is derived from memory_documents. Databases created before the porter
+  // tokenizer have an unstemmed index, so rebuild it from the stored passages.
+  private ensureStemmedFtsIndex() {
+    const existing = this.db
+      .query("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'memory_fts'")
+      .get() as { sql: string } | null
+    if (existing?.sql.includes("porter")) return
+
+    this.db.transaction(() => {
+      this.db.exec(`
+        DROP TABLE IF EXISTS memory_fts;
+        CREATE VIRTUAL TABLE memory_fts USING fts5(
+          content,
+          document_id UNINDEXED,
+          tokenize = 'porter unicode61'
+        );
+        INSERT INTO memory_fts (content, document_id) SELECT content, id FROM memory_documents;
+      `)
+    })()
   }
 
   async upsertMeeting(input: MeetingMemoryRecord): Promise<void> {
