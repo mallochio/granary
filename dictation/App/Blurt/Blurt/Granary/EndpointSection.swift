@@ -25,6 +25,8 @@ struct EndpointSection: View {
   @State private var cleanupKey = EndpointKeyStore.cleanup.current ?? ""
   @State private var savedCleanupKey = EndpointKeyStore.cleanup.current ?? ""
 
+  @State private var calendarAllowed = MeetingCalendar.isAllowed
+
   private let launchedProvider = EndpointSettings.read().provider
 
   private var provider: Binding<EndpointSettings.Provider> {
@@ -65,6 +67,19 @@ struct EndpointSection: View {
           }
         }
         promptEditor
+        SettingRow(
+          title: "Meeting attendees",
+          systemImage: "calendar",
+          subtitle: "Spell the calendar meeting's title and attendees right in recordings."
+        ) {
+          if calendarAllowed {
+            Text("Allowed").foregroundStyle(.secondary)
+          } else {
+            Button("Allow Calendar…") {
+              Task { calendarAllowed = await MeetingCalendar.requestAccess() }
+            }
+          }
+        }
       }
     } header: {
       Text("Dictation service")

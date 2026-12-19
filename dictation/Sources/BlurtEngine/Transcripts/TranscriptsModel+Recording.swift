@@ -70,7 +70,8 @@
         turns: applyTurns(from: realtime),
         quietStop: RecordingQuietStop(now: .now)
       )
-      watchForQuiet(url)
+      // Granary: a session that streams no words can't tell quiet from talk.
+      if realtime.hearsWords { watchForQuiet(url) }
       if byUser { noteUserStartedRecording() }
     }
 

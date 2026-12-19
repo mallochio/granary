@@ -84,6 +84,9 @@ let package = Package(
     // (Mistral's Voxtral by default), with an optional chat endpoint for the
     // cleanup. Foundation only. See Sources/GranaryEndpoint/README.md.
     .library(name: "GranaryEndpoint", targets: ["GranaryEndpoint"]),
+    // Granary's meetings: the diarized transcript, meeting vocabulary, notes,
+    // the memory index and search. Foundation and the system SQLite only.
+    .library(name: "GranaryMeetings", targets: ["GranaryMeetings"]),
   ],
   targets: [
     .target(
@@ -107,13 +110,22 @@ let package = Package(
     ),
     .target(
       name: "GranaryEndpoint",
-      dependencies: ["BlurtEngine", "AssemblyAI", "BlurtAssemblyAI"],
+      dependencies: ["BlurtEngine", "AssemblyAI", "BlurtAssemblyAI", "GranaryMeetings"],
       exclude: ["README.md"],
+      swiftSettings: strictSettings
+    ),
+    .target(
+      name: "GranaryMeetings",
+      swiftSettings: strictSettings
+    ),
+    .testTarget(
+      name: "GranaryMeetingsTests",
+      dependencies: ["GranaryMeetings"],
       swiftSettings: strictSettings
     ),
     .testTarget(
       name: "GranaryEndpointTests",
-      dependencies: ["GranaryEndpoint", "BlurtEngine", "AssemblyAI"],
+      dependencies: ["GranaryEndpoint", "GranaryMeetings", "BlurtEngine", "AssemblyAI"],
       swiftSettings: strictSettings
     ),
     // The window the live performer suite acts on (`LivePerformerTests`, gated
