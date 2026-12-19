@@ -1,4 +1,4 @@
-import BlurtEngine
+package import BlurtEngine
 
 /// The cleanup instruction sent as `config.llm_instruction` (see the SDK's
 /// `DictationConfig`). The service applies it to the
