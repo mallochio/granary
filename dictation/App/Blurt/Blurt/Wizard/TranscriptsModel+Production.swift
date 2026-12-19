@@ -22,7 +22,7 @@ extension TranscriptsModel {
     switch provider {
     case .endpoint:
       fileKey = { EndpointKeyStore.transcription.current }
-      transcriber = EndpointFileTranscriber { MeetingCalendar.vocabulary(for: $0) }
+      transcriber = EndpointFileTranscriber(vocabulary: { MeetingCalendar.vocabulary(for: $0) })
       liveSession = { _ in
         if let key = APIKeyStore.current, !key.isEmpty {
           return AssemblyAILiveTranscription.blurt(apiKey: key)
