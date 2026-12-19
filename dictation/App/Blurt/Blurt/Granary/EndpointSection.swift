@@ -19,6 +19,8 @@ struct EndpointSection: View {
   private var cleanupURL = EndpointSettings.defaultCleanupURL
   @AppStorage(EndpointSettings.Key.cleanupModel.defaultsKey)
   private var cleanupModel = EndpointSettings.defaultCleanupModel
+  @AppStorage(EndpointSettings.Key.notesModel.defaultsKey)
+  private var notesModel = EndpointSettings.defaultNotesModel
   @AppStorage(EndpointSettings.Key.cleanupPrompt.defaultsKey)
   private var cleanupPrompt = ""
 
@@ -67,6 +69,7 @@ struct EndpointSection: View {
           }
         }
         promptEditor
+        field("Meeting notes model (on the cleanup URL)", id: "notes-model", text: $notesModel, prompt: EndpointSettings.defaultNotesModel)
         SettingRow(
           title: "Meeting attendees",
           systemImage: "calendar",

@@ -46,6 +46,33 @@ nonisolated enum MeetingCalendar {
     return Meeting(title: event.title ?? "", attendees: names)
   }
 
+  nonisolated struct Event: Sendable, Equatable {
+    /// The occurrence: the event's identifier and its start, since a
+    /// repeating meeting shares one identifier.
+    let id: String
+    let title: String
+  }
+
+  /// The timed event that has started and not ended at `date`, latest start
+  /// first. Nil without permission.
+  static func eventUnderWay(at date: Date) -> Event? {
+    guard isAllowed else {
+      return nil
+    }
+    let store = EKEventStore()
+    let window = store.predicateForEvents(withStart: date.addingTimeInterval(-12 * 60 * 60), end: date.addingTimeInterval(60), calendars: nil)
+    let event = store.events(matching: window)
+      .filter { !$0.isAllDay && $0.startDate <= date && $0.endDate > date }
+      .max { $0.startDate < $1.startDate }
+    guard let event else {
+      return nil
+    }
+    return Event(
+      id: "\(event.eventIdentifier ?? "event")@\(Int(event.startDate.timeIntervalSince1970))",
+      title: event.title ?? "Meeting"
+    )
+  }
+
   /// The user's key terms, then the title and attendees of the calendar
   /// meeting under way when the file at `url` was made.
   static func vocabulary(for url: URL) -> [String] {

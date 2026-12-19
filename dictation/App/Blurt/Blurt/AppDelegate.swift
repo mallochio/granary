@@ -169,6 +169,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // on a configured launch, which is what actually installs the tap. If the
     // wizard ran first the tap wouldn't exist yet and would never come up.
     coord.start()
+    // Granary: the meeting index, Sid's old meetings in it, and the calendar watch.
+    MeetingsModel.shared.start()
     // A signed-in Mac renews its connection's key shortly before it expires;
     // the schedule is the engine's (`AssemblyAIAccount.runRenewal`).
     Task { await coord.account.runRenewal() }

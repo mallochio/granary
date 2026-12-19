@@ -1,8 +1,17 @@
 # Changelog
 
-All notable changes are documented here. Version numbers follow [package.json](package.json) and git tags `v*`.
+All notable changes are documented here. Versions follow git tags `v*`.
 
 ## [Unreleased]
+
+### Changed
+
+- **Granary is a Mac app built on Blurt** (`dictation/`). Dictation, meeting recording and transcription, notes, the memory index and search all run in Swift inside the app, on an OpenAI-compatible endpoint (Mistral by default). The app reads `~/.granary/meetings` in place and keeps its own meetings and index in Application Support.
+
+### Removed
+
+- **The TypeScript CLI and pipeline**: `src/`, every `granary` command, the daemon and its IPC, the Bun build, install and smoke scripts, `package.json`, the extension API and its examples, `docs/PROJECT_SPEC.md`, and the TypeScript CI workflow. Their replacements: Record, auto-record and the menu bar's Record/Skip for `record`/`stop`/`skip`/`daemon`; the Meetings window for `notes`, `memory search` and `status`; dropping a file on the main window for `import`; EventKit for `import-ics`. Without a replacement: `export`, `snooze`, `speaker rename`, `delete`, `doctor`, `logs` and `open-media`. The CLI last exists at `46f4caf` on `main`.
+
 
 ### Removed
 

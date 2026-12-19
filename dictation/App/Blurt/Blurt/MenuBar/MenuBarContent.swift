@@ -12,6 +12,9 @@ struct MenuBarContent: View {
   let appDelegate: AppDelegate
   @Environment(\.openSettings)
   private var openSettings
+  @Environment(\.openWindow)
+  private var openWindow
+  private var meetings: MeetingsModel { .shared }
 
   // Observed (as the ready screen does) so the reminder line updates live when
   // the dictation key or its mode changes in Settings (`ObservedKeyBindings`).
@@ -25,6 +28,20 @@ struct MenuBarContent: View {
     if let transcripts = appDelegate.coordinator?.transcripts, transcripts.isRecording {
       Text(transcripts.isPaused ? "Recording paused" : "Recording microphone and Mac audio")
       Button("Stop Recording") { transcripts.stopRecording() }
+      Divider()
+    }
+
+    // Granary: the calendar meeting under way, to record or skip.
+    if let transcripts = appDelegate.coordinator?.transcripts, !transcripts.isRecording,
+      let prompt = meetings.calendarPrompt
+    {
+      Text(prompt.title)
+      Button("Record Meeting") { meetings.recordCalendarMeeting(transcripts) }
+      Button("Skip") { meetings.skipCalendarMeeting() }
+      Divider()
+    }
+    if !meetings.writingNotes.isEmpty {
+      Text("Writing meeting notes…")
       Divider()
     }
 
@@ -47,6 +64,10 @@ struct MenuBarContent: View {
       // Reuse the shared path so this both surfaces the window and pulls the app
       // frontmost (the menu bar item can be clicked while another app is active).
       appDelegate.surfaceMainWindow()
+    }
+    Button("Meetings…") {
+      NSApp.activate()
+      openWindow(id: MeetingsModel.windowID)
     }
     Button("Settings…") {
       NSApp.activate()
