@@ -166,9 +166,11 @@ public enum MeetingNotes {
     text.matches(of: #/\[([0-9]{2}:[0-9]{2})\]/#).map { String($0.output.1) }
   }
 
-  static func mmss(_ ms: Int) -> String {
+  /// `MM:SS`, as the TypeScript's `formatMmSs`.
+  public static func mmss(_ ms: Int) -> String {
     let seconds = ms / 1000
-    return String(format: "%02d:%02d", seconds / 60, seconds % 60)
+    func two(_ value: Int) -> String { value < 10 ? "0\(value)" : "\(value)" }
+    return "\(two(seconds / 60)):\(two(seconds % 60))"
   }
 
   /// A meeting's passages for the memory index: each transcript segment, the

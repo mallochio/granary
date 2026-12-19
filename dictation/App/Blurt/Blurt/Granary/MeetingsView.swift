@@ -62,11 +62,17 @@ private struct MeetingRow: View {
   let meeting: Meeting
   let isWritingNotes: Bool
 
+  /// The TypeScript wrote fractional seconds (`…T10:00:00.000Z`); the app doesn't.
+  static func date(_ text: String) -> Date? {
+    (try? Date(text, strategy: .iso8601))
+      ?? (try? Date(text, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
+  }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 2) {
       Text(meeting.record.title).font(.headline).lineLimit(1)
       HStack(spacing: 6) {
-        if let date = meeting.record.createdAt.flatMap({ try? Date($0, strategy: .iso8601) }) {
+        if let date = meeting.record.createdAt.flatMap(Self.date) {
           Text(date, format: .dateTime.day().month().hour().minute())
         }
         if isWritingNotes || meeting.record.status == "processing" {
@@ -109,7 +115,7 @@ private struct MeetingDetailView: View {
             let labels = Dictionary(transcript.speakers.map { ($0.id, $0.label) }, uniquingKeysWith: { first, _ in first })
             VStack(alignment: .leading, spacing: 6) {
               ForEach(transcript.segments, id: \.id) { segment in
-                Text("\(Self.mmss(segment.startMs))  \(labels[segment.speakerId] ?? segment.speakerId): \(segment.text)")
+                Text("\(MeetingNotes.mmss(segment.startMs))  \(labels[segment.speakerId] ?? segment.speakerId): \(segment.text)")
                   .textSelection(.enabled)
               }
             }
@@ -123,10 +129,6 @@ private struct MeetingDetailView: View {
       .padding(20)
       .frame(maxWidth: .infinity, alignment: .leading)
     }
-  }
-
-  static func mmss(_ ms: Int) -> String {
-    String(format: "%02d:%02d", ms / 60_000, (ms / 1000) % 60)
   }
 }
 

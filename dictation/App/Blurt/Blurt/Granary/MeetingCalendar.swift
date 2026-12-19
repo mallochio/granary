@@ -46,7 +46,7 @@ nonisolated enum MeetingCalendar {
     return Meeting(title: event.title ?? "", attendees: names)
   }
 
-  struct Event: Sendable, Equatable {
+  nonisolated struct Event: Sendable, Equatable {
     /// The occurrence: the event's identifier and its start, since a
     /// repeating meeting shares one identifier.
     let id: String
