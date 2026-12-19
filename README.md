@@ -10,6 +10,10 @@ After you stop recording, Granary **queues processing in the background** (one m
 >
 > **Recording from a menubar is gone** until the new app in `dictation/` is wired to the daemon. Until then, record and check status from the CLI: `granary record [title]`, `granary stop`, `granary status`, `granary skip <event-id>`, `granary snooze <event-id> [mins]`, and `granary daemon run|install|uninstall|stop`.
 
+## Dictation app (`dictation/`)
+
+`dictation/` holds Granary's menu-bar app, built on AssemblyAI's [Blurt](https://github.com/AssemblyAI/blurt) (MIT) and imported with `git subtree` (`git subtree pull --prefix=dictation blurt main` brings in upstream changes). Hold the dictation key, speak, and the cleaned-up text is pasted. Dictation runs on any OpenAI-compatible transcription endpoint, Mistral `voxtral-mini-transcribe-3` by default, and the cleanup prompt is editable in Settings › Styles › Dictation service. AssemblyAI stays selectable. The `Dictation app` workflow builds an ad-hoc signed `Granary.app` on every push; download it from the run's artifacts.
+
 ## Why Granary (supercharged Granola)
 
 [Granola](https://www.granola.ai/)-style notes are the baseline: calendar-aware capture, diarized transcript, and structured meeting summaries. Granary adds a local-first pipeline that stays on your machine:
