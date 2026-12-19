@@ -29,7 +29,9 @@ import Sparkle
 final class UpdaterModel {
   /// The shipping build updates itself; debug builds (Blurt Dev, the UI-test
   /// build) never do — see the type comment.
-  private static var startsUpdater: Bool { HostIdentity.isShippingBundle }
+  /// Granary: never. It has no update feed (`BLURT_SPARKLE_FEED_URL` is empty in
+  /// project.yml), and Blurt's feed would replace Granary with stock Blurt.
+  private static var startsUpdater: Bool { false }
 
   @ObservationIgnored private let controller: SPUStandardUpdaterController
   @ObservationIgnored private var observations: [NSKeyValueObservation] = []

@@ -1,6 +1,6 @@
 name: Blurt
 options:
-  bundleIdPrefix: dev.alex
+  bundleIdPrefix: io.github.mallochio
   deploymentTarget:
     macOS: "15.0"
   developmentLanguage: en
@@ -25,8 +25,11 @@ settings:
     MACOSX_DEPLOYMENT_TARGET: "15.0"
     ARCHS: "$(ARCHS_STANDARD)"
     CODE_SIGN_STYLE: Manual
-    CODE_SIGN_IDENTITY: "602F699488189767137DF15633B967B1371ACD86"
-    DEVELOPMENT_TEAM: "B2VQF7Q2QY"
+    # Granary: AssemblyAI's Developer ID and team are theirs, so Granary signs
+    # ad-hoc ("-") until Sid sets up his own signing. Ad-hoc builds run on the
+    # Mac they are allowed on; see README.md for the first-launch steps.
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
     ENABLE_HARDENED_RUNTIME: YES
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     # The brand green, from Blurt/Assets.xcassets. An app-level accent color has
@@ -48,7 +51,10 @@ settings:
     # other build — and every release — gets this value, and release-build.sh
     # reads it back out of the built app against `sparkle_feed_url` in
     # release-lib.sh.
-    BLURT_SPARKLE_FEED_URL: https://github.com/AssemblyAI/blurt/releases/latest/download/appcast.xml
+    # Granary: no update feed. Blurt's appcast would offer stock Blurt as an
+    # update to Granary, and Granary publishes no appcast of its own yet.
+    # UpdaterModel never starts Sparkle either (see its `startsUpdater`).
+    BLURT_SPARKLE_FEED_URL: ""
   configs:
     Release:
       VALIDATE_PRODUCT: YES
@@ -58,9 +64,9 @@ settings:
     # so daily builds must not depend on it being unlocked. Same team
     # (B2VQF7Q2QY), so DEVELOPMENT_TEAM above still applies. See RELEASE.md.
     Debug:
-      CODE_SIGN_IDENTITY: "Apple Development"
+      CODE_SIGN_IDENTITY: "-"
     Debug-Local:
-      CODE_SIGN_IDENTITY: "Apple Development"
+      CODE_SIGN_IDENTITY: "-"
 packages:
   BlurtEngine:
     path: ../..
@@ -104,7 +110,7 @@ targets:
         # The **debug** id is the default and `Release` opts in to the shipping
         # one, not the other way round: a configuration added later then defaults
         # to the id that cannot disturb a shipped install.
-        PRODUCT_BUNDLE_IDENTIFIER: dev.alex.blurt.dev
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.mallochio.granary.dev
         # Drives CFBundleName/CFBundleDisplayName (see `info:` below) and the
         # post-build install's destination bundle name, so the two apps are
         # distinguishable everywhere they are listed side by side: the Dock, the
@@ -112,7 +118,7 @@ targets:
         # Security rows the user has to toggle. PRODUCT_NAME deliberately stays
         # `Blurt` in both: it names the executable and the built product, which
         # every script and DerivedData path is written against.
-        BLURT_APP_NAME: Blurt Dev
+        BLURT_APP_NAME: Granary Dev
         # Treat warnings as errors for our own app code. Scoped to this target
         # (not project base) so it doesn't collide with the -suppress-warnings
         # Xcode applies to SPM dependency packages (the engine package).
@@ -141,8 +147,8 @@ targets:
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
         # The shipping identity, opted into by the one configuration that ships.
         Release:
-          PRODUCT_BUNDLE_IDENTIFIER: dev.alex.blurt
-          BLURT_APP_NAME: Blurt
+          PRODUCT_BUNDLE_IDENTIFIER: io.github.mallochio.granary
+          BLURT_APP_NAME: Granary
     # Sign in with AssemblyAI's BLURT_OAUTH_* settings. Every configuration
     # signs in to production, whose values are public and committed
     # (Config/SignIn.release.xcconfig). A dev build can sign in to one of
@@ -199,16 +205,16 @@ targets:
         # `application(_:open:)`, beside opened files. The iPhone app registers
         # the same scheme.
         CFBundleURLTypes:
-          - CFBundleURLName: com.assemblyai.blurt.mac
+          - CFBundleURLName: io.github.mallochio.granary.mac
             CFBundleURLSchemes: [blurt]
-        NSMicrophoneUsageDescription: Blurt sends your voice to AssemblyAI to transcribe dictations and recordings.
+        NSMicrophoneUsageDescription: Granary sends your voice to the transcription service you set in Settings to transcribe dictations and recordings.
         # The main window's Record button: system audio beside the microphone.
-        NSAudioCaptureUsageDescription: Blurt sends audio from your Mac and microphone to AssemblyAI to transcribe meetings and calls.
+        NSAudioCaptureUsageDescription: Granary sends audio from your Mac and microphone to the transcription service you set in Settings to transcribe meetings and calls.
         # Required to send Apple Events at all: without this key macOS terminates
         # the process on the first send rather than prompting. Shown in the
         # "Blurt wants to control Spotify" / "... control Music" consent dialogs, so it
         # must read as a reason, not a feature name. See MediaPauseController.
-        NSAppleEventsUsageDescription: Blurt pauses music while you dictate and resumes playback when you finish.
+        NSAppleEventsUsageDescription: Granary pauses music while you dictate and resumes playback when you finish.
         # Sign in with AssemblyAI; unset or empty values turn it off (see
         # `configFiles` above and `OAuthConfiguration.blurt`).
         BlurtOAuthClientID: $(BLURT_OAUTH_CLIENT_ID)
@@ -227,7 +233,7 @@ targets:
         # id starts the updater at all (see UpdaterModel).
         SUFeedURL: $(BLURT_SPARKLE_FEED_URL)
         SUPublicEDKey: $(SPARKLE_PUBLIC_ED_KEY)
-        SUEnableAutomaticChecks: true
+        SUEnableAutomaticChecks: false
         SUScheduledCheckInterval: 86400
     entitlements:
       path: Blurt/Blurt.entitlements
@@ -383,7 +389,7 @@ targets:
       - target: Blurt
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.alex.blurt.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.mallochio.granary.uitests
         # The app target this bundle drives — XcodeGen wires it as the UI-test
         # target application, so `XCUIApplication()` launches Blurt.
         TEST_TARGET_NAME: Blurt
