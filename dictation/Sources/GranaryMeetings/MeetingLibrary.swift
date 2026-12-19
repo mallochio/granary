@@ -141,8 +141,11 @@ public struct MeetingLibrary: Sendable {
 
   /// Refuses any write to a folder outside `writableRoot`, such as `~/.granary`.
   private func writable(_ meeting: Meeting) throws {
-    let root = writableRoot.standardizedFileURL.path() + "/"
-    guard !meeting.isReadOnly, meeting.folder.standardizedFileURL.path().hasPrefix(root) else {
+    // Compared by resolved components: on macOS the temporary folder under
+    // /var is /private/var, and a URL may or may not end in a slash.
+    let root = writableRoot.resolvingSymlinksInPath().standardizedFileURL.pathComponents
+    let folder = meeting.folder.resolvingSymlinksInPath().standardizedFileURL.pathComponents
+    guard !meeting.isReadOnly, folder.count > root.count, folder.starts(with: root) else {
       throw ReadOnlyMeeting(folder: meeting.folder)
     }
   }
