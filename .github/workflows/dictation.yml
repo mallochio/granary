@@ -8,6 +8,9 @@ name: Dictation app
 
 on:
   push:
+    paths:
+      - "dictation/**"
+      - ".github/workflows/dictation.yml"
   workflow_dispatch:
 
 permissions:
