@@ -5,7 +5,8 @@ import Testing
 
 @Suite("Meeting speaker names and exports")
 struct MeetingEditingTests {
-  private let root = FileManager.default.temporaryDirectory.appending(path: "granary-editing-\(UUID().uuidString)")
+  // A space, as in Application Support, catches percent-encoded file paths.
+  private let root = FileManager.default.temporaryDirectory.appending(path: "granary editing-\(UUID().uuidString)")
 
   private var library: MeetingLibrary {
     .init(writableRoot: root.appending(path: "app/meetings"), readOnlyRoots: [root.appending(path: "legacy/meetings")])
@@ -92,13 +93,23 @@ struct MeetingEditingTests {
     #expect(library.transcript(of: meeting)?.speakerLabels["speaker_a"] == "Avery")
   }
 
+  @Test("opens the search index beside the meetings")
+  func indexPath() throws {
+    defer { cleanUp() }
+    try FileManager.default.createDirectory(at: library.writableRoot, withIntermediateDirectories: true)
+    _ = try MemoryIndex(path: library.indexPath)
+    #expect(FileManager.default.fileExists(atPath: root.appending(path: "app/memory.db").path(percentEncoded: false)))
+  }
+
   @Test("formats CLI structured notes and Swift section arrays as plain, Obsidian, Notion, and JSON")
   func structuredExports() throws {
     defer { cleanUp() }
     let meeting = try legacyMeeting()
     let structured =
       #"{"markdown":"Raw [00:12]","sections":[{"kind":"summary","title":"Summary","content":"Plan [00:12].","citations":["00:12"]}]}"#
+    #expect(!library.hasStructuredNotes(for: meeting))
     try Data(structured.utf8).write(to: meeting.structuredNotesURL)
+    #expect(library.hasStructuredNotes(for: meeting))
     #expect(
       String(decoding: try exported(meeting, .plain), as: UTF8.self) == "# Roadmap: Q3\n\n## Summary\nPlan [00:12].\n")
     let obsidian = """
