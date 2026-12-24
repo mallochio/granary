@@ -18,7 +18,7 @@ extension MeetingLibrary {
   }
 
   public func hasStructuredNotes(for meeting: Meeting) -> Bool {
-    FileManager.default.fileExists(atPath: meeting.structuredNotesURL.path())
+    FileManager.default.fileExists(atPath: meeting.structuredNotesURL.path(percentEncoded: false))
   }
 
   public func export(_ meeting: Meeting, as format: MeetingExportFormat, to destination: URL) throws {

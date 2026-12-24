@@ -86,7 +86,7 @@ public struct MeetingLibrary: Sendable {
 
   /// The index database, beside the app's meetings (never `~/.granary/memory.db`).
   public var indexPath: String {
-    writableRoot.deletingLastPathComponent().appending(path: "memory.db").path()
+    writableRoot.deletingLastPathComponent().appending(path: "memory.db").path(percentEncoded: false)
   }
 
   /// Every meeting with a readable `meeting.json`, newest first. An id in both
