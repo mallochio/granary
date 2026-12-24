@@ -8,6 +8,9 @@ name: Dictation app
 
 on:
   push:
+    paths:
+      - "dictation/**"
+      - ".github/workflows/dictation.yml"
   workflow_dispatch:
 
 permissions:
@@ -17,8 +20,11 @@ concurrency:
   group: dictation-${{ github.ref }}
   cancel-in-progress: true
 
+# The tests and the app build share nothing, so they run on separate runners
+# at the same time instead of one after the other.
 jobs:
-  mac:
+  test:
+    name: mac tests
     runs-on: macos-26
     timeout-minutes: 60
     defaults:
@@ -37,6 +43,19 @@ jobs:
 
       - name: Run the engine, Blurt and Granary provider tests
         run: swift test -Xswiftc -warnings-as-errors
+
+  build:
+    name: mac app build
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: dictation
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install pinned XcodeGen
         run: scripts/ci-xcodegen.sh
